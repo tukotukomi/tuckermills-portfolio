@@ -4,7 +4,7 @@
  * timer) leaves the bright marker at the front of its path when the timer starts
  * and arrives back at it when the timer ends. Inner bodies follow Kepler's third
  * law (period ~ radius^1.5, capped so the innermost never gets frantic), and
- * a binary or triple star circles its centre three times per timer. So every
+ * binary and triple stars dance round their centre of mass (see layout). So every
  * motion scales with the timer: a 1-minute timer spins, an hour-long one drifts.
  *
  * Kept deliberately simple: flat circular orbits seen from slightly above
@@ -24,6 +24,62 @@
   ];
   const STAR = [['#fffaf0', '#ffd98a', 'rgba(255, 200, 110,'], ['#f4fbff', '#9ae6ff', 'rgba(110, 200, 255,'], ['#fff4fa', '#ffb3d9', 'rgba(255, 140, 200,']];
   const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+  /* ---------- the system: where every star and planet is ----------
+   * World units: the outermost orbit (the timer's) has radius 1, and the origin
+   * is the system's centre of mass. Shared by Classic and Flying.
+   *
+   * 1 star: planets on circles from 0.3 to 1, as before.
+   * Binary: two unequal stars waltz round their centre of mass (the heavier one
+   * nearer it), four times per timer. Like real binaries, some planets orbit just
+   * one star, close in (S-type), and the rest orbit both from a safe distance
+   * outside the pair (circumbinary, P-type).
+   * Triple: a hierarchical triple, the arrangement real ones settle into: a tight
+   * inner pair at the centre, and a third star on a wide orbit with its own
+   * planets. Some planets circle the inner pair inside the third star's orbit;
+   * the outermost ones, the timer's included, circle all three.
+   * Orbits are circles; star and planet speeds follow Kepler (period ~ r^1.5)
+   * relative to the timer's one lap, capped so nothing gets frantic.
+   */
+  const MASS = [1, 0.72, 0.85];   // star sizes, by index
+  const spread = (m, lo, hi) => (m <= 0 ? [] : m === 1 ? [hi] : Array.from({ length: m }, (_, k) => lo + ((hi - lo) * k) / (m - 1)));
+  function layout(stars, n) {
+    const S = stars === 1 ? [{ j: 0, r: 0, rate: 0, ph: 0 }]
+      : stars === 2 ? [{ j: 0, r: 0.11, rate: 3.5, ph: 0 }, { j: 1, r: 0.17, rate: 3.5, ph: Math.PI }]
+      : [{ j: 0, r: 0.045, rate: 5, ph: 0 }, { j: 1, r: 0.075, rate: 5, ph: Math.PI }, { j: 2, r: 0.55, rate: (1 / 0.55) ** 1.5, ph: 0.8 }];
+    const own = [], inner = [];   // [host star, orbit radius] for S-types; radii round the inner pair
+    let outer;
+    if (stars === 1) outer = spread(n, 0.3, 1);
+    else if (stars === 2) {
+      if (n >= 3) own.push([0, 0.068]);
+      if (n >= 6) own.push([1, 0.055]);
+      outer = spread(n - own.length, 0.56, 1);   // circumbinary: kept 2x the pair's width out
+    } else {
+      if (n >= 2) own.push([2, 0.07]);
+      if (n >= 6) own.push([2, 0.11]);
+      if (n >= 4) inner.push(0.27);
+      if (n >= 7) inner.push(0.36);
+      outer = spread(n - own.length - inner.length, 0.78, 1);
+    }
+    const B = [];
+    for (const [host, a] of own) B.push({ host, a, speed: 8 - a * 20 });
+    for (const a of [...inner, ...outer]) B.push({ host: -1, a, speed: Math.min(10, (1 / a) ** 1.5) });
+    B.forEach((b, i) => { b.i = i; b.ph = i === n - 1 ? Math.PI / 2 : i * 2.39996; });   // the timer's starts at the front
+    return { S, B };
+  }
+  // Positions at progress p, in world units, scaled by k (Flying zooms to the ridden orbit).
+  function positions(L, p, k = 1) {
+    const stars = L.S.map((s) => {
+      const ang = s.ph + TAU * p * s.rate;
+      return { j: s.j, x: s.r * Math.cos(ang) * k, z: s.r * Math.sin(ang) * k, orbit: s.r * k };
+    });
+    const bodies = L.B.map((b) => {
+      const ox = b.host < 0 ? 0 : stars[b.host].x, oz = b.host < 0 ? 0 : stars[b.host].z;
+      const ang = b.ph + TAU * p * b.speed;
+      return { ...b, ox, oz, a: b.a * k, ang, x: ox + b.a * k * Math.cos(ang), z: oz + b.a * k * Math.sin(ang) };
+    });
+    return { stars, bodies };
+  }
 
   function shade(hex, k) {   // lighten (k > 0) or darken (k < 0) a #rrggbb colour
     const n = parseInt(hex.slice(1), 16);
@@ -52,32 +108,28 @@
     g.save();
     g.globalAlpha = o.alpha ?? 1;
 
-    // Radii spread from 30% to 100% of R; inner speeds by Kepler, capped at 10x.
-    const bodies = [];
-    for (let i = 0; i < n; i++) {
-      const outer = i === n - 1;
-      const look = outer ? { c: '#34beed', r: 5.4 } : BODY[i];
-      const r = R * (n === 1 ? 1 : 0.3 + 0.7 * (i / (n - 1)));
-      const speed = Math.min(10, (R / r) ** 1.5);
-      const a0 = outer ? Math.PI / 2 : i * 2.39996;   // the timer's body starts at the front
-      const a = a0 + TAU * p * speed;
-      bodies.push({ i, outer, look, r, a, x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) * TILT, depth: Math.sin(a) });
-    }
+    const L = layout(stars, n);
+    const W = positions(L, p);
+    const sx = (x) => cx + x * R, sy = (z) => cy + z * R * TILT;   // world -> screen
 
-    // Orbit paths: faint, with the timer's own path lit up to where it has travelled.
-    // Each layer clips to its half of the picture, so the far arcs pass behind
-    // whatever sits between the layers and the near arcs in front of it.
+    // Orbit paths: faint, each centred on what it circles; the stars' own paths
+    // (a binary's waltz, a triple's wide third star) as fainter dotted trails; the
+    // timer's own path lit up to where it has travelled. Each layer clips to its
+    // half of the picture.
     g.save();
     g.beginPath();
     if (back) g.rect(0, 0, w, cy);
     if (front) g.rect(0, cy, w, h - cy);
     g.clip();
     g.lineWidth = 1;
-    for (const b of bodies) {
-      g.strokeStyle = b.outer ? 'rgba(52, 190, 237, 0.16)' : 'rgba(150, 200, 255, 0.09)';
-      g.beginPath(); g.ellipse(cx, cy, b.r, b.r * TILT, 0, 0, TAU); g.stroke();
+    g.setLineDash([2, 5]);
+    g.strokeStyle = 'rgba(255, 220, 170, 0.12)';
+    for (const st of W.stars) if (st.orbit) { g.beginPath(); g.ellipse(cx, cy, st.orbit * R, st.orbit * R * TILT, 0, 0, TAU); g.stroke(); }
+    g.setLineDash([]);
+    for (const b of W.bodies) {
+      g.strokeStyle = b.i === n - 1 ? 'rgba(52, 190, 237, 0.16)' : 'rgba(150, 200, 255, 0.09)';
+      g.beginPath(); g.ellipse(sx(b.ox), sy(b.oz), b.a * R, b.a * R * TILT, 0, 0, TAU); g.stroke();
     }
-    const timer = bodies[n - 1];
     const travelled = Math.min(1, Math.max(0, p));
     if (travelled > 0) {
       g.save();
@@ -85,81 +137,76 @@
       g.lineWidth = 2;
       g.shadowColor = ringing ? '#ff9a6b' : '#34beed';
       g.shadowBlur = 10;
-      g.beginPath(); g.ellipse(cx, cy, timer.r, timer.r * TILT, 0, Math.PI / 2, Math.PI / 2 + TAU * travelled); g.stroke();
+      g.beginPath(); g.ellipse(cx, cy, R, R * TILT, 0, Math.PI / 2, Math.PI / 2 + TAU * travelled); g.stroke();
       g.restore();
     }
     g.restore();
     // The start-and-finish marker at the front of the timer's orbit.
-    const mx = cx, my = cy + timer.r * TILT;
     if (front) {
-    g.save();
-    g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff';
-    g.shadowColor = ringing ? '#ff9a6b' : '#34beed'; g.shadowBlur = 8; g.lineWidth = 2; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(mx, my - 7 * scale); g.lineTo(mx, my + 7 * scale); g.stroke();
-    g.restore();
+      const mx = cx, my = cy + R * TILT;
+      g.save();
+      g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff';
+      g.shadowColor = ringing ? '#ff9a6b' : '#34beed'; g.shadowBlur = 8; g.lineWidth = 2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(mx, my - 7 * scale); g.lineTo(mx, my + 7 * scale); g.stroke();
+      g.restore();
     }
 
+    const pulse = ringing ? 1 + 0.18 * (o.pulse ?? 0) : 1;
+    const starR = (4 + size * 3.2) * scale;
+    const drawStar = (st) => {
+      const x = sx(st.x), y = sy(st.z), depth = st.z;
+      const [core, mid, glow] = ringing ? ['#fff4ec', '#ffb48a', 'rgba(255, 140, 90,'] : STAR[st.j];
+      const rr = starR * MASS[st.j] * pulse * (1 + 0.06 * depth);
+      const corona = g.createRadialGradient(x, y, rr * 0.4, x, y, rr * 4.2);
+      corona.addColorStop(0, glow + ' 0.5)');
+      corona.addColorStop(0.35, glow + ' 0.14)');
+      corona.addColorStop(1, glow + ' 0)');
+      g.fillStyle = corona; g.beginPath(); g.arc(x, y, rr * 4.2, 0, TAU); g.fill();
+      const face = g.createRadialGradient(x - rr * 0.25, y - rr * 0.25, 0, x, y, rr);
+      face.addColorStop(0, '#ffffff');
+      face.addColorStop(0.45, core);
+      face.addColorStop(1, mid);
+      g.fillStyle = face; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill();
+    };
     const drawBody = (b) => {
-      const k = 1 + 0.12 * b.depth;                 // a touch bigger in front
-      const rad = b.look.r * scale * k;
-      const dim = b.depth < 0 ? 0.75 + 0.25 * (1 + b.depth) : 1;
-      // Light comes from the centre: put the highlight on the star-facing side.
-      const dx = cx - b.x, dy = cy - b.y, d = Math.hypot(dx, dy) || 1;
-      const hx = b.x + (dx / d) * rad * 0.45, hy = b.y + (dy / d) * rad * 0.45;
+      const outer = b.i === n - 1;
+      const look = outer ? { c: '#34beed', r: 5.4 } : BODY[b.i];
+      const x = sx(b.x), y = sy(b.z), depth = Math.max(-1, Math.min(1, b.z));
+      const rad = look.r * scale * (1 + 0.12 * depth);   // a touch bigger in front
+      const dim = depth < 0 ? 0.75 + 0.25 * (1 + depth) : 1;
+      // Lit from what it circles (its own star, or the centre): highlight on that side.
+      const lx = sx(b.ox), ly = sy(b.oz);
+      const dx = lx - x, dy = ly - y, d = Math.hypot(dx, dy) || 1;
+      const hx = x + (dx / d) * rad * 0.45, hy = y + (dy / d) * rad * 0.45;
       g.save();
       g.globalAlpha *= dim;
-      if (b.outer) {
-        const halo = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, rad * 4);
+      if (outer) {
+        const halo = g.createRadialGradient(x, y, 0, x, y, rad * 4);
         halo.addColorStop(0, ringing ? 'rgba(255, 154, 107, 0.45)' : 'rgba(52, 190, 237, 0.45)');
         halo.addColorStop(1, 'rgba(52, 190, 237, 0)');
-        g.fillStyle = halo; g.beginPath(); g.arc(b.x, b.y, rad * 4, 0, TAU); g.fill();
+        g.fillStyle = halo; g.beginPath(); g.arc(x, y, rad * 4, 0, TAU); g.fill();
       }
-      if (b.look.ring) {   // the back half of the ring goes behind the planet
+      if (look.ring) {   // the back half of the ring goes behind the planet
         g.strokeStyle = 'rgba(232, 196, 143, 0.55)'; g.lineWidth = Math.max(1, rad * 0.28);
-        g.beginPath(); g.ellipse(b.x, b.y, rad * 2, rad * 0.55, -0.25, Math.PI, TAU); g.stroke();
+        g.beginPath(); g.ellipse(x, y, rad * 2, rad * 0.55, -0.25, Math.PI, TAU); g.stroke();
       }
-      const col = b.outer && ringing ? '#ff9a6b' : b.look.c;
-      const body = g.createRadialGradient(hx, hy, rad * 0.1, b.x, b.y, rad * 1.05);
-      body.addColorStop(0, shade(col, 0.55));
-      body.addColorStop(0.5, col);
-      body.addColorStop(1, shade(col, -0.7));
-      g.fillStyle = body; g.beginPath(); g.arc(b.x, b.y, rad, 0, TAU); g.fill();
-      if (b.look.ring) {
-        g.beginPath(); g.ellipse(b.x, b.y, rad * 2, rad * 0.55, -0.25, 0, Math.PI); g.stroke();
+      const col = outer && ringing ? '#ff9a6b' : look.c;
+      const grad = g.createRadialGradient(hx, hy, rad * 0.1, x, y, rad * 1.05);
+      grad.addColorStop(0, shade(col, 0.55));
+      grad.addColorStop(0.5, col);
+      grad.addColorStop(1, shade(col, -0.7));
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+      if (look.ring) {
+        g.beginPath(); g.ellipse(x, y, rad * 2, rad * 0.55, -0.25, 0, Math.PI); g.stroke();
       }
       g.restore();
     };
 
-    // Behind the star(s) first, then the stars, then the bodies in front.
-    const behind = bodies.filter((b) => b.depth < 0).sort((a, b) => a.depth - b.depth);
-    const ahead = bodies.filter((b) => b.depth >= 0).sort((a, b) => a.depth - b.depth);
-    if (back) behind.forEach(drawBody);
-
-    const starR = (4 + size * 3.2) * scale;
-    const spin = TAU * p * 3;
-    const sep = stars === 1 ? 0 : starR * (stars === 2 ? 1.9 : 2.2);
-    const pulse = ringing ? 1 + 0.18 * (o.pulse ?? 0) : 1;
-    const sList = [];
-    for (let j = 0; j < stars; j++) {
-      const a = spin + (j * TAU) / stars;
-      sList.push({ j, x: cx + sep * Math.cos(a), y: cy + sep * Math.sin(a) * TILT, depth: Math.sin(a) });
-    }
-    sList.sort((a, b) => a.depth - b.depth);
-    if (back) for (const s of sList) {
-      const [core, mid, glow] = ringing ? ['#fff4ec', '#ffb48a', 'rgba(255, 140, 90,'] : STAR[s.j];
-      const rr = starR * (stars > 1 ? 0.8 : 1) * pulse * (1 + 0.06 * s.depth);
-      const corona = g.createRadialGradient(s.x, s.y, rr * 0.4, s.x, s.y, rr * 4.2);
-      corona.addColorStop(0, glow + ' 0.5)');
-      corona.addColorStop(0.35, glow + ' 0.14)');
-      corona.addColorStop(1, glow + ' 0)');
-      g.fillStyle = corona; g.beginPath(); g.arc(s.x, s.y, rr * 4.2, 0, TAU); g.fill();
-      const face = g.createRadialGradient(s.x - rr * 0.25, s.y - rr * 0.25, 0, s.x, s.y, rr);
-      face.addColorStop(0, '#ffffff');
-      face.addColorStop(0.45, core);
-      face.addColorStop(1, mid);
-      g.fillStyle = face; g.beginPath(); g.arc(s.x, s.y, rr, 0, TAU); g.fill();
-    }
-    if (front) ahead.forEach(drawBody);
+    // Stars and planets together, far to near; a layer keeps only its half.
+    const things = [...W.stars.map((st) => ({ z: st.z, draw: () => drawStar(st) })), ...W.bodies.map((b) => ({ z: b.z, draw: () => drawBody(b) }))]
+      .filter((t) => (t.z < 0 ? back : front))
+      .sort((a, b) => a.z - b.z);
+    for (const t of things) t.draw();
     g.restore();
   }
 
@@ -247,30 +294,37 @@
 
     // Orbits: polylines, broken wherever they pass behind the camera.
     const SEG = 160;
-    const orbitPath = (rad, from, to) => {
+    const orbitPath = (rad, from, to, ox = 0, oz = 0) => {
       g.beginPath();
       let pen = false;
       const steps = Math.max(2, Math.round(SEG * Math.abs(to - from) / TAU));
       for (let k = 0; k <= steps; k++) {
         const ang = from + ((to - from) * k) / steps;
-        const q = proj([rad * Math.cos(ang), 0, rad * Math.sin(ang)]);
+        const q = proj([ox + rad * Math.cos(ang), 0, oz + rad * Math.sin(ang)]);
         if (!q || Math.abs(q.x - cx) > w * 3 || Math.abs(q.y - cy) > h * 3) { pen = false; continue; }
         if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
       }
     };
-    const ride = Math.max(0, Math.min(n - 1, Math.round(o.ride ?? n - 1) % n));
-    const base = [];
-    for (let i = 0; i < n; i++) base.push(n === 1 ? 1 : 0.3 + 0.7 * (i / (n - 1)));
-    const radii = base.map((r) => r / base[ride]);
+    // You can ride any planet that circles the system's centre (one bound to a
+    // single star of a binary or triple would drag the whole view round with it).
+    const L = layout(stars, n);
+    const rideable = L.B.filter((b) => b.host < 0);
+    const ridden = rideable[Math.max(0, Math.round(o.ride ?? n - 1)) % rideable.length];
+    const ride = ridden.i;
+    const W = positions(L, p, 1 / ridden.a);   // the ridden orbit becomes radius 1
     const lookOf = (i) => (i === n - 1 ? { c: '#34beed', r: 5.4 } : BODY[i]);
     const rgb = (hex) => { const v = parseInt(hex.slice(1), 16); return `${v >> 16}, ${(v >> 8) & 255}, ${v & 255}`; };
     const mine = rgb(lookOf(ride).c);   // the route glows in the colour of the planet you're riding
     if (back) {
       g.lineWidth = 1;
-      for (let i = 0; i < n; i++) {
-        if (i === ride) continue;
+      g.setLineDash([2, 6]);
+      g.strokeStyle = 'rgba(255, 220, 170, 0.18)';   // the stars' own paths
+      for (const st of W.stars) if (st.orbit) { orbitPath(st.orbit, 0, TAU); g.stroke(); }
+      g.setLineDash([]);
+      for (const b of W.bodies) {
+        if (b.i === ride) continue;
         g.strokeStyle = 'rgba(150, 200, 255, 0.16)';
-        orbitPath(radii[i], 0, TAU); g.stroke();
+        orbitPath(b.a, 0, TAU, b.ox, b.oz); g.stroke();
       }
       // Your own orbit: the route still to fly glows, back to the gate; the
       // stretch already flown is faint.
@@ -292,21 +346,16 @@
 
     // Everything round: other bodies, the star(s) and the gate, far to near.
     const items = [];
-    for (let i = 0; i < n; i++) {
-      if (i === ride) continue;   // that's you
-      const speed = Math.max(0.08, Math.min(10, (1 / radii[i]) ** 1.5));
-      const ang = i * 2.39996 + TAU * p * speed;
-      const P = [radii[i] * Math.cos(ang), 0, radii[i] * Math.sin(ang)];
-      const q = proj(P);
-      if (q) items.push({ kind: 'body', i, q });
+    for (const b of W.bodies) {
+      if (b.i === ride) continue;   // that's you
+      const q = proj([b.x, 0, b.z]);
+      if (q) items.push({ kind: 'body', i: b.i, q, light: [b.ox, 0, b.oz] });
     }
-    // Closer in, the star looms larger (capped so the innermost ride isn't all star).
-    const starR = (4 + size * 3.2) / 320 / Math.max(0.5, base[ride]);
-    const sep = stars === 1 ? 0 : starR * (stars === 2 ? 1.9 : 2.2);
-    for (let j = 0; j < stars; j++) {
-      const ang = TAU * p * 3 + (j * TAU) / stars;
-      const q = proj([sep * Math.cos(ang), 0, sep * Math.sin(ang)]);
-      if (q) items.push({ kind: 'star', j, q });
+    // Closer in, the stars loom larger (capped so the innermost ride isn't all star).
+    const starR = (4 + size * 3.2) / 320 / Math.max(0.5, ridden.a);
+    for (const st of W.stars) {
+      const q = proj([st.x, 0, st.z]);
+      if (q) items.push({ kind: 'star', j: st.j, q });
     }
     const GATE_Y = HEIGHT * 0.55, GATE_R = HEIGHT * 0.72;   // an arch standing on the orbit line, tall enough to fly through
     const gq = proj([0, GATE_Y, 1]);
@@ -396,7 +445,7 @@
       }
     }
 
-    const origin = raw([0, 0, 0]);
+    const origin = raw([W.stars[0].x, 0, W.stars[0].z]);   // the main star
     // When the star is out of frame to the side, its light still spills in from that edge.
     if (back && origin.z > 0 && (origin.x < 0 || origin.x > w)) {
       const ex = Math.max(0, Math.min(w, origin.x)), ey = Math.max(0, Math.min(h, origin.y));
@@ -417,7 +466,7 @@
       g.globalAlpha *= fog(z);
       if (it.kind === 'star') {
         const [core, mid, glow] = ringing ? ['#fff4ec', '#ffb48a', 'rgba(255, 140, 90,'] : STAR[it.j];
-        const rr = starR * (stars > 1 ? 0.8 : 1) * k * (ringing ? 1 + 0.18 * (o.pulse ?? 0) : 1);
+        const rr = starR * MASS[it.j] * k * (ringing ? 1 + 0.18 * (o.pulse ?? 0) : 1);
         const corona = g.createRadialGradient(x, y, rr * 0.4, x, y, rr * 4.5);
         corona.addColorStop(0, glow + ' 0.5)'); corona.addColorStop(0.35, glow + ' 0.14)'); corona.addColorStop(1, glow + ' 0)');
         g.fillStyle = corona; g.beginPath(); g.arc(x, y, rr * 4.5, 0, TAU); g.fill();
@@ -427,9 +476,10 @@
       } else if (it.kind === 'body') {
         const look = lookOf(it.i);
         const rad = Math.max(1.2, (look.r / 320) * k);
-        // Lit from the star: highlight on the side facing it (or away, if it's behind us).
-        let dx = origin.x - x, dy = origin.y - y;
-        if (origin.z <= 0) { dx = -dx; dy = -dy; }
+        // Lit from what it circles: highlight on the side facing it (or away, if that's behind us).
+        const lit = raw(it.light);
+        let dx = lit.x - x, dy = lit.y - y;
+        if (lit.z <= 0) { dx = -dx; dy = -dy; }
         const d = Math.hypot(dx, dy) || 1;
         const hx = x + (dx / d) * rad * 0.45, hy = y + (dy / d) * rad * 0.45;
         if (look.ring) {
