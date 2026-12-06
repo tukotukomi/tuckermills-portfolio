@@ -1,0 +1,38 @@
+// Fixed rules data for Hearth & Highlands. Display names live in the language files;
+// see LORE.md for what each key is called in the game.
+
+export const RES = ["timber", "turf", "wool", "oats", "stone"];
+export const COMM = ["paper", "tweed", "silver"];
+
+export const COST = {
+  road: { timber: 1, turf: 1 },
+  ship: { timber: 1, wool: 1 },
+  croft: { timber: 1, turf: 1, wool: 1, oats: 1 },
+  tower: { oats: 2, stone: 3 },
+  dev: { wool: 1, oats: 1, stone: 1 },
+  wall: { turf: 2 },
+  knight: { wool: 1, stone: 1 },
+  promote: { wool: 1, stone: 1 },
+  activate: { oats: 1 },
+};
+
+export const LIMITS = { road: 15, ship: 15, croft: 5, tower: 4, wall: 3, knightPerLevel: 2 };
+export const BANK_RES = 19;
+export const BANK_COMM = 12;
+
+// Improvement track -> the commodity that pays for it.
+export const TRACKS = { learning: "paper", trade: "tweed", clan: "silver" };
+
+export const DEV_DECK = { knight: 14, vp: 5, roads: 2, plenty: 2, monopoly: 2 };
+
+export const PROGRESS = {
+  learning: { press: 1, drovers: 2, smithy: 2, mason: 2, barmkin: 1, almanac: 2, harvest: 2, seam: 2 },
+  trade: { merchant: 4, market: 2, tweedMonopoly: 2, harbourMaster: 2, pedlar: 2 },
+  clan: { covenant: 1, gathering: 2, fieryCross: 2, blackmail: 2, raid: 2, sapper: 1 },
+};
+export const PROGRESS_VP = new Set(["press", "covenant"]);
+export const PROGRESS_HAND = 4;
+
+// Event die: three longship faces, one gate for each improvement track.
+export const EVENT_FACES = ["ship", "ship", "ship", "learning", "trade", "clan"];
+export const BARBARIAN_TRACK = 7;

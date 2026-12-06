@@ -1,0 +1,193 @@
+// Board layouts for Hearth & Highlands.
+//
+// "base" is the classic 19-land-hex island ringed by sea. The sea maps are drawn as
+// rows of tokens in "odd-r" offset layout (odd rows sit half a hex to the right):
+//   S = sea, H = land on the home island (setup happens here), O = outlying isle,
+//   - = no hex.
+// Terrain and numbers are dealt at random from each region's pool.
+
+import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
+
+export const PRODUCES = { pine: "timber", moss: "turf", glen: "wool", rigs: "oats", crags: "stone" };
+export const COMMODITY = { pine: "paper", glen: "tweed", crags: "silver" };
+
+const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+const STD_HARBORS = ["any", "any", "any", "any", "timber", "turf", "wool", "oats", "stone"];
+
+export const SCENARIOS = {
+  base: {
+    id: "base", sea: false, vp: 10, harbors: 9,
+    home: { pine: 4, glen: 4, rigs: 4, moss: 3, crags: 3, moor: 1 },
+    numbers: { H: STD_NUMBERS },
+  },
+  // Scotland in the east, Ulster's isles over a narrow channel to the west.
+  ulster: {
+    id: "ulster", sea: true, vp: 14, islandBonus: 2, harbors: 8,
+    rows: [
+      "S S S S S S S S S S",
+      "S O O S S S H H H S",
+      "S O O S S H H H H S",
+      "S S S S S H H H H S",
+      "S O O S S H H H H S",
+      "S O O O S S H H H S",
+      "S S S S S S S S S S",
+    ],
+    home: { pine: 4, glen: 4, rigs: 4, moss: 3, crags: 3 },
+    outer: { gold: 2, pine: 1, glen: 2, rigs: 1, moss: 1, crags: 2 },
+    numbers: { H: STD_NUMBERS, O: [3, 4, 5, 6, 8, 9, 10, 11, 12] },
+  },
+  // The Highland mainland and a scatter of Hebridean isles.
+  innsegall: {
+    id: "innsegall", sea: true, vp: 14, islandBonus: 2, harbors: 8,
+    rows: [
+      "S S S S S S S S S S S",
+      "S O S S O O S S H H S",
+      "S O O S S S S H H H S",
+      "S S S S O S S H H H S",
+      "S O S S O S H H H H S",
+      "S O O S S S S H H H S",
+      "S S S S O O S S H H S",
+      "S S S S S S S S S S S",
+    ],
+    home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
+    outer: { gold: 2, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
+    numbers: { H: STD_NUMBERS.slice(0, 17), O: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 5, 9] },
+  },
+  // Home in the east; a far western shore across the open ocean, rich in gold.
+  westerocean: {
+    id: "westerocean", sea: true, vp: 14, islandBonus: 2, harbors: 8,
+    rows: [
+      "S S S S S S S S S S S",
+      "S O O S S S S S H H S",
+      "S O O O S S S H H H S",
+      "S O O O S O S H H H S",
+      "S O O O S S S H H H S",
+      "S O O S S S S H H H S",
+      "S S S S S S S H H H S",
+      "S S S S S S S S S S S",
+    ],
+    home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
+    outer: { gold: 3, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
+    numbers: { H: STD_NUMBERS.slice(0, 17), O: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 4, 10, 6] },
+  },
+};
+
+function expand(pool) {
+  const out = [];
+  for (const [k, n] of Object.entries(pool || {})) for (let i = 0; i < n; i++) out.push(k);
+  return out;
+}
+
+function shuffleWith(rnd, a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function cellsFor(sc) {
+  const cells = [];
+  if (!sc.rows) {
+    for (let q = -3; q <= 3; q++)
+      for (let r = -3; r <= 3; r++) {
+        const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+        if (d <= 3) cells.push({ q, r, tok: d <= 2 ? "H" : "S" });
+      }
+    return cells;
+  }
+  sc.rows.forEach((line, row) => {
+    line.trim().split(/\s+/).forEach((tok, col) => {
+      if (tok === "-") return;
+      cells.push({ q: col - (row - (row & 1)) / 2, r: row, tok });
+    });
+  });
+  return cells;
+}
+
+// Deals a board for a scenario. rnd() returns a number in [0, 1).
+export function generateBoard(sc, rnd) {
+  const cells = cellsFor(sc);
+  const pools = { H: shuffleWith(rnd, expand(sc.home)), O: shuffleWith(rnd, expand(sc.outer)) };
+  const used = { H: 0, O: 0 };
+  const hexes = cells.map(({ q, r, tok }) => {
+    if (tok === "S") return { q, r, t: "sea" };
+    const pool = pools[tok];
+    return { q, r, t: pool[used[tok]++ % pool.length], home: tok === "H" };
+  });
+  const byKey = new Map(hexes.map((h) => [hexKey(h.q, h.r), h]));
+  const nbrs = (h) => NEIGHBORS.map(([dq, dr]) => byKey.get(hexKey(h.q + dq, h.r + dr))).filter(Boolean);
+
+  // Numbers, region by region, with no two red numbers (6 and 8) side by side.
+  for (const region of ["H", "O"]) {
+    const targets = hexes.filter((h) => h.t !== "sea" && h.t !== "moor" && (region === "H") === !!h.home);
+    if (!targets.length) continue;
+    const base = sc.numbers[region];
+    for (let tries = 0; tries < 500; tries++) {
+      const nums = shuffleWith(rnd, targets.map((_, i) => base[i % base.length]));
+      targets.forEach((h, i) => (h.n = nums[i]));
+      const red = (h) => h.n === 6 || h.n === 8;
+      if (!targets.some((h) => red(h) && nbrs(h).some((o) => o.t !== "sea" && red(o)))) break;
+    }
+  }
+
+  // Islands: connected groups of land.
+  let island = 0;
+  for (const h of hexes) {
+    if (h.t === "sea" || h.island !== undefined) continue;
+    const stack = [h];
+    h.island = island;
+    let home = false;
+    while (stack.length) {
+      const c = stack.pop();
+      if (c.home) home = true;
+      for (const o of nbrs(c)) if (o.t !== "sea" && o.island === undefined) { o.island = island; stack.push(o); }
+    }
+    for (const o of hexes) if (o.island === island) o.home = home;
+    island++;
+  }
+
+  // Harbours: evenly spaced round the home coast, never sharing a corner.
+  const topo = buildTopology(hexes);
+  const coast = [...topo.edges.values()].filter((e) => {
+    const hs = e.hexes.map((k) => byKey.get(k));
+    return hs.length === 2 && hs.some((h) => h.t === "sea") && hs.some((h) => h.t !== "sea" && h.home);
+  });
+  const land = hexes.filter((h) => h.t !== "sea" && h.home);
+  const cx = land.reduce((a, h) => a + h.q + h.r / 2, 0) / land.length;
+  const cy = land.reduce((a, h) => a + h.r, 0) / land.length;
+  const angle = (e) => {
+    const pts = e.hexes.map((k) => byKey.get(k)).filter((h) => h.t !== "sea");
+    const h = pts[0];
+    return Math.atan2(h.r - cy, h.q + h.r / 2 - cx);
+  };
+  coast.sort((a, b) => angle(a) - angle(b) || (a.id < b.id ? -1 : 1));
+  const kinds = shuffleWith(rnd, STD_HARBORS.slice()).slice(0, sc.harbors);
+  // Keep all five specific harbours when there are fewer than nine.
+  while (kinds.filter((k) => k !== "any").length < Math.min(5, sc.harbors)) {
+    const missing = ["timber", "turf", "wool", "oats", "stone"].find((k) => !kinds.includes(k));
+    kinds[kinds.indexOf("any")] = missing;
+  }
+  const harbors = [];
+  const taken = new Set();
+  const offset = Math.floor(rnd() * coast.length);
+  for (let i = 0; i < sc.harbors; i++) {
+    let idx = Math.floor((i * coast.length) / sc.harbors + offset);
+    for (let step = 0; step < coast.length; step++, idx++) {
+      const e = coast[idx % coast.length];
+      if (e.v.some((v) => taken.has(v))) continue;
+      e.v.forEach((v) => taken.add(v));
+      harbors.push({ e: e.id, kind: kinds[i] });
+      break;
+    }
+  }
+
+  const moor = hexes.find((h) => h.t === "moor");
+  return {
+    scenario: sc.id,
+    hexes,
+    harbors,
+    robber: moor ? hexKey(moor.q, moor.r) : null,
+    pirate: null,
+  };
+}
