@@ -180,23 +180,24 @@
    * 'front' = bodies and the gate closer than that, which pass over the digits.
    */
   const NEAR = 0.45;
-  const HEIGHT = 0.22;
+  const HEIGHT = 0.06;   // just above the orbit: riding on the planet
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-  // The camera is alive, like a pilot's head: over a slow ~50 s cycle it looks from
-  // nearly straight down the route out toward the star and back, it banks into the
-  // turn of the orbit (sways a little), and it bobs and nods gently. All of that runs
-  // on real time (seconds), while its place on the orbit follows the timer.
+  // The camera rides low on the planet, looking down its own orbit: the route runs
+  // up the middle of the view from just under you, curving away toward the star's
+  // side. It isn't locked there: over a slow ~50 s cycle it drifts a little to
+  // either side, it banks into the turn of the orbit with a gentle sway, and it bobs
+  // and nods slightly. All of that runs on real time (seconds), while its place on
+  // the orbit follows the timer.
   function flyCamera(w, h, p, time = 0) {
-    const land = w >= h;
     const look = Math.sin((time * TAU) / 50);
-    const yaw = (land ? 0.62 : 1.1) + (land ? 0.32 : 0.22) * look;   // toward the star at the top of the swing
-    const pitch = 0.34 + 0.035 * Math.sin((time * TAU) / 13);
-    const height = HEIGHT + 0.014 * Math.sin((time * TAU) / 9);
-    const roll = 0.075 + 0.03 * Math.sin((time * TAU) / 7.5) - 0.025 * look;
+    const yaw = 0.13 + 0.13 * look + 0.04 * Math.sin((time * TAU) / 17);   // the route drifts either side of centre
+    const pitch = 0.13 + 0.025 * Math.sin((time * TAU) / 13);
+    const height = HEIGHT + 0.006 * Math.sin((time * TAU) / 9);
+    const roll = 0.06 + 0.025 * Math.sin((time * TAU) / 7.5);
     const a = Math.PI / 2 + TAU * p;
     const pos = [Math.cos(a), height, Math.sin(a)];
     const tangent = [-Math.sin(a), 0, Math.cos(a)], inward = [-Math.cos(a), 0, -Math.sin(a)];
@@ -299,6 +300,17 @@
     items.sort((A, B) => B.q.z - A.q.z);
 
     const origin = raw([0, 0, 0]);
+    // When the star is out of frame to the side, its light still spills in from that edge.
+    if (back && origin.z > 0 && (origin.x < 0 || origin.x > w)) {
+      const ex = Math.max(0, Math.min(w, origin.x)), ey = Math.max(0, Math.min(h, origin.y));
+      const reach = Math.min(1, w / Math.abs(origin.x - w / 2));   // fainter the farther out it is
+      const warm = ringing ? '255, 150, 100' : '255, 214, 150';
+      const spill = g.createRadialGradient(ex, ey, 0, ex, ey, h * 1.1);
+      spill.addColorStop(0, `rgba(${warm}, ${(0.3 * reach).toFixed(3)})`);
+      spill.addColorStop(0.4, `rgba(${warm}, ${(0.08 * reach).toFixed(3)})`);
+      spill.addColorStop(1, `rgba(${warm}, 0)`);
+      g.fillStyle = spill; g.fillRect(0, 0, w, h);
+    }
     for (const it of items) {
       const near = it.q.z < NEAR;
       if ((near && !front) || (!near && !back)) continue;
