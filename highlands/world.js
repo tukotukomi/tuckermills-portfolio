@@ -1,0 +1,923 @@
+// Hearth & Highlands in 3D, drawn the same way as Betty Lou's Farm Hop: toy-like
+// rounded shapes merged into vertex-coloured meshes, three-band toon lighting, soft sun
+// shadows, and a screen-space pass that inks outlines wherever depth or surface
+// direction jumps. Fog melts the far sea into the sky.
+//
+//   const world = createWorld();      // throws if WebGL isn't available
+//   container.append(world.el);
+//   world.update(view, select);       // select = { kind, ids, onPick, picked } or null
+//
+// Camera: drag to pan; right-drag (or two fingers) to turn and tilt; wheel or pinch to
+// zoom; the buttons do the same. Tilt runs from nearly top-down to almost ground level.
+
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { hexKey, hexCorners, hexToPixel, cornerToPixel } from "./engine/hex.js";
+import { PLAYER_COLORS } from "./board.js";
+import { t } from "./lang.js";
+
+// ---------- cel shading (Farm Hop's look) ----------
+function ramp(levels) {
+  const tex = new THREE.DataTexture(new Uint8Array(levels), levels.length, 1, THREE.RedFormat);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+const RAMP = ramp([95, 175, 255]);
+const toon = (opts) => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...opts });
+const VMAT = toon({ vertexColors: true });
+const INK = 0x2b1d33;
+const SKY = 0xa8dcff;
+const GLOW_LAYER = 1; // drawn in colour, no ink outline (number signs, markers)
+const PICK_LAYER = 3; // invisible shapes for tapping
+
+// ---------- the toy-shape builder: many parts -> one vertex-coloured mesh ----------
+const PRIMS = {};
+const prim = (key, make) => (PRIMS[key] ||= make());
+const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Vector3(), _sc = new THREE.Vector3();
+const _m4 = new THREE.Matrix4(), _nm = new THREE.Matrix3();
+
+class VB {
+  constructor(d = 0.6) { this.p = []; this.n = []; this.c = []; this.i = []; this.d = d; }
+  seg(n, min = 5) { return Math.max(min, Math.round(n * this.d)); }
+  add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+    _m4.compose(_w.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _sc.set(sx, sy, sz));
+    _nm.getNormalMatrix(_m4);
+    const pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, base = this.p.length / 3;
+    const fn = typeof color === "function";
+    if (color != null && !fn) _c.set(color);
+    for (let i = 0; i < pos.count; i++) {
+      _v.fromBufferAttribute(pos, i).applyMatrix4(_m4);
+      _n.fromBufferAttribute(nor, i).applyMatrix3(_nm).normalize();
+      if (fn) _c.set(color(_v.x, _v.y, _v.z));
+      else if (color == null) _c.fromBufferAttribute(col, i);
+      this.p.push(_v.x, _v.y, _v.z);
+      this.n.push(_n.x, _n.y, _n.z);
+      this.c.push(_c.r, _c.g, _c.b);
+    }
+    if (g.index) for (let k = 0; k < g.index.count; k++) this.i.push(base + g.index.getX(k));
+    else for (let k = 0; k < pos.count; k++) this.i.push(base + k);
+    return this;
+  }
+  // Another builder's parts, placed and turned (keeps their colours).
+  merge(other, x, y, z, ry = 0, s = 1) {
+    return this.add(other.geometry(), null, x, y, z, 0, ry, 0, s, s, s);
+  }
+  geometry() {
+    if (this._g) return this._g;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.c, 3));
+    g.setIndex(this.i);
+    g.computeBoundingSphere();
+    return (this._g = g);
+  }
+  mesh(mat = VMAT, shadows = true) {
+    const m = new THREE.Mesh(this.geometry(), mat);
+    m.castShadow = shadows;
+    m.receiveShadow = true;
+    return m;
+  }
+  ball(rx, ry, rz, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(20, 8), b = this.seg(14, 5); return this.add(prim(`ball${a}`, () => new THREE.SphereGeometry(1, a, b)), color, x, y, z, ax, ay, az, rx, ry, rz); }
+  cap(r, len, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(6, 2), b = this.seg(14, 6); return this.add(prim(`cap${r}/${len}/${b}`, () => new THREE.CapsuleGeometry(r, len, a, b)), color, x, y, z, ax, ay, az); }
+  rbox(w, h, d, x, y, z, color, rad, ax = 0, ay = 0, az = 0) { const a = this.seg(4, 2); return this.add(prim(`rbox${w}/${h}/${d}/${rad}/${a}`, () => new RoundedBoxGeometry(w, h, d, a, Math.min(rad, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4))), color, x, y, z, ax, ay, az); }
+  cone(r, h, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(18, 6); return this.add(prim(`cone${r}/${h}/${a}`, () => new THREE.ConeGeometry(r, h, a)), color, x, y, z, ax, ay, az); }
+  cyl(rt, rb, h, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(20, 7); return this.add(prim(`cyl${rt}/${rb}/${h}/${a}`, () => new THREE.CylinderGeometry(rt, rb, h, a)), color, x, y, z, ax, ay, az); }
+  hex(r, h, x, y, z, color) { return this.add(prim(`hex${r}/${h}`, () => new THREE.CylinderGeometry(r, r, h, 6)), color, x, y, z); }
+  roof(w, len, h, x, y, z, color, ry = 0) {
+    return this.add(prim(`roof`, () => { const g = new THREE.CylinderGeometry(1 / Math.sqrt(3), 1 / Math.sqrt(3), 1, 3).toNonIndexed(); g.computeVertexNormals(); return g; }),
+      color, x, y, z, -Math.PI / 2, ry, Math.PI / 2, w, len, h * w);
+  }
+}
+const shade = (hex, f) => new THREE.Color(hex).multiplyScalar(f).getHex();
+
+// Seeded random per hex, so a board looks the same every time it's drawn.
+function seeded(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- the land ----------
+const TOP = 0.3; // height of the land's surface
+const SEA_Y = -0.14;
+const GROUND = {
+  pine: 0x6cb84a, moss: 0x8a6a48, glen: 0x9bd85a, rigs: 0xd9b75a, crags: 0xa9a4b6, moor: 0xa77fb8, gold: 0x9bd85a,
+};
+const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
+const SEA = 0x4fb4dc;
+
+function conifer(vb, x, z, tiers, base, top, h, green, trunkH) {
+  vb.cyl(0.03, 0.04, trunkH, x, TOP + trunkH / 2, z, BARK);
+  const step = h / tiers;
+  for (let i = 0; i < tiers; i++) {
+    const w = base + (top - base) * (i / (tiers - 1));
+    vb.cone(w / 2, step * 1.7, x, TOP + trunkH + step * (i + 0.75), z, i % 2 ? shade(green, 1.1) : green, 0, i * 0.7, 0);
+  }
+}
+function sheep(vb, x, z, r) {
+  const a = r() * Math.PI * 2, s = 0.85 + r() * 0.3;
+  const fx = Math.cos(a), fz = Math.sin(a);
+  for (const [dx, dz] of [[0, 0], [0.05, 0.03], [-0.05, -0.02], [0.02, -0.05]]) vb.ball(0.07 * s, 0.06 * s, 0.07 * s, x + dx * s, TOP + 0.1 * s, z + dz * s, 0xfbf7ee);
+  vb.ball(0.035 * s, 0.04 * s, 0.03 * s, x + fx * 0.1 * s, TOP + 0.12 * s, z + fz * 0.1 * s, 0x2b2233);
+  for (const [dx, dz] of [[0.04, 0.03], [-0.04, 0.03], [0.04, -0.03], [-0.04, -0.03]]) vb.cyl(0.012, 0.012, 0.06, x + dx * s, TOP + 0.03, z + dz * s, 0x2b2233);
+}
+function rock(vb, x, z, s, col) {
+  vb.ball(0.16 * s, 0.11 * s, 0.13 * s, x, TOP + 0.05 * s, z, col, 0, s * 3, 0);
+}
+
+// Scenery for one land hex, centred on (cx, cz); keeps the middle clear for the number sign.
+function decorate(vb, h, cx, cz) {
+  const r = seeded(h.q + "," + h.r + h.t);
+  const spots = (n, minR = 0.32, maxR = 0.74) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r() * 0.8, d = minR + r() * (maxR - minR);
+      out.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d]);
+    }
+    return out;
+  };
+  switch (h.t) {
+    case "pine":
+      for (const [x, z] of spots(8)) r() < 0.6
+        ? conifer(vb, x, z, 4, 0.36, 0.14, 0.55 + r() * 0.2, 0x2f7a3a, 0.08)
+        : conifer(vb, x, z, 5, 0.27, 0.09, 0.7 + r() * 0.2, 0x2f7f66, 0.06);
+      for (const [x, z] of spots(5, 0.25, 0.8)) vb.cone(0.02, 0.06, x, TOP + 0.03, z, 0x4f9a3a);
+      break;
+    case "glen":
+      vb.ball(0.42, 0.14, 0.32, cx + 0.35, TOP - 0.03, cz - 0.3, shade(GROUND.glen, 0.94));
+      for (const [x, z] of spots(3, 0.35, 0.7)) sheep(vb, x, z, r);
+      for (const [x, z] of spots(10, 0.25, 0.85)) vb.cone(0.018, 0.06, x, TOP + 0.03, z, 0x7cc24a);
+      for (let i = 0; i < 5; i++) vb.cyl(0.015, 0.015, 0.1, cx - 0.6 + i * 0.08, TOP + 0.05, cz + 0.55 - i * 0.05, 0xf4ead8); // a dyke of posts
+      break;
+    case "rigs": {
+      for (let i = -3; i <= 3; i++) {
+        const len = 1.4 - Math.abs(i) * 0.16;
+        if (Math.abs(i) <= 1) continue; // the sign stands in the gap
+        vb.rbox(len, 0.07, 0.13, cx, TOP + 0.03, cz + i * 0.19, i % 2 ? 0xe8c45c : 0xf0d27a, 0.03);
+      }
+      for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) vb.cone(0.028, 0.12, cx + k * 0.14, TOP + 0.1, cz + s * 0.19 * 1, 0xf3d98a);
+      vb.cone(0.07, 0.16, cx + 0.55, TOP + 0.08, cz - 0.05, 0xe8c45c); // stooks
+      vb.cone(0.07, 0.16, cx - 0.55, TOP + 0.08, cz + 0.05, 0xe8c45c);
+      break;
+    }
+    case "moss":
+      for (const [x, z] of spots(3, 0.4, 0.65)) vb.ball(0.13, 0.015, 0.09, x, TOP + 0.005, z, 0x5aa2c8); // peaty pools
+      for (const [x, z] of spots(2, 0.45, 0.6)) for (let k = 0; k < 4; k++) vb.rbox(0.09, 0.045, 0.05, x + (k % 2) * 0.1, TOP + 0.03 + Math.floor(k / 2) * 0.045, z, k % 2 ? 0x4a3020 : 0x5a3a26, 0.012); // cut peats
+      for (const [x, z] of spots(9, 0.25, 0.85)) {
+        vb.cyl(0.006, 0.006, 0.08, x, TOP + 0.04, z, 0x6f8a3a);
+        vb.ball(0.02, 0.02, 0.02, x, TOP + 0.09, z, 0xffffff); // bog cotton
+      }
+      break;
+    case "crags":
+      for (const [x, z] of spots(5, 0.35, 0.72)) rock(vb, x, z, 1 + r() * 0.8, r() < 0.5 ? 0x9a96a8 : 0x8a8698);
+      vb.cone(0.32, 0.6, cx + 0.38, TOP + 0.28, cz - 0.32, 0x8a8698);
+      vb.cone(0.13, 0.17, cx + 0.38, TOP + 0.5, cz - 0.32, 0xffffff); // snow
+      vb.cone(0.22, 0.4, cx - 0.42, TOP + 0.18, cz - 0.28, 0x9a96a8);
+      break;
+    case "moor":
+      for (const [x, z] of spots(14, 0.25, 0.85)) vb.ball(0.06, 0.04, 0.06, x, TOP + 0.02, z, r() < 0.5 ? 0x8a5aa8 : 0xc28ad2);
+      for (let i = 0; i < 4; i++) { // a ring of standing stones
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        vb.rbox(0.07, 0.24 + (i % 2) * 0.06, 0.05, cx + 0.5 + Math.cos(a) * 0.17, TOP + 0.12, cz + 0.2 + Math.sin(a) * 0.17, 0x9a96a8, 0.02, 0, a, 0);
+      }
+      break;
+    case "gold": {
+      for (let i = 0; i < 9; i++) { // the burn winds across
+        const u = i / 8 - 0.5;
+        vb.ball(0.13, 0.012, 0.09, cx + u * 1.5, TOP + 0.005, cz + Math.sin(u * 5) * 0.18 + 0.42, 0x5ccaf0);
+      }
+      for (const [x, z] of spots(7, 0.3, 0.7)) vb.ball(0.025, 0.02, 0.025, x, TOP + 0.02, z, 0xffd23f);
+      vb.rbox(0.36, 0.06, 0.1, cx - 0.45, TOP + 0.06, cz + 0.3, 0x9c6b3c, 0.02, 0, 0.5, 0); // a sluice
+      for (const [x, z] of spots(4, 0.3, 0.6)) conifer(vb, x, z - 0.2, 3, 0.25, 0.1, 0.4, 0x3c8f3a, 0.05);
+      break;
+    }
+  }
+}
+
+// ---------- pieces ----------
+const modelCache = new Map();
+function model(key, build) {
+  if (!modelCache.has(key)) {
+    const vb = new VB(0.7);
+    build(vb);
+    modelCache.set(key, vb);
+  }
+  return modelCache.get(key);
+}
+const pc = (i) => PLAYER_COLORS[i] || "#888888";
+
+function croftModel(owner) {
+  return model("croft" + owner, (v) => {
+    const col = pc(owner);
+    v.rbox(0.34, 0.16, 0.24, 0, 0.08, 0, 0xeee6d2, 0.05); // limewashed dry-stone walls
+    v.roof(0.3, 0.38, 0.55, 0, 0.16 + 0.3 / Math.sqrt(3) / 2 * 0.55, 0, col); // thatch in the clan's colour
+    v.rbox(0.07, 0.11, 0.02, 0.05, 0.055, 0.12, 0x5a3a26, 0.015); // door
+    v.cyl(0.025, 0.03, 0.08, -0.1, 0.27, 0, 0x8a8698); // lum (chimney)
+    v.rbox(0.09, 0.07, 0.07, 0.24, 0.035, -0.05, 0x4a3020, 0.01); // peat stack
+  });
+}
+function towerModel(owner, wall, metro) {
+  return model(`tower${owner}${wall ? "w" : ""}${metro ? "m" : ""}`, (v) => {
+    const col = pc(owner);
+    v.rbox(0.27, 0.56, 0.27, 0, 0.28, 0, 0xd6cfbf, 0.04); // the peel tower
+    for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) v.rbox(0.08, 0.08, 0.08, x, 0.6, z, 0xd6cfbf, 0.015); // battlements
+    v.cone(0.13, 0.2, 0, 0.68, 0, col); // cap house roof
+    for (const y of [0.2, 0.4]) v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, 0x2b2233, 0.01); // window slits
+    v.rbox(0.08, 0.13, 0.02, 0, 0.065, 0.136, 0x5a3a26, 0.02);
+    v.cyl(0.008, 0.008, 0.22, 0, 0.88, 0, 0x6b4a2a); // flagpole
+    v.rbox(0.13, 0.08, 0.01, 0.07, 0.94, 0, metro ? 0xffd23f : col, 0.01);
+    if (metro) {
+      v.ball(0.035, 0.035, 0.035, 0, 1.0, 0, 0xffd23f);
+      v.rbox(0.31, 0.04, 0.31, 0, 0.5, 0, 0xffd23f, 0.015); // gilded band
+    }
+    if (wall) { // the barmkin: a walled yard round the tower
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        if (i === 2) continue; // gateway
+        v.rbox(0.17, 0.1, 0.05, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.3, 0xb9b2a2, 0.015, 0, -a + Math.PI / 2, 0);
+      }
+    }
+  });
+}
+function roadModel(owner) {
+  return model("road" + owner, (v) => {
+    const col = pc(owner);
+    v.rbox(0.62, 0.05, 0.11, 0, 0.025, 0, col, 0.02);
+    v.rbox(0.56, 0.02, 0.05, 0, 0.055, 0, 0xc9a77a, 0.01); // the beaten track
+    for (const x of [-0.24, 0, 0.24]) v.ball(0.025, 0.02, 0.025, x, 0.05, 0.07, 0x9a96a8); // stones along the drove
+  });
+}
+function shipModel(owner, black = false) {
+  return model("ship" + owner + (black ? "b" : ""), (v) => {
+    const sail = black ? 0x1d1a22 : pc(owner);
+    const hull = black ? 0x2b2233 : 0x8a5a33;
+    v.ball(0.3, 0.07, 0.09, 0, 0.04, 0, hull);
+    v.rbox(0.5, 0.03, 0.15, 0, 0.09, 0, shade(hull, 1.15), 0.015);
+    for (const s of [-1, 1]) v.cyl(0.015, 0.02, 0.2, s * 0.27, 0.13, 0, hull, 0, 0, s * 0.5); // high stem and stern posts
+    v.cyl(0.012, 0.012, 0.42, 0, 0.3, 0, 0x6b4a2a);
+    v.rbox(0.02, 0.26, 0.26, 0.02, 0.33, 0, sail, 0.02); // the square sail
+    v.rbox(0.025, 0.04, 0.27, 0.03, 0.33, 0, black ? 0xeeeeee : 0xfbf7ee, 0.01);
+    for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.015, 0.012, 0.14, i * 0.08, 0.06, s * 0.12, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
+  });
+}
+function knightModel(owner, level, active) {
+  return model(`knight${owner}${level}${active ? "a" : ""}`, (v) => {
+    const col = pc(owner);
+    const s = 0.8 + level * 0.12;
+    v.cyl(0.14, 0.15, 0.035, 0, 0.018, 0, active ? col : 0x9a96a8); // base
+    v.cap(0.05 * s, 0.1 * s, 0, 0.14 * s, 0, col); // tunic
+    v.ball(0.045 * s, 0.045 * s, 0.045 * s, 0, 0.27 * s, 0, 0xf2c8a0); // head
+    v.ball(0.05 * s, 0.03 * s, 0.05 * s, 0, 0.3 * s, 0, 0x8a8698); // steel bonnet
+    if (level >= 2) v.ball(0.05 * s, 0.07 * s, 0.015, 0.06 * s, 0.15 * s, 0.03, 0xe8c45c, 0, 0.6, 0); // targe
+    if (level >= 3) v.cap(0.056 * s, 0.06 * s, 0, 0.16 * s, 0, 0x8a8698); // mail coat
+    const lean = active ? 0 : 1.2; // a resting knight lays the weapon down
+    v.cyl(0.008, 0.008, 0.4 * s, -0.07 * s, 0.2 * s, 0, 0x6b4a2a, 0, 0, lean);
+    v.cone(0.018, 0.05, -0.07 * s - (active ? 0 : 0.18 * s), (active ? 0.42 : 0.28) * s, 0, level >= 3 ? 0x8a8698 : 0xc9c5d4, 0, 0, lean);
+  });
+}
+function reiverModel() {
+  return model("reiver", (v) => {
+    const HORSE = 0x6b4a2a, DARK = 0x3a3346;
+    v.ball(0.14, 0.08, 0.07, 0, 0.2, 0, HORSE);
+    v.ball(0.05, 0.05, 0.04, 0.16, 0.28, 0, HORSE, 0, 0, -0.5);
+    v.cap(0.025, 0.08, 0.13, 0.24, 0, HORSE, 0, 0, -0.9);
+    for (const [x, z] of [[0.09, 0.04], [0.09, -0.04], [-0.09, 0.04], [-0.09, -0.04]]) v.cyl(0.015, 0.012, 0.15, x, 0.075, z, HORSE);
+    v.cap(0.045, 0.08, 0, 0.33, 0, DARK); // the rider in his jack
+    v.ball(0.035, 0.035, 0.035, 0, 0.44, 0, 0xf2c8a0);
+    v.ball(0.05, 0.025, 0.05, 0, 0.47, 0, 0x8a8698); // steel bonnet
+    v.cyl(0.006, 0.006, 0.55, 0.05, 0.42, 0.05, 0x6b4a2a, 0.3, 0, -0.5); // lance
+  });
+}
+function chapmanModel(owner) {
+  return model("chapman" + owner, (v) => {
+    v.cap(0.04, 0.08, 0, 0.12, 0, pc(owner));
+    v.ball(0.035, 0.035, 0.035, 0, 0.23, 0, 0xf2c8a0);
+    v.cyl(0.04, 0.04, 0.02, 0, 0.26, 0, 0x5a3a26);
+    v.rbox(0.09, 0.11, 0.06, 0, 0.15, -0.06, 0x9c6b3c, 0.02); // his pack
+    v.cyl(0.006, 0.006, 0.3, 0.06, 0.15, 0.02, 0x6b4a2a);
+  });
+}
+
+// ---------- canvas signs (numbers, harbours) ----------
+function signTexture(draw, w = 128, h = 128) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+const numberTex = new Map();
+function numberSign(n, dim) {
+  const key = n + (dim ? "d" : "");
+  if (!numberTex.has(key)) {
+    numberTex.set(key, signTexture((g, w) => {
+      const red = n === 6 || n === 8, pips = 6 - Math.abs(7 - n);
+      g.fillStyle = dim ? "#b9b2a2" : "#fff6e6";
+      g.strokeStyle = "#2b1d33";
+      g.lineWidth = 7;
+      g.beginPath();
+      g.arc(w / 2, w / 2, w / 2 - 6, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = red ? "#b8352f" : "#2b1d33";
+      g.font = `bold ${red ? 60 : 54}px Georgia, serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(String(n), w / 2, w / 2 - 6);
+      for (let i = 0; i < pips; i++) {
+        g.beginPath();
+        g.arc(w / 2 + (i - (pips - 1) / 2) * 12, w / 2 + 34, 4.5, 0, Math.PI * 2);
+        g.fill();
+      }
+    }));
+  }
+  return numberTex.get(key);
+}
+const RES_HEX = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#e4c15e", stone: "#8b9096", any: "#fff6e6" };
+function harbourSign(kind) {
+  return signTexture((g, w, h) => {
+    g.fillStyle = RES_HEX[kind];
+    g.strokeStyle = "#2b1d33";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(6, 6, w - 12, h - 12, 22);
+    g.fill();
+    g.stroke();
+    g.fillStyle = kind === "any" || kind === "oats" || kind === "wool" ? "#2b1d33" : "#fff6e6";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 46px Georgia, serif";
+    g.fillText(kind === "any" ? "3:1" : "2:1", w / 2, h / 2 - (kind === "any" ? 0 : 14));
+    if (kind !== "any") {
+      g.font = "26px Georgia, serif";
+      g.fillText(t("res." + kind), w / 2, h / 2 + 26, w - 20);
+    }
+  }, 160, 128);
+}
+
+// ---------- outline pass ----------
+function makePost(rtColor, rtNormal) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      tColor: { value: rtColor.texture },
+      tNormal: { value: rtNormal.texture },
+      tDepth: { value: rtNormal.depthTexture },
+      texel: { value: new THREE.Vector2() },
+      texelN: { value: new THREE.Vector2() },
+      cnear: { value: 0.1 }, cfar: { value: 100 },
+      fadeNear: { value: 20 }, fadeFar: { value: 38 },
+      ink: { value: new THREE.Color(INK) },
+      inkMix: { value: 0.9 },
+    },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `
+      uniform sampler2D tColor, tNormal, tDepth;
+      uniform vec2 texel, texelN;
+      uniform float cnear, cfar, fadeNear, fadeFar, inkMix;
+      uniform vec3 ink;
+      varying vec2 vUv;
+      // The depth buffer is linear in 1/distance, so flat (even sloped) surfaces have no
+      // second difference; steps do. Rescaled to world units below.
+      float D(vec2 uv) { float d = texture2D(tDepth, uv).x; return (cfar - d * (cfar - cnear)) / (cnear * cfar); }
+      vec3 N(vec2 uv) { return texture2D(tNormal, uv).xyz; }
+      void main() {
+        vec3 col = texture2D(tColor, vUv).rgb;
+        vec2 dx = vec2(texel.x, 0.), dy = vec2(0., texel.y);
+        float dc = D(vUv);
+        float de = max(abs(D(vUv - dx) + D(vUv + dx) - 2. * dc), abs(D(vUv - dy) + D(vUv + dy) - 2. * dc));
+        vec3 nc = N(vUv);
+        vec2 nx = vec2(texelN.x, 0.), ny = vec2(0., texelN.y);
+        float ne = max(max(distance(nc, N(vUv + nx)), distance(nc, N(vUv - nx))), max(distance(nc, N(vUv + ny)), distance(nc, N(vUv - ny))));
+        float L = 1.0 / dc;
+        de *= L * L;
+        float fade = 1.0 - smoothstep(fadeNear, fadeFar, L);
+        float edge = max(smoothstep(0.04, 0.09, de), smoothstep(0.25, 0.45, ne)) * fade;
+        gl_FragColor = vec4(mix(col, ink, edge * inkMix), 1.);
+        #include <colorspace_fragment>
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
+// ---------- the world ----------
+export function createWorld() {
+  const canvas = document.createElement("canvas");
+  canvas.className = "world-canvas";
+  canvas.setAttribute("aria-label", t("title"));
+  canvas.tabIndex = 0;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const phone = Math.min(screen.width, screen.height) < 700;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(SKY);
+  scene.fog = new THREE.Fog(SKY, 20, 40);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  const hemi = new THREE.HemisphereLight(0xfff4ec, 0x7d6fa8, 1.15);
+  const sun = new THREE.DirectionalLight(0xfff3dc, 2.9);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
+  sun.shadow.bias = -0.0006;
+  scene.add(hemi, sun, sun.target);
+  const SUN_OFF = new THREE.Vector3(-5, 12, 4);
+
+  const rtColor = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
+  rtColor.texture.colorSpace = THREE.SRGBColorSpace;
+  const rtNormal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  rtNormal.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
+  const normalMat = new THREE.MeshNormalMaterial();
+  const post = makePost(rtColor, rtNormal);
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post);
+
+  const land = new THREE.Group(), pieces = new THREE.Group(), signs = new THREE.Group(), markers = new THREE.Group(), picks = new THREE.Group();
+  scene.add(land, pieces, signs, markers, picks);
+  let sea = null, foam = null;
+
+  // ----- camera rig: a point on the ground, a distance, a turn and a tilt -----
+  const cam = { x: 0, z: 0, dist: 12, yaw: 0, tilt: 0.95, minTilt: 0.12, maxTilt: 1.45, fitDist: 12, bounds: { x0: -5, x1: 5, z0: -5, z1: 5 } };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let ext = { w: 10, d: 10 }, userMoved = false;
+  // Far enough back to see the whole map across this screen's width and height.
+  // On a tall phone screen a wide map is turned a quarter, so its long side runs down the screen.
+  const turned = () => (camera.aspect < 1) === (ext.w > ext.d) && Math.abs(ext.w - ext.d) > 1;
+  function fitDistance() {
+    const v = (camera.fov * Math.PI) / 180, hf = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
+    const across = turned() ? ext.d : ext.w, along = turned() ? ext.w : ext.d;
+    return Math.max((along / 2) / Math.tan(v / 2) * 0.85, (across / 2) / Math.tan(hf / 2)) + 1;
+  }
+  function refit() {
+    cam.fitDist = fitDistance();
+    if (!userMoved) {
+      cam.yaw = turned() ? Math.PI / 2 : 0;
+      cam.dist = cam.fitDist;
+      cam.x = (cam.bounds.x0 + cam.bounds.x1) / 2;
+      cam.z = (cam.bounds.z0 + cam.bounds.z1) / 2;
+    }
+  }
+  function moveCamera() {
+    userMoved = true;
+    placeCamera();
+  }
+  function placeCamera() {
+    cam.tilt = clamp(cam.tilt, cam.minTilt, cam.maxTilt);
+    cam.dist = clamp(cam.dist, 2.2, cam.fitDist * 1.8);
+    cam.x = clamp(cam.x, cam.bounds.x0, cam.bounds.x1);
+    cam.z = clamp(cam.z, cam.bounds.z0, cam.bounds.z1);
+    const lookY = TOP * 0.5;
+    const ch = Math.cos(cam.tilt);
+    camera.position.set(cam.x + Math.sin(cam.yaw) * ch * cam.dist, lookY + Math.sin(cam.tilt) * cam.dist, cam.z + Math.cos(cam.yaw) * ch * cam.dist);
+    camera.lookAt(cam.x, lookY, cam.z);
+    camera.near = Math.max(0.05, cam.dist * 0.02);
+    camera.far = cam.dist * 4 + 30;
+    camera.updateProjectionMatrix();
+    scene.fog.near = cam.dist * 1.2 + 4;
+    scene.fog.far = cam.dist * 2.6 + 14;
+    post.uniforms.cnear.value = camera.near;
+    post.uniforms.cfar.value = camera.far;
+    post.uniforms.fadeNear.value = scene.fog.near;
+    post.uniforms.fadeFar.value = scene.fog.far;
+    const span = clamp(cam.dist * 0.9, 6, 16);
+    const sc = sun.shadow.camera;
+    Object.assign(sc, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 60 });
+    sc.updateProjectionMatrix();
+    sun.shadow.normalBias = Math.max(0.02, (2 * span) / sun.shadow.mapSize.x * 1.5);
+    sun.position.set(cam.x, 0, cam.z).add(SUN_OFF);
+    sun.target.position.set(cam.x, 0, cam.z);
+    dirty = true;
+  }
+
+  // ----- sizing -----
+  let dirty = true, width = 0, height = 0;
+  function resize() {
+    const r = el.getBoundingClientRect();
+    const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (w === width && h === height) return;
+    width = w;
+    height = h;
+    renderer.setSize(w, h, false);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    rtColor.setSize(size.x, size.y);
+    rtNormal.setSize(size.x, size.y);
+    const dpr = renderer.getPixelRatio(), px = Math.max(1, dpr), pn = Math.max(1, dpr);
+    post.uniforms.texel.value.set(px / size.x, px / size.y);
+    post.uniforms.texelN.value.set(pn / size.x, pn / size.y);
+    camera.aspect = w / h;
+    camera.fov = w / h < 1 ? 60 : 42;
+    refit();
+    placeCamera();
+  }
+
+  // ----- building the island -----
+  let builtSig = null, numbersKey = "";
+  function buildLand(view) {
+    for (const g of [land, signs]) for (const c of [...g.children]) { g.remove(c); if (!c.isSprite) c.geometry?.dispose?.(); }
+    if (sea) scene.remove(sea, foam);
+    const vb = new VB(0.55);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const h of view.board.hexes) {
+      const c = hexToPixel(h.q, h.r);
+      x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.y); z1 = Math.max(z1, c.y);
+      if (h.t === "sea") continue;
+      vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
+      vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? ROCK : SOIL);
+      vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, GROUND[h.t]);
+      decorate(vb, h, c.x, c.y);
+    }
+    // Harbours: a wooden jetty out from the coast, and a sign.
+    for (const hb of view.board.harbors) {
+      const [ka, kb] = hb.e.split("|");
+      const a = cornerToPixel(ka), b = cornerToPixel(kb);
+      const seaHex = view.board.hexes.find((h) => h.t === "sea" && hexCorners(h.q, h.r).includes(ka) && hexCorners(h.q, h.r).includes(kb));
+      if (!seaHex) continue;
+      const sc = hexToPixel(seaHex.q, seaHex.r);
+      const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+      const dx = sc.x - mx, dz = sc.y - mz, ang = Math.atan2(dz, dx);
+      vb.rbox(0.6, 0.04, 0.16, mx + dx * 0.32, 0.02, mz + dz * 0.32, 0x9c6b3c, 0.015, 0, -ang, 0);
+      for (const s of [-1, 1]) for (const f of [0.15, 0.5]) vb.cyl(0.02, 0.02, 0.26, mx + dx * f + Math.sin(ang) * s * 0.08, -0.06, mz + dz * f - Math.cos(ang) * s * 0.08, 0x6b4a2a);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: harbourSign(hb.kind), depthWrite: false }));
+      sp.scale.set(0.42, 0.34, 1);
+      sp.position.set(mx + dx * 0.62, 0.3, mz + dz * 0.62);
+      sp.layers.set(GLOW_LAYER);
+      signs.add(sp);
+    }
+    land.add(vb.mesh());
+    // The sea reaches past the fog; foam flecks drift on it.
+    const R = Math.max(x1 - x0, z1 - z0) + 40;
+    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), toon({ color: SEA }));
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
+    sea.receiveShadow = true;
+    const fv = new VB(0.4), rnd = seeded(view.board.sig || "sea");
+    for (let i = 0; i < 70; i++) {
+      const fx = x0 - 6 + rnd() * (x1 - x0 + 12), fz = z0 - 6 + rnd() * (z1 - z0 + 12);
+      if (view.board.hexes.some((h) => h.t !== "sea" && Math.hypot(hexToPixel(h.q, h.r).x - fx, hexToPixel(h.q, h.r).y - fz) < 1.2)) continue;
+      fv.ball(0.18 + rnd() * 0.14, 0.004, 0.025, fx, SEA_Y + 0.004, fz, 0x9fdcf2, 0, rnd() * 3, 0); // a soft ripple, not a bird
+    }
+    foam = fv.mesh(toon({ vertexColors: true }), false);
+    foam.layers.set(GLOW_LAYER); // ripples get no ink outline
+    scene.add(sea, foam);
+    // Faint hex lines on the sea, so birlinns and the Black Birlinn have places to be.
+    const pts = [];
+    for (const h of view.board.hexes) {
+      if (h.t !== "sea") continue;
+      const cs = hexCorners(h.q, h.r).map((id) => cornerToPixel(id));
+      for (let i = 0; i < 6; i++) {
+        const p = cs[i], q = cs[(i + 1) % 6];
+        pts.push(p.x, SEA_Y + 0.015, p.y, q.x, SEA_Y + 0.015, q.y);
+      }
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.35 }));
+    lines.layers.set(GLOW_LAYER);
+    land.add(lines);
+
+    cam.bounds = { x0, x1, z0, z1 };
+    ext = { w: x1 - x0 + 2, d: z1 - z0 + 2 };
+    userMoved = false;
+    refit();
+    numbersKey = "";
+    placeCamera();
+  }
+
+  function buildNumbers(view) {
+    const key = view.board.hexes.map((h) => h.n || 0).join(",") + "|" + view.board.robber;
+    if (key === numbersKey) return;
+    numbersKey = key;
+    for (const c of [...signs.children]) if (c.userData.number) signs.remove(c);
+    for (const h of view.board.hexes) {
+      if (!h.n) continue;
+      const c = hexToPixel(h.q, h.r), robbed = hexKey(h.q, h.r) === view.board.robber;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false }));
+      sp.scale.set(0.36, 0.36, 1);
+      sp.position.set(c.x, TOP + 0.3, c.y);
+      sp.userData.number = true;
+      sp.layers.set(GLOW_LAYER);
+      signs.add(sp);
+    }
+  }
+
+  function buildPieces(view) {
+    for (const c of [...pieces.children]) { pieces.remove(c); c.geometry.dispose(); }
+    const vb = new VB(0.7);
+    for (const [id, b] of Object.entries(view.pieces.v)) {
+      const p = cornerToPixel(id);
+      vb.merge(b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, 0.3);
+    }
+    for (const [id, e] of Object.entries(view.pieces.e)) {
+      const [ka, kb] = id.split("|");
+      const a = cornerToPixel(ka), b = cornerToPixel(kb);
+      const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ang = -Math.atan2(b.y - a.y, b.x - a.x);
+      if (e.kind === "road") vb.merge(roadModel(e.owner), mx, TOP, mz, ang);
+      else {
+        // Birlinns float on the sea side of their edge.
+        const seaHex = view.board.hexes.find((h) => h.t === "sea" && hexCorners(h.q, h.r).includes(ka) && hexCorners(h.q, h.r).includes(kb));
+        let sx = mx, sz = mz;
+        if (seaHex) {
+          const c = hexToPixel(seaHex.q, seaHex.r);
+          sx += (c.x - mx) * 0.22;
+          sz += (c.y - mz) * 0.22;
+        }
+        vb.merge(shipModel(e.owner), sx, SEA_Y, sz, ang);
+      }
+    }
+    for (const [id, k] of Object.entries(view.pieces.k || {})) {
+      const p = cornerToPixel(id);
+      vb.merge(knightModel(k.owner, k.level, k.active), p.x, TOP, p.y, 0.6);
+    }
+    if (view.board.robber) {
+      const c = hexToPixel(...Object.values(splitKey(view.board.robber)));
+      vb.merge(reiverModel(), c.x + 0.05, TOP, c.y + 0.32, 0.4);
+    }
+    if (view.board.pirate) {
+      const c = hexToPixel(...Object.values(splitKey(view.board.pirate)));
+      vb.merge(shipModel(-1, true), c.x, SEA_Y, c.y, 0.5, 1.6);
+    }
+    if (view.merchant) {
+      const c = hexToPixel(...Object.values(splitKey(view.merchant.hex)));
+      vb.merge(chapmanModel(view.merchant.owner), c.x - 0.38, TOP, c.y + 0.3, -0.3);
+    }
+    if (vb.p.length) pieces.add(vb.mesh());
+  }
+  const splitKey = (k) => {
+    const [q, r] = k.split(",").map(Number);
+    return { q, r };
+  };
+
+  // ----- things you can pick -----
+  let select = null, hover = null;
+  const MARK = 0xffe27a, MARK_HOVER = 0xffffff, MARK_PICKED = 0xff9a3c;
+  const markMat = () => new THREE.MeshBasicMaterial({ color: MARK, transparent: true, opacity: 0.85, depthWrite: false, fog: false });
+  const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+  function surfaceY(view, ids) {
+    // A corner or edge entirely on the sea sits at sea level.
+    const onLand = ids.some((c) => view.board.hexes.some((h) => h.t !== "sea" && hexCorners(h.q, h.r).includes(c)));
+    return onLand ? TOP : SEA_Y;
+  }
+  function buildMarkers(view, sel) {
+    for (const g of [markers, picks]) for (const c of [...g.children]) g.remove(c);
+    select = sel;
+    hover = null;
+    if (!sel) return;
+    const picked = sel.picked || new Set();
+    for (const id of sel.ids) {
+      let mark, hit;
+      if (sel.kind === "vertex") {
+        const p = cornerToPixel(id), y = surfaceY(view, [id]) + 0.03;
+        mark = new THREE.Mesh(prim("mring", () => new THREE.TorusGeometry(0.15, 0.035, 8, 24)), markMat());
+        mark.rotation.x = -Math.PI / 2;
+        mark.position.set(p.x, y, p.y);
+        const dot = new THREE.Mesh(prim("mdot", () => new THREE.SphereGeometry(0.06, 12, 8)), mark.material);
+        dot.position.z = 0.12; // above the ring once turned flat
+        mark.add(dot);
+        hit = new THREE.Mesh(prim("hitV", () => new THREE.SphereGeometry(0.26, 8, 6)), pickMat);
+        hit.position.set(p.x, y + 0.1, p.y);
+      } else if (sel.kind === "edge") {
+        const [ka, kb] = id.split("|");
+        const a = cornerToPixel(ka), b = cornerToPixel(kb), y = surfaceY(view, [ka, kb]) + 0.05;
+        const ang = -Math.atan2(b.y - a.y, b.x - a.x);
+        mark = new THREE.Mesh(prim("medge", () => new THREE.CapsuleGeometry(0.045, 0.5, 4, 8)), markMat());
+        mark.rotation.set(0, ang, Math.PI / 2, "YXZ");
+        mark.position.set((a.x + b.x) / 2, y, (a.y + b.y) / 2);
+        hit = new THREE.Mesh(prim("hitE", () => new THREE.BoxGeometry(0.7, 0.3, 0.3)), pickMat);
+        hit.position.copy(mark.position);
+        hit.rotation.y = ang;
+      } else {
+        const { q, r } = splitKey(id), c = hexToPixel(q, r);
+        const h = view.board.hexes.find((x) => x.q === q && x.r === r);
+        const y = (h && h.t === "sea" ? SEA_Y : TOP) + 0.04;
+        mark = new THREE.Mesh(prim("mhex", () => new THREE.TorusGeometry(0.82, 0.05, 6, 6)), markMat());
+        mark.rotation.set(-Math.PI / 2, 0, Math.PI / 6); // corners to match the pointy-top hexes
+        mark.position.set(c.x, y, c.y);
+        hit = new THREE.Mesh(prim("hitH", () => new THREE.CylinderGeometry(0.95, 0.95, 0.3, 6)), pickMat);
+        hit.position.set(c.x, y, c.y);
+      }
+      if (picked.has(id)) mark.material.color.setHex(MARK_PICKED);
+      mark.layers.set(GLOW_LAYER);
+      mark.traverse((o) => o.layers.set(GLOW_LAYER));
+      mark.userData.id = id;
+      hit.userData.id = id;
+      hit.userData.mark = mark;
+      hit.layers.set(PICK_LAYER);
+      markers.add(mark);
+      picks.add(hit);
+    }
+  }
+
+  const ray = new THREE.Raycaster();
+  ray.layers.set(PICK_LAYER);
+  const _p = new THREE.Vector2();
+  function hitAt(clientX, clientY) {
+    if (!select) return null;
+    const r = canvas.getBoundingClientRect();
+    _p.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    scene.updateMatrixWorld();
+    ray.setFromCamera(_p, camera);
+    const hits = ray.intersectObjects(picks.children, false);
+    return hits.length ? hits[0].object : null;
+  }
+  function setHover(obj) {
+    if (hover === obj) return;
+    if (hover) hover.userData.mark.material.color.setHex((select.picked || new Set()).has(hover.userData.id) ? MARK_PICKED : MARK);
+    hover = obj;
+    if (hover) hover.userData.mark.material.color.setHex(MARK_HOVER);
+    canvas.style.cursor = hover ? "pointer" : "grab";
+    dirty = true;
+  }
+
+  // ----- pointer and touch controls -----
+  const pointers = new Map();
+  let drag = null, lastPinch = null;
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("pointerdown", (e) => {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer */ }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    drag = { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.shiftKey || e.ctrlKey };
+    lastPinch = null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pointers.has(e.pointerId)) {
+      if (e.pointerType === "mouse") setHover(hitAt(e.clientX, e.clientY));
+      return;
+    }
+    const prev = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) { // two fingers: pinch to zoom, twist to turn, slide up/down to tilt
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
+      if (lastPinch) {
+        cam.dist *= lastPinch.d / d;
+        cam.yaw -= ang - lastPinch.ang;
+        cam.tilt += (my - lastPinch.my) * 0.006;
+        moveCamera();
+      }
+      lastPinch = { d, ang, my };
+      if (drag) drag.moved = 99;
+      return;
+    }
+    if (!drag) return;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved < 6) return;
+    if (drag.turn) {
+      cam.yaw -= dx * 0.008;
+      cam.tilt += dy * 0.006;
+    } else { // pan across the ground, in the direction you're facing
+      const k = (cam.dist / height) * 1.1;
+      const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+      cam.x -= (dx * c + dy * s / Math.max(0.35, Math.sin(cam.tilt))) * k;
+      cam.z -= (-dx * s + dy * c / Math.max(0.35, Math.sin(cam.tilt))) * k;
+    }
+    moveCamera();
+  });
+  const up = (e) => {
+    const wasTap = drag && drag.moved < 6 && pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinch = null;
+    if (wasTap && e.type === "pointerup") {
+      const obj = hitAt(e.clientX, e.clientY);
+      if (obj && select) select.onPick(obj.userData.id);
+    }
+    if (!pointers.size) drag = null;
+  };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("pointerleave", () => setHover(null));
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    cam.dist *= Math.exp(e.deltaY * 0.0012);
+    moveCamera();
+  }, { passive: false });
+  canvas.addEventListener("keydown", (e) => {
+    const k = e.key, step = cam.dist * 0.06;
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+    if (k === "ArrowLeft") { cam.x -= c * step; cam.z += s * step; }
+    else if (k === "ArrowRight") { cam.x += c * step; cam.z -= s * step; }
+    else if (k === "ArrowUp") { cam.x -= s * step; cam.z -= c * step; }
+    else if (k === "ArrowDown") { cam.x += s * step; cam.z += c * step; }
+    else if (k === "+" || k === "=") cam.dist *= 0.88;
+    else if (k === "-") cam.dist *= 1.14;
+    else if (k === "PageUp") cam.tilt += 0.08;
+    else if (k === "PageDown") cam.tilt -= 0.08;
+    else if (k === "q" || k === "Q") cam.yaw += 0.15;
+    else if (k === "e" || k === "E") cam.yaw -= 0.15;
+    else return;
+    e.preventDefault();
+    moveCamera();
+  });
+
+  // ----- camera buttons -----
+  const btn = (label, title, fn) => {
+    const b = document.createElement("button");
+    b.className = "small cam-btn";
+    b.textContent = label;
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    let timer = null;
+    const go = () => (fn() === "reset" ? placeCamera() : moveCamera());
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); go(); timer = setInterval(go, 90); });
+    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => clearInterval(timer));
+    b.addEventListener("click", (e) => { if (e.detail === 0) go(); }); // keyboard
+    return b;
+  };
+  const controls = document.createElement("div");
+  controls.className = "cam-controls";
+  controls.append(
+    btn("⤒", t("cam.tiltUp"), () => (cam.tilt += 0.06)),
+    btn("⤓", t("cam.tiltDown"), () => (cam.tilt -= 0.06)),
+    btn("⟲", t("cam.turnLeft"), () => (cam.yaw += 0.1)),
+    btn("⟳", t("cam.turnRight"), () => (cam.yaw -= 0.1)),
+    btn("+", t("zoomIn"), () => (cam.dist *= 0.9)),
+    btn("−", t("zoomOut"), () => (cam.dist *= 1.1)),
+    btn("⌂", t("cam.reset"), () => {
+      cam.tilt = 0.95;
+      userMoved = false;
+      refit();
+      return "reset";
+    }),
+  );
+
+  const el = document.createElement("div");
+  el.className = "world";
+  el.append(canvas, controls);
+  new ResizeObserver(resize).observe(el);
+
+  // ----- drawing -----
+  function render(time) {
+    const tt = time / 1000;
+    if (foam) foam.position.y = Math.sin(tt * 0.8) * 0.006;
+    for (const m of markers.children) {
+      const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
+      m.material.opacity = m.material.color.getHex() === MARK_HOVER ? 1 : pulse;
+    }
+    // Colour pass (with the glowing layer), then normals and depth for the ink.
+    renderer.shadowMap.needsUpdate = true;
+    renderer.setRenderTarget(rtColor);
+    camera.layers.enable(GLOW_LAYER);
+    renderer.render(scene, camera);
+    camera.layers.disable(GLOW_LAYER);
+    renderer.setRenderTarget(rtNormal);
+    const bg = scene.background, fog = scene.fog;
+    scene.overrideMaterial = normalMat;
+    scene.background = null;
+    scene.fog = null;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    scene.background = bg;
+    scene.fog = fog;
+    renderer.setRenderTarget(null);
+    renderer.render(postQuad, postCam);
+    dirty = false;
+  }
+  let lastFrame = 0;
+  function loop(time) {
+    requestAnimationFrame(loop);
+    if (document.hidden || !el.isConnected) return;
+    // Full speed while something moves; a calm 15 fps otherwise (the foam still bobs).
+    const busy = dirty || markers.children.length || pointers.size;
+    if (!busy && time - lastFrame < 66) return;
+    lastFrame = time;
+    resize();
+    render(time);
+  }
+  requestAnimationFrame(loop);
+
+  return {
+    el,
+    // Where each pickable spot is on the screen (client pixels), for tests and tools.
+    targetsOnScreen() {
+      camera.updateMatrixWorld();
+      const r = canvas.getBoundingClientRect(), out = [];
+      for (const m of markers.children) {
+        _v.copy(m.position).project(camera);
+        if (_v.z > 1) continue;
+        out.push({ id: m.userData.id, x: r.left + ((_v.x + 1) / 2) * r.width, y: r.top + ((1 - _v.y) / 2) * r.height });
+      }
+      return out.filter((p) => p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom);
+    },
+    update(view, sel) {
+      if (builtSig !== view.board.sig) {
+        builtSig = view.board.sig;
+        buildLand(view);
+      }
+      buildNumbers(view);
+      buildPieces(view);
+      buildMarkers(view, sel || null);
+      dirty = true;
+    },
+  };
+}

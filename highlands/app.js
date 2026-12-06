@@ -4,6 +4,7 @@
 import { connect, randomId } from "./net.js";
 import { SERVER } from "./config.js";
 import { t } from "./lang.js";
+import { createTable } from "./table.js";
 
 const NAME_KEY = "highlands.name";
 const app = document.getElementById("app");
@@ -15,6 +16,7 @@ const role = params.get("board") ? "board" : "player";
 let net = null;
 let snap = null; // last snapshot from the server
 let errorMsg = "";
+let table = null; // the game table, once a game is running
 
 // ---------- tiny DOM helper ----------
 function h(tag, attrs = {}, ...kids) {
@@ -148,33 +150,21 @@ function lobby(s) {
   );
 }
 
-// Temporary: live scoreboard while the table screens are being built.
-function scoreboard(s) {
-  const g = s.view;
-  const cur = g.setup ? g.setup.order[g.setup.i] : g.turn.player;
-  const line = g.winner !== null
-    ? t("winner", { name: g.players[g.winner].name })
-    : g.setup ? t("setupOf", { name: g.players[cur].name }) : `${t("turnOf", { name: g.players[cur].name })} · ${t("turnN", { n: g.turn.n })}`;
-  app.replaceChildren(
-    h("header", { class: "bar" }, h("h1", {}, t("title"))),
-    h("section", { class: "card stack" },
-      h("p", { class: "hint" }, t("tableSoon")),
-      h("h2", {}, line),
-      h("ul", { class: "seats" }, g.players.map((p, i) => h("li", { class: i === cur ? "current" : "" },
-        h("span", { class: "who" }, p.name),
-        h("span", { class: "tag" }, t("vp", { n: p.vp })),
-        h("span", { class: "tag" }, t("cards", { n: p.cards })),
-        i === s.you && h("span", { class: "tag me" }, t("you")),
-      ))),
-      g.winner !== null && s.you === s.host && h("button", { class: "primary", onclick: () => net.send({ t: "newGame" }) }, t("newGame")),
-    ),
-  );
+function gameScreen(s) {
+  if (!table) {
+    app.replaceChildren();
+    table = createTable(app, { send: (o) => net.send(o), role });
+  }
+  table.update(s);
 }
 
 function render() {
   if (!snap) return;
-  if (snap.t === "lobby") lobby(snap);
-  else scoreboard(snap);
+  if (snap.t === "lobby") {
+    table = null;
+    lobby(snap);
+  } else gameScreen(snap);
+  app.querySelector(".error")?.remove();
   if (errorMsg) app.append(h("p", { class: "error", role: "alert" }, errorMsg));
 }
 
