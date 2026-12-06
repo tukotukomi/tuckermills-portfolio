@@ -506,7 +506,8 @@
     tickFocus(now());
     showControls();
     startSky();
-    if (document.fonts) document.fonts.ready.then(fitFocus);
+    // Once the rounded font is in, re-fit and re-render the digits with it.
+    if (document.fonts) document.fonts.ready.then(() => { glyph.key = ''; fitFocus(); });
     // Real full screen where the browser allows it (not iPhone Safari, where the home-screen
     // app already is). The whole page, so the ringing screen can still appear on top.
     const root = document.documentElement;
@@ -547,6 +548,62 @@
     if (subEl.textContent !== sub) subEl.textContent = sub;
     const frac = t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
     $('#focus-fill').style.transform = `scaleX(${frac})`;
+  }
+  // The big view's digits, as glass in the scene: a tinted, see-through fill (the
+  // star glows through it, darkened, so busy sky never competes with the
+  // numbers), a soft coloured glow and a crisp bright outline. Each character
+  // gets a fixed-width cell so the digits don't shuffle as they change. Rendered
+  // to its own canvas only when the text, size or state changes (once a second),
+  // then stamped each frame; the glow blur is too costly to redraw 30 times a second.
+  const glyph = { key: '', cv: document.createElement('canvas'), w: 0, h: 0, ox: 0, oy: 0 };
+  function drawDigits(g, t, box, ts) {
+    const text = focusTime.textContent;
+    if (!text) return;
+    const size = parseFloat(focusTime.style.fontSize) || 100;
+    const state = t.status === 'ring' ? 'ring' : t.status === 'pause' ? 'pause' : 'run';
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const key = [text, size, state, dpr].join('|');
+    if (glyph.key !== key) {
+      glyph.key = key;
+      const font = `500 ${size}px 'M PLUS Rounded 1c', ui-rounded, system-ui, sans-serif`;
+      const m = glyph.cv.getContext('2d');
+      m.font = font;
+      let adv = 0;
+      for (const d of '0123456789') adv = Math.max(adv, m.measureText(d).width);
+      const cell = (ch) => (/d/.test(ch) ? adv : m.measureText(ch).width);
+      const total = [...text].reduce((sum, ch) => sum + cell(ch), 0);
+      const asc = m.measureText('0').actualBoundingBoxAscent || size * 0.72;
+      const pad = size * 0.3;
+      glyph.w = total + pad * 2; glyph.h = asc + pad * 2;
+      glyph.cv.width = Math.ceil(glyph.w * dpr); glyph.cv.height = Math.ceil(glyph.h * dpr);
+      m.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.font = font; m.textAlign = 'center'; m.textBaseline = 'alphabetic';
+      m.lineJoin = 'round';
+      const [c, hi] = state === 'ring' ? ['#ff9a6b', '#ffe2d2'] : state === 'pause' ? ['#6f9cc4', '#cfe2f3'] : ['#34beed', '#e6f9ff'];
+      const top = pad, base = pad + asc;
+      const glass = m.createLinearGradient(0, top, 0, base);
+      glass.addColorStop(0, state === 'ring' ? 'rgba(255, 200, 170, 0.34)' : 'rgba(170, 232, 255, 0.3)');
+      glass.addColorStop(0.45, 'rgba(10, 26, 54, 0.6)');
+      glass.addColorStop(1, 'rgba(4, 10, 26, 0.78)');
+      const pass = (fn) => { let x = pad; for (const ch of text) { const wch = cell(ch); fn(ch, x + wch / 2, base); x += wch; } };
+      m.fillStyle = glass;
+      pass((ch, x, y) => m.fillText(ch, x, y));
+      m.save();
+      m.shadowColor = c; m.shadowBlur = size * 0.09;
+      m.strokeStyle = c; m.lineWidth = Math.max(2, size * 0.03);
+      pass((ch, x, y) => m.strokeText(ch, x, y));
+      m.shadowBlur = size * 0.22; m.globalAlpha = 0.5;
+      pass((ch, x, y) => m.strokeText(ch, x, y));
+      m.restore();
+      m.strokeStyle = hi; m.lineWidth = Math.max(1.2, size * 0.011);
+      pass((ch, x, y) => m.strokeText(ch, x, y));
+      glyph.ox = glyph.w / 2; glyph.oy = pad + asc / 2;
+    }
+    const blink = state === 'pause' ? 0.6 + 0.4 * Math.cos(ts / 255) : state === 'ring' ? 0.75 + 0.25 * Math.cos(ts / 160) : 1;
+    g.save();
+    g.globalAlpha = blink;
+    g.drawImage(glyph.cv, box.left + box.width / 2 - glyph.ox, box.top + box.height / 2 - glyph.oy, glyph.w, glyph.h);
+    g.restore();
   }
   // How far round its one orbit the timer is: 0 at the start, 1 at the end, on past 1 while ringing.
   function orbitProgress(t) {
@@ -640,9 +697,16 @@
       }
       const t = focusTimer();
       if (t) {
-        window.Orrery.draw(g, w, h, S.orrery, orbitProgress(t), {
-          alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160)
-        });
+        // The far half of the system, then the digits, then the near half: the
+        // timer sits in the plane of the star, with planets passing behind and
+        // in front of it.
+        const box = focusTime.getBoundingClientRect();
+        const cy = box.top + box.height / 2;
+        const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy };
+        const p = orbitProgress(t);
+        window.Orrery.draw(g, w, h, S.orrery, p, { ...o, layer: 'back' });
+        drawDigits(g, t, box, ts);
+        window.Orrery.draw(g, w, h, S.orrery, p, { ...o, layer: 'front' });
       }
     };
     const sh_done = () => { fsky.shoot = null; };

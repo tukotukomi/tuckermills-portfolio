@@ -34,7 +34,11 @@
   /**
    * g: 2D context; w, h: CSS pixels; cfg: { stars, size, bodies };
    * p: timer progress in orbits (0 at start, 1 at the end, beyond while ringing);
-   * o: { alpha, ringing, pulse (0..1), cx, cy, radius }
+   * o: { alpha, ringing, pulse (0..1), cx, cy, radius, layer }
+   * layer: 'back' draws the far half (orbit arcs above the centre line, bodies
+   * behind, and the star(s)); 'front' draws the near half (arcs below it, the
+   * start marker, bodies in front). Something drawn between the two calls, like
+   * the big view's digits, sits inside the system. Omit it to draw everything.
    */
   function draw(g, w, h, cfg, p, o = {}) {
     const stars = clamp(cfg.stars ?? 1, LIMITS.stars);
@@ -44,6 +48,7 @@
     const R = o.radius ?? Math.min(w * 0.46, (h * 0.44) / TILT);
     const scale = Math.max(0.55, R / 320);
     const ringing = !!o.ringing;
+    const back = o.layer !== 'front', front = o.layer !== 'back';
     g.save();
     g.globalAlpha = o.alpha ?? 1;
 
@@ -60,6 +65,13 @@
     }
 
     // Orbit paths: faint, with the timer's own path lit up to where it has travelled.
+    // Each layer clips to its half of the picture, so the far arcs pass behind
+    // whatever sits between the layers and the near arcs in front of it.
+    g.save();
+    g.beginPath();
+    if (back) g.rect(0, 0, w, cy);
+    if (front) g.rect(0, cy, w, h - cy);
+    g.clip();
     g.lineWidth = 1;
     for (const b of bodies) {
       g.strokeStyle = b.outer ? 'rgba(52, 190, 237, 0.16)' : 'rgba(150, 200, 255, 0.09)';
@@ -76,13 +88,16 @@
       g.beginPath(); g.ellipse(cx, cy, timer.r, timer.r * TILT, 0, Math.PI / 2, Math.PI / 2 + TAU * travelled); g.stroke();
       g.restore();
     }
+    g.restore();
     // The start-and-finish marker at the front of the timer's orbit.
     const mx = cx, my = cy + timer.r * TILT;
+    if (front) {
     g.save();
     g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff';
     g.shadowColor = ringing ? '#ff9a6b' : '#34beed'; g.shadowBlur = 8; g.lineWidth = 2; g.lineCap = 'round';
     g.beginPath(); g.moveTo(mx, my - 7 * scale); g.lineTo(mx, my + 7 * scale); g.stroke();
     g.restore();
+    }
 
     const drawBody = (b) => {
       const k = 1 + 0.12 * b.depth;                 // a touch bigger in front
@@ -116,9 +131,9 @@
     };
 
     // Behind the star(s) first, then the stars, then the bodies in front.
-    const back = bodies.filter((b) => b.depth < 0).sort((a, b) => a.depth - b.depth);
-    const front = bodies.filter((b) => b.depth >= 0).sort((a, b) => a.depth - b.depth);
-    back.forEach(drawBody);
+    const behind = bodies.filter((b) => b.depth < 0).sort((a, b) => a.depth - b.depth);
+    const ahead = bodies.filter((b) => b.depth >= 0).sort((a, b) => a.depth - b.depth);
+    if (back) behind.forEach(drawBody);
 
     const starR = (4 + size * 3.2) * scale;
     const spin = TAU * p * 3;
@@ -130,7 +145,7 @@
       sList.push({ j, x: cx + sep * Math.cos(a), y: cy + sep * Math.sin(a) * TILT, depth: Math.sin(a) });
     }
     sList.sort((a, b) => a.depth - b.depth);
-    for (const s of sList) {
+    if (back) for (const s of sList) {
       const [core, mid, glow] = ringing ? ['#fff4ec', '#ffb48a', 'rgba(255, 140, 90,'] : STAR[s.j];
       const rr = starR * (stars > 1 ? 0.8 : 1) * pulse * (1 + 0.06 * s.depth);
       const corona = g.createRadialGradient(s.x, s.y, rr * 0.4, s.x, s.y, rr * 4.2);
@@ -144,7 +159,7 @@
       face.addColorStop(1, mid);
       g.fillStyle = face; g.beginPath(); g.arc(s.x, s.y, rr, 0, TAU); g.fill();
     }
-    front.forEach(drawBody);
+    if (front) ahead.forEach(drawBody);
     g.restore();
   }
 

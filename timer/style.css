@@ -292,17 +292,12 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .focus-time {
   font-size: 100px; /* fitted by app.js */
   font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; white-space: nowrap;
-  color: #fff; margin: 0.04em 0 0.06em;
-  text-shadow: 0 0 0.05em var(--c), 0 0 0.16em var(--c), 0 0 0.45em rgba(52, 190, 237, 0.35);
-  position: relative;
+  margin: 0.04em 0 0.06em;
+  /* Only holds the digits' place in the layout (and carries the text for screen
+     readers): the digits themselves are drawn on the canvas, inside the solar
+     system, so planets and orbits can pass behind and in front of them. */
+  color: transparent;
 }
-/* A soft dark backing so the solar system's bright stars never fight the digits. */
-.focus-time::before {
-  content: ''; position: absolute; inset: 8% -4%; z-index: -1; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(2, 6, 18, 0.55), rgba(2, 6, 18, 0));
-}
-.focus.is-ring .focus-time { text-shadow: 0 0 0.05em var(--hot), 0 0 0.16em var(--hot), 0 0 0.45em rgba(255, 154, 107, 0.4); animation: blink 1s ease-in-out infinite; }
-.focus.is-pause .focus-time { text-shadow: 0 0 0.12em rgba(111, 156, 196, 0.5); animation: blink 1.6s ease-in-out infinite; }
 .focus-sub { margin-top: 2px; font-size: clamp(12px, 3.6vmin, 24px); color: var(--soft); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
 .focus-bar { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + 6px); height: 3px; border-radius: 3px; background: rgba(150, 200, 255, 0.1); }
 .focus-fill { height: 100%; border-radius: 3px; background: var(--c); box-shadow: 0 0 8px var(--c), 0 0 18px var(--c); transform-origin: left center; }
