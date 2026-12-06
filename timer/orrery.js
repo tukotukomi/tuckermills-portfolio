@@ -163,5 +163,167 @@
     g.restore();
   }
 
-  window.Orrery = { draw, LIMITS, TILT };
+  /* ---------- Flying Orbit ----------
+   * The same system, seen first person: the camera rides the timer's own orbit
+   * (it *is* the cyan body), a little above the plane, looking ahead and turned
+   * in toward the star so the star, the other orbits and the route ahead are all
+   * in view. One lap per timer, like Classic: the start gate sits just behind
+   * you when the timer starts, and you fly back through it as it reaches zero.
+   * The route still to fly glows; inner planets overtake you on their faster
+   * orbits. World units: the timer's orbit has radius 1.
+   * layer: 'back' = everything farther than NEAR (lines, far bodies, stars);
+   * 'front' = bodies and the gate closer than that, which pass over the digits.
+   */
+  const NEAR = 0.45;
+  const HEIGHT = 0.22;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  function flyCamera(w, h, p) {
+    const yaw = w >= h ? 0.95 : 1.35;       // turned in toward the star (more so on a tall screen)
+    const pitch = 0.36, height = HEIGHT;     // above the plane, looking down so the orbits open out
+    const a = Math.PI / 2 + TAU * p;
+    const pos = [Math.cos(a), height, Math.sin(a)];
+    const tangent = [-Math.sin(a), 0, Math.cos(a)], inward = [-Math.cos(a), 0, -Math.sin(a)];
+    const fh = [tangent[0] * Math.cos(yaw) + inward[0] * Math.sin(yaw), 0, tangent[2] * Math.cos(yaw) + inward[2] * Math.sin(yaw)];
+    const f = norm([fh[0] * Math.cos(pitch), -Math.sin(pitch), fh[2] * Math.cos(pitch)]);
+    const r = norm(cross([0, 1, 0], f)), u = cross(f, r);
+    const focal = Math.max(w, h) / 2;        // 90 degrees across the longer side
+    return { a, pos, f, r, u, focal, heading: Math.atan2(fh[2], fh[0]) };
+  }
+
+  function drawFlying(g, w, h, cfg, p, o = {}) {
+    const stars = clamp(cfg.stars ?? 1, LIMITS.stars);
+    const size = clamp(cfg.size ?? 3, LIMITS.size);
+    const n = clamp(cfg.bodies ?? 5, LIMITS.bodies);
+    const back = o.layer !== 'front', front = o.layer !== 'back';
+    const ringing = !!o.ringing;
+    const cam = flyCamera(w, h, p);
+    const cx = w / 2, cy = h / 2;
+    const raw = (P) => {
+      const v = sub(P, cam.pos);
+      const z = dot(v, cam.f);
+      return { x: cx + (dot(v, cam.r) / z) * cam.focal, y: cy - (dot(v, cam.u) / z) * cam.focal, z };
+    };
+    const proj = (P) => { const q = raw(P); return q.z > 0.02 ? q : null; };
+    const fog = (z) => Math.max(0.3, Math.min(1, 1.3 - z * 0.42));
+    g.save();
+    g.globalAlpha = o.alpha ?? 1;
+
+    // Orbits: polylines, broken wherever they pass behind the camera.
+    const SEG = 160;
+    const orbitPath = (rad, from, to) => {
+      g.beginPath();
+      let pen = false;
+      const steps = Math.max(2, Math.round(SEG * Math.abs(to - from) / TAU));
+      for (let k = 0; k <= steps; k++) {
+        const ang = from + ((to - from) * k) / steps;
+        const q = proj([rad * Math.cos(ang), 0, rad * Math.sin(ang)]);
+        if (!q || Math.abs(q.x - cx) > w * 3 || Math.abs(q.y - cy) > h * 3) { pen = false; continue; }
+        if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
+      }
+    };
+    const radii = [];
+    for (let i = 0; i < n; i++) radii.push(n === 1 ? 1 : 0.3 + 0.7 * (i / (n - 1)));
+    if (back) {
+      g.lineWidth = 1;
+      for (let i = 0; i < n - 1; i++) {
+        g.strokeStyle = 'rgba(150, 200, 255, 0.16)';
+        orbitPath(radii[i], 0, TAU); g.stroke();
+      }
+      // The timer's own orbit: the route still to fly glows, back to the gate;
+      // the stretch already flown is faint.
+      const end = Math.PI / 2 + TAU;       // the gate, one lap on
+      const here = cam.a;
+      const done = Math.min(1, Math.max(0, p));
+      g.strokeStyle = 'rgba(52, 190, 237, 0.14)';
+      orbitPath(1, end - TAU, here); g.stroke();
+      if (done < 1) {
+        const hue = ringing ? '255, 154, 107' : '52, 190, 237';
+        g.strokeStyle = `rgba(${hue}, 0.22)`; g.lineWidth = 7;
+        orbitPath(1, here, end); g.stroke();
+        g.strokeStyle = ringing ? 'rgba(255, 210, 184, 0.9)' : 'rgba(154, 230, 255, 0.9)'; g.lineWidth = 1.6;
+        orbitPath(1, here, end); g.stroke();
+      }
+    }
+
+    // Everything round: other bodies, the star(s) and the gate, far to near.
+    const items = [];
+    for (let i = 0; i < n - 1; i++) {
+      const speed = Math.min(10, (1 / radii[i]) ** 1.5);
+      const ang = i * 2.39996 + TAU * p * speed;
+      const P = [radii[i] * Math.cos(ang), 0, radii[i] * Math.sin(ang)];
+      const q = proj(P);
+      if (q) items.push({ kind: 'body', i, q });
+    }
+    const starR = (4 + size * 3.2) / 320;
+    const sep = stars === 1 ? 0 : starR * (stars === 2 ? 1.9 : 2.2);
+    for (let j = 0; j < stars; j++) {
+      const ang = TAU * p * 3 + (j * TAU) / stars;
+      const q = proj([sep * Math.cos(ang), 0, sep * Math.sin(ang)]);
+      if (q) items.push({ kind: 'star', j, q });
+    }
+    const GATE_Y = HEIGHT * 0.55, GATE_R = HEIGHT * 0.72;   // an arch standing on the orbit line, tall enough to fly through
+    const gq = proj([0, GATE_Y, 1]);
+    if (gq) items.push({ kind: 'gate', q: gq });
+    items.sort((A, B) => B.q.z - A.q.z);
+
+    const origin = raw([0, 0, 0]);
+    for (const it of items) {
+      const near = it.q.z < NEAR;
+      if ((near && !front) || (!near && !back)) continue;
+      const { x, y, z } = it.q;
+      const k = cam.focal / z;
+      g.save();
+      g.globalAlpha *= fog(z);
+      if (it.kind === 'star') {
+        const [core, mid, glow] = ringing ? ['#fff4ec', '#ffb48a', 'rgba(255, 140, 90,'] : STAR[it.j];
+        const rr = starR * (stars > 1 ? 0.8 : 1) * k * (ringing ? 1 + 0.18 * (o.pulse ?? 0) : 1);
+        const corona = g.createRadialGradient(x, y, rr * 0.4, x, y, rr * 4.5);
+        corona.addColorStop(0, glow + ' 0.5)'); corona.addColorStop(0.35, glow + ' 0.14)'); corona.addColorStop(1, glow + ' 0)');
+        g.fillStyle = corona; g.beginPath(); g.arc(x, y, rr * 4.5, 0, TAU); g.fill();
+        const face = g.createRadialGradient(x - rr * 0.25, y - rr * 0.25, 0, x, y, rr);
+        face.addColorStop(0, '#ffffff'); face.addColorStop(0.45, core); face.addColorStop(1, mid);
+        g.fillStyle = face; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill();
+      } else if (it.kind === 'body') {
+        const look = BODY[it.i];
+        const rad = Math.max(1.2, (look.r / 320) * k);
+        // Lit from the star: highlight on the side facing it (or away, if it's behind us).
+        let dx = origin.x - x, dy = origin.y - y;
+        if (origin.z <= 0) { dx = -dx; dy = -dy; }
+        const d = Math.hypot(dx, dy) || 1;
+        const hx = x + (dx / d) * rad * 0.45, hy = y + (dy / d) * rad * 0.45;
+        if (look.ring) {
+          g.strokeStyle = 'rgba(232, 196, 143, 0.55)'; g.lineWidth = Math.max(1, rad * 0.25);
+          g.beginPath(); g.ellipse(x, y, rad * 2.1, rad * 0.4, 0, Math.PI, TAU); g.stroke();
+        }
+        const body = g.createRadialGradient(hx, hy, rad * 0.1, x, y, rad * 1.05);
+        body.addColorStop(0, shade(look.c, 0.55)); body.addColorStop(0.5, look.c); body.addColorStop(1, shade(look.c, -0.7));
+        g.fillStyle = body; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
+        if (look.ring) { g.beginPath(); g.ellipse(x, y, rad * 2.1, rad * 0.4, 0, 0, Math.PI); g.stroke(); }
+      } else {
+        // The gate: an upright ring across the route, square to the direction of travel.
+        const gr = GATE_R, inw = [0, 0, -1], up = [0, 1, 0];
+        g.beginPath();
+        let pen = false;
+        for (let k2 = 0; k2 <= 32; k2++) {
+          const t2 = (k2 / 32) * TAU;
+          const P = [inw[0] * gr * Math.cos(t2), GATE_Y + up[1] * gr * Math.sin(t2), 1 + inw[2] * gr * Math.cos(t2)];
+          const q = proj(P);
+          if (!q) { pen = false; continue; }
+          if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
+        }
+        g.strokeStyle = ringing ? 'rgba(255, 154, 107, 0.35)' : 'rgba(52, 190, 237, 0.35)'; g.lineWidth = Math.max(3, 0.012 * k);
+        g.stroke();
+        g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff'; g.lineWidth = Math.max(1.2, 0.004 * k);
+        g.stroke();
+      }
+      g.restore();
+    }
+    g.restore();
+  }
+
+  window.Orrery = { draw, drawFlying, flyCamera, LIMITS, TILT };
 })();

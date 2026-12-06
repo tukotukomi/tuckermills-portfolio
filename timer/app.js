@@ -23,7 +23,9 @@
   const L = {
     en: {
       newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', bigView: 'Big view', solar: 'Solar system', oStars: 'Stars', oSize: 'Star size', oBodies: 'Bodies',
-      solarNote: 'In the big view, the cyan body makes one full orbit over the timer. Short timers spin fast; long ones drift.', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
+      solarNote: 'In the big view, the cyan body makes one full orbit over the timer. Short timers spin fast; long ones drift.',
+      flyNote: 'In the big view, you ride the cyan body’s orbit, first person, and fly back through the start gate as the timer reaches zero.',
+      vClassic: 'Classic Orbit', vFlying: 'Flying Orbit', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
       arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}',
@@ -40,7 +42,9 @@
     },
     es: {
       newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', bigView: 'Vista grande', solar: 'Sistema solar', oStars: 'Estrellas', oSize: 'Tamaño de estrella', oBodies: 'Cuerpos',
-      solarNote: 'En la vista grande, el cuerpo cian da una órbita completa durante el temporizador. Los cortos giran rápido; los largos, despacio.', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
+      solarNote: 'En la vista grande, el cuerpo cian da una órbita completa durante el temporizador. Los cortos giran rápido; los largos, despacio.',
+      flyNote: 'En la vista grande, viajas en primera persona por la órbita del cuerpo cian y vuelves a cruzar la puerta de salida cuando el temporizador llega a cero.',
+      vClassic: 'Órbita clásica', vFlying: 'Órbita en vuelo', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
       arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}',
@@ -57,7 +61,9 @@
     },
     zh: {
       newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', bigView: '大字视图', solar: '太阳系', oStars: '恒星', oSize: '恒星大小', oBodies: '天体',
-      solarNote: '在大字视图中，青色天体会在计时期间绕行一整圈。短计时转得快，长计时转得慢。', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
+      solarNote: '在大字视图中，青色天体会在计时期间绕行一整圈。短计时转得快，长计时转得慢。',
+      flyNote: '在大字视图中，你以第一人称沿青色天体的轨道飞行，计时归零时重新穿过起点之门。',
+      vClassic: '经典轨道', vFlying: '飞行轨道', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
       arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}',
@@ -83,7 +89,7 @@
   };
 
   // ---------- state ----------
-  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { stars: 1, size: 3, bodies: 5 } });
+  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { mode: 'classic', stars: 1, size: 3, bodies: 5 } });
   let S = (() => {
     try {
       const o = JSON.parse(localStorage.getItem(KEY));
@@ -93,7 +99,7 @@
   })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
-  S.orrery = Object.assign({ stars: 1, size: 3, bodies: 5 }, S.orrery);
+  S.orrery = Object.assign({ mode: 'classic', stars: 1, size: 3, bodies: 5 }, S.orrery);
   if (!window.OrbitTones.names.includes(S.sound)) S.sound = 'glass';   // the first three tones were retired
 
   // Timers that finished while the app was closed: ring if recent, otherwise just reset.
@@ -667,15 +673,21 @@
       fsky.last = ts;
       const w = innerWidth, h = innerHeight;
       g.clearRect(0, 0, w, h);
+      const t = focusTimer();
+      const flying = S.orrery.mode === 'flying';
+      // In Flying Orbit the distant stars pan as the camera turns through its lap.
+      let pan = 0;
+      if (flying && t) { const cam = window.Orrery.flyCamera(w, h, orbitProgress(t)); pan = (cam.heading * cam.focal) / w; }
       for (const s of fsky.stars) {
         if (!reduce) s.x -= dt * [0.002, 0.005, 0.011][s.z];
         if (s.x < -0.01) s.x += 1.02;
+        const sx = ((((s.x + pan) % 1.02) + 1.02) % 1.02) * w;
         const a = (0.35 + 0.2 * s.z) * (0.65 + 0.35 * Math.sin(ts / 1000 * s.sp + s.tw));
         g.fillStyle = s.hue < 0.15 ? `rgba(255, 214, 190, ${a})` : s.hue < 0.35 ? `rgba(190, 200, 255, ${a})` : `rgba(210, 236, 255, ${a})`;
-        g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(sx, s.y * h, s.r, 0, Math.PI * 2); g.fill();
         if (s.z === 2) {   // a soft halo on the nearest stars
           g.fillStyle = `rgba(140, 210, 255, ${a * 0.15})`;
-          g.beginPath(); g.arc(s.x * w, s.y * h, s.r * 4, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.arc(sx, s.y * h, s.r * 4, 0, Math.PI * 2); g.fill();
         }
       }
       if (!reduce) {
@@ -695,18 +707,17 @@
           if (p >= 1) sh_done();
         }
       }
-      const t = focusTimer();
       if (t) {
-        // The far half of the system, then the digits, then the near half: the
-        // timer sits in the plane of the star, with planets passing behind and
-        // in front of it.
+        // The far part of the system, then the digits, then the near part: the
+        // timer sits inside the scene, with planets passing behind and in front.
         const box = focusTime.getBoundingClientRect();
         const cy = box.top + box.height / 2;
         const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy };
         const p = orbitProgress(t);
-        window.Orrery.draw(g, w, h, S.orrery, p, { ...o, layer: 'back' });
+        const scene = flying ? window.Orrery.drawFlying : window.Orrery.draw;
+        scene(g, w, h, S.orrery, p, { ...o, layer: 'back' });
         drawDigits(g, t, box, ts);
-        window.Orrery.draw(g, w, h, S.orrery, p, { ...o, layer: 'front' });
+        scene(g, w, h, S.orrery, p, { ...o, layer: 'front' });
       }
     };
     const sh_done = () => { fsky.shoot = null; };
@@ -848,6 +859,15 @@
   $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; startPreviewSky(); });
 
   function renderOrreryControls() {
+    const modes = $('#orrery-modes');
+    modes.textContent = '';
+    for (const [mode, label] of [['classic', 'vClassic'], ['flying', 'vFlying']]) {
+      const c = el('button', 'chip' + (S.orrery.mode === mode ? ' on' : ''));
+      c.textContent = T(label);
+      c.addEventListener('click', () => { S.orrery.mode = mode; save(); renderOrreryControls(); });
+      modes.append(c);
+    }
+    $('#orrery-note').textContent = T(S.orrery.mode === 'flying' ? 'flyNote' : 'solarNote');
     const box = $('#orrery-controls');
     box.textContent = '';
     for (const [key, label] of [['stars', 'oStars'], ['size', 'oSize'], ['bodies', 'oBodies']]) {
@@ -883,7 +903,9 @@
       if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, r.width, r.height);
-      window.Orrery.draw(g, r.width, r.height, S.orrery, ((ts - t0) / 12000) % 1, { radius: Math.min(r.width * 0.46, (r.height * 0.42) / window.Orrery.TILT) });
+      const p = ((ts - t0) / 12000) % 1;
+      if (S.orrery.mode === 'flying') window.Orrery.drawFlying(g, r.width, r.height, S.orrery, p);
+      else window.Orrery.draw(g, r.width, r.height, S.orrery, p, { radius: Math.min(r.width * 0.46, (r.height * 0.42) / window.Orrery.TILT) });
     };
     previewSkyRaf = requestAnimationFrame(frame);
   }
