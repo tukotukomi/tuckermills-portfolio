@@ -7,6 +7,7 @@
 import { renderBoard, PLAYER_COLORS } from "./board.js";
 import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
+import { ICONS } from "./icons.js";
 import { hexKey } from "./engine/hex.js";
 import { RES, COMM, COST, TRACKS, LIMITS } from "./engine/data.js";
 import {
@@ -489,8 +490,12 @@ export function createTable(root, { send, role }) {
   }
 
   function handTiles(view, pl) {
-    const tile = (k, n) => h("div", { class: "tile c-" + k + (n ? "" : " empty"), title: cardName(k) },
-      h("b", {}, String(n)), h("small", {}, cardName(k)));
+    // An icon and a count; the name is spoken by screen readers and shown on hover.
+    const tile = (k, n) => {
+      const icon = h("span", { class: "ticon" });
+      icon.innerHTML = ICONS[k];
+      return h("div", { class: "tile c-" + k + (n ? "" : " empty"), title: cardName(k), role: "img", "aria-label": n + " " + cardName(k) }, icon, h("b", {}, String(n)));
+    };
     return h("div", { class: "hand-tiles" },
       RES.map((r) => tile(r, pl.res[r])),
       view.rules.knights && COMM.map((c) => tile(c, pl.comm[c])));
