@@ -6,6 +6,7 @@
 
 import { renderBoard, PLAYER_COLORS } from "./board.js";
 import { t } from "./lang.js";
+import { getTheme, setTheme } from "./theme.js";
 import { hexKey } from "./engine/hex.js";
 import { RES, COMM, COST, TRACKS, LIMITS } from "./engine/data.js";
 import {
@@ -497,7 +498,12 @@ export function createTable(root, { send, role }) {
 
   function menuSheet(view, s) {
     const me = s.you, pl = me >= 0 ? view.players[me] : null;
+    const theme = getTheme();
     return h("div", { class: "menu" },
+      h("div", { class: "row", role: "group", "aria-label": t("theme") },
+        h("span", {}, t("theme") + ":"),
+        ["dark", "light"].map((name) => h("button", { class: "small" + (theme === name ? " on" : ""), "aria-pressed": String(theme === name),
+          onclick: () => { setTheme(name); draw(); } }, t("theme." + name)))),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
       pl && view.rules.knights && h("p", {}, Object.keys(TRACKS).map((tr) => t("track." + tr) + " " + pl.track[tr]).join(" · ")),
       h("h3", {}, t("log")),

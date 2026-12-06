@@ -298,3 +298,120 @@ main:has(.game) .error { position: fixed; top: 64px; left: 50%; transform: trans
 .banner .dice { border: none; box-shadow: none; background: none; padding: 0; }
 .banner .dice .die { width: 26px; height: 26px; font-size: 0.9rem; }
 .game:has(.sheet) .cam-controls { display: none; }
+
+/* =========================================================================
+   Scottish motifs and the Gloaming (dark) look — the default.
+   - Tartan: our own sett ("Hearth & Highlands"): forest and loch bands on a
+     peat-night ground, a madder-red line and a thin gold overcheck. Not any
+     registered clan tartan.
+   - Knotwork: a two-strand plait in the Insular style, drawn fresh, alternating
+     over and under, along the top edge of sheets and the dock.
+   - Thistle: on the banner when it's your move.
+   ========================================================================= */
+:root {
+  --sett-band: 20px;
+  --tartan-warp: repeating-linear-gradient(90deg,
+      rgba(47, 84, 64, 0.55) 0 var(--sett-band), transparent var(--sett-band) calc(var(--sett-band) * 2),
+      rgba(46, 63, 104, 0.5) calc(var(--sett-band) * 2) calc(var(--sett-band) * 2.6),
+      rgba(150, 46, 56, 0.55) calc(var(--sett-band) * 2.6) calc(var(--sett-band) * 2.75),
+      transparent calc(var(--sett-band) * 2.75) calc(var(--sett-band) * 3.3),
+      rgba(214, 178, 84, 0.45) calc(var(--sett-band) * 3.3) calc(var(--sett-band) * 3.36),
+      transparent calc(var(--sett-band) * 3.36) calc(var(--sett-band) * 4));
+  --tartan-weft: repeating-linear-gradient(0deg,
+      rgba(47, 84, 64, 0.55) 0 var(--sett-band), transparent var(--sett-band) calc(var(--sett-band) * 2),
+      rgba(46, 63, 104, 0.5) calc(var(--sett-band) * 2) calc(var(--sett-band) * 2.6),
+      rgba(150, 46, 56, 0.55) calc(var(--sett-band) * 2.6) calc(var(--sett-band) * 2.75),
+      transparent calc(var(--sett-band) * 2.75) calc(var(--sett-band) * 3.3),
+      rgba(214, 178, 84, 0.45) calc(var(--sett-band) * 3.3) calc(var(--sett-band) * 3.36),
+      transparent calc(var(--sett-band) * 3.36) calc(var(--sett-band) * 4));
+  /* The twill: fine diagonal threads that make a plaid read as cloth. */
+  --twill: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px);
+  --knot-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M0 9C8 9 8 3 16 3' stroke='%23d6b254' stroke-width='2'/%3E%3Cpath d='M0 3C8 3 8 9 16 9' stroke='%2316121d' stroke-width='5'/%3E%3Cpath d='M0 3C8 3 8 9 16 9' stroke='%23d6b254' stroke-width='2'/%3E%3Cpath d='M16 3C24 3 24 9 32 9' stroke='%23d6b254' stroke-width='2'/%3E%3Cpath d='M16 9C24 9 24 3 32 3' stroke='%2316121d' stroke-width='5'/%3E%3Cpath d='M16 9C24 9 24 3 32 3' stroke='%23d6b254' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E");
+  --knot-plum: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M0 9C8 9 8 3 16 3' stroke='%236e4a7e' stroke-width='2'/%3E%3Cpath d='M0 3C8 3 8 9 16 9' stroke='%23fffaf0' stroke-width='5'/%3E%3Cpath d='M0 3C8 3 8 9 16 9' stroke='%236e4a7e' stroke-width='2'/%3E%3Cpath d='M16 3C24 3 24 9 32 9' stroke='%236e4a7e' stroke-width='2'/%3E%3Cpath d='M16 9C24 9 24 3 32 3' stroke='%23fffaf0' stroke-width='5'/%3E%3Cpath d='M16 9C24 9 24 3 32 3' stroke='%236e4a7e' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E");
+  --thistle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 32'%3E%3Cpath d='M12 31V18' stroke='%235f8f45' stroke-width='2' fill='none'/%3E%3Cpath d='M12 24l-6-3 5 0M12 26l6-3-5 0' stroke='%235f8f45' stroke-width='1.6' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M6 18c0-5 3-6 6-6s6 1 6 6c-2 2-10 2-12 0z' fill='%236f9a4c'/%3E%3Cpath d='M7 15l-2 -2M17 15l2-2M9 13l-1-2M15 13l1-2' stroke='%235f8f45' stroke-width='1.2'/%3E%3Cpath d='M7 12c0-5 2-9 5-11 3 2 5 6 5 11-3-2-7-2-10 0z' fill='%23a45bb5'/%3E%3Cpath d='M9 8l3-6M12 9V1M15 8l-3-6' stroke='%23d79be3' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+/* Knotwork bands (both looks) */
+.game .sheet, .game .dock { position: relative; }
+.game .sheet::before, .game .dock::before {
+  content: ""; position: absolute; left: 16px; right: 16px; top: -8px; height: 12px;
+  background: var(--knot-plum) repeat-x center / auto 12px; pointer-events: none;
+}
+/* Thistle on your-move banners */
+.banner.mine::before { content: ""; width: 16px; height: 22px; background: var(--thistle) no-repeat center / contain; flex: 0 0 auto; }
+/* Tartan on the big buttons (both looks; the dark look uses a darker ground) */
+.dock-btn.primary, button.primary {
+  background-color: #6e2430;
+  background-image: var(--twill), var(--tartan-warp), var(--tartan-weft);
+  color: #fff8e6; border-color: #2b1d33; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.dock-btn.primary { --sett-band: 9px; }
+button.primary { --sett-band: 8px; }
+.dock-btn.on, button.on { background-color: #d6b254; background-image: var(--twill); color: #231c1a; text-shadow: none; }
+
+/* ---------------- Gloaming ---------------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --heather: #c9a4dd; --peat: #e6d6c2; --oat: #d6b254; --limewash: #241d2e; --ink: #f1e9da; --muted: #b8aec8;
+  --panel: #1e1828; --panel-2: #2a2236; --edge: #0d0a12; --gold: #d6b254; --text: #f1e9da;
+}
+:root[data-theme="dark"] body { background: radial-gradient(ellipse at top, #2b2a52, #16121d 70%); color: var(--text); }
+:root[data-theme="dark"] .hero, :root[data-theme="dark"] .bar { color: #f1e9da; }
+:root[data-theme="dark"] .hero h1 { text-shadow: 0 2px 0 #0d0a12; }
+:root[data-theme="dark"] .card {
+  background-color: var(--panel); background-image: var(--twill); color: var(--text);
+  border: 2px solid var(--gold); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .card h2 { color: var(--gold); }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select { background: #120e18; color: var(--text); border-color: #5a4a6a; }
+:root[data-theme="dark"] button { background: var(--panel-2); color: var(--text); border-color: #6a5a7a; }
+:root[data-theme="dark"] .seats li, :root[data-theme="dark"] .res, :root[data-theme="dark"] .counter, :root[data-theme="dark"] .players li { background: #2a2236; color: var(--text); }
+:root[data-theme="dark"] .tag { background: #3a3048; color: #e6d6c2; }
+:root[data-theme="dark"] .tag.me { background: var(--gold); color: #231c1a; }
+:root[data-theme="dark"] .chip { background: #3a3048; color: var(--text); }
+:root[data-theme="dark"] .hint, :root[data-theme="dark"] label { color: var(--muted); }
+:root[data-theme="dark"] .qr { background: #fff; }
+:root[data-theme="dark"] .error { background: #8a2f3a; border: 2px solid var(--gold); }
+
+/* The game's floating panels: peat-night cloth with a gold brooch edge */
+:root[data-theme="dark"] .pchip, :root[data-theme="dark"] .banner, :root[data-theme="dark"] .dock,
+:root[data-theme="dark"] .sheet, :root[data-theme="dark"] .offers > *, :root[data-theme="dark"] .toasts li,
+:root[data-theme="dark"] .icon-btn, :root[data-theme="dark"] .longships {
+  background-color: rgba(30, 24, 40, 0.95); background-image: var(--twill); color: var(--text);
+  border-color: #0d0a12; box-shadow: 0 0 0 1px rgba(214, 178, 84, 0.55) inset, 0 3px 0 rgba(0, 0, 0, 0.55);
+}
+:root[data-theme="dark"] .dock, :root[data-theme="dark"] .sheet {
+  --sett-band: 14px;
+  background-image: var(--twill), var(--tartan-warp), var(--tartan-weft);
+  background-color: rgba(26, 20, 34, 0.97);
+  background-blend-mode: normal;
+}
+/* Soften the tartan under the dock and sheet so cards and words stay easy to read */
+:root[data-theme="dark"] .dock > *, :root[data-theme="dark"] .sheet > * { position: relative; }
+:root[data-theme="dark"] .sheet-body { background: rgba(22, 17, 30, 0.82); border-radius: 0 0 12px 12px; }
+:root[data-theme="dark"] .sheet header { background: rgba(22, 17, 30, 0.82); }
+:root[data-theme="dark"] .sheet header h2 { color: var(--gold); }
+:root[data-theme="dark"] .game .sheet::before, :root[data-theme="dark"] .game .dock::before { background-image: var(--knot-gold); }
+:root[data-theme="dark"] .banner.mine { background-color: rgba(58, 42, 74, 0.96); box-shadow: 0 0 0 2px var(--gold) inset, 0 3px 0 rgba(0, 0, 0, 0.55); }
+:root[data-theme="dark"] .pchip.current { box-shadow: 0 0 0 3px var(--gold), 0 3px 0 rgba(0, 0, 0, 0.55); }
+:root[data-theme="dark"] .pdot { border-color: #0d0a12; }
+:root[data-theme="dark"] .pvp { background: #6e2430; color: #fff8e6; }
+:root[data-theme="dark"] .pcards { background: #3a3048; color: var(--text); }
+:root[data-theme="dark"] .tile { background: #2a2236; color: var(--text); border-color: #0d0a12; }
+:root[data-theme="dark"] .tile small { color: var(--muted); }
+:root[data-theme="dark"] .tile.empty { opacity: 0.5; }
+:root[data-theme="dark"] .dock-btn { background-color: #2a2236; color: var(--text); border-color: #0d0a12; box-shadow: 0 0 0 1px rgba(214, 178, 84, 0.4) inset, 0 2px 0 rgba(0, 0, 0, 0.55); }
+:root[data-theme="dark"] .dock-btn.primary, :root[data-theme="dark"] button.primary { background-color: #6e2430; color: #fff8e6; box-shadow: 0 0 0 1px var(--gold) inset, 0 2px 0 rgba(0, 0, 0, 0.55); }
+:root[data-theme="dark"] .dock-btn.on, :root[data-theme="dark"] button.on { background-color: var(--gold); color: #231c1a; }
+:root[data-theme="dark"] button.build, :root[data-theme="dark"] .card-btn { background: #2a2236; border-color: #5a4a6a; }
+:root[data-theme="dark"] .card-btn small { color: var(--muted); }
+:root[data-theme="dark"] .offer-box { background: #3a2a4a; }
+:root[data-theme="dark"] .track-bar i { background: #3a3048; }
+:root[data-theme="dark"] .track-bar i.on { background: #c0503a; }
+:root[data-theme="dark"] .die.event { background: #2a2236; color: var(--text); }
+:root[data-theme="dark"] .game .cam-btn { background: rgba(30, 24, 40, 0.92); color: var(--text); border-color: #0d0a12; box-shadow: 0 0 0 1px rgba(214, 178, 84, 0.45) inset, 0 2px 0 rgba(0, 0, 0, 0.55); }
+:root[data-theme="dark"] .game { background: #2b2a52; }
+:root[data-theme="dark"] .status { background: #0d0a12; border: 1px solid var(--gold); }
+:root[data-theme="dark"] .menu h3 { color: var(--gold); }
+.bar { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.hero .theme-toggle { margin-top: 8px; }

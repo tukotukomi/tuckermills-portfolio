@@ -28,6 +28,12 @@ const toon = (opts) => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...opts }
 const VMAT = toon({ vertexColors: true });
 const INK = 0x2b1d33;
 const SKY = 0xa8dcff;
+// Two moods, after Farm Hop's day keys: Daylight, and the Gloaming (the long Highland
+// summer dusk): a deep violet sky, a low warm sun and lavender bounce light.
+export const MOODS = {
+  light: { sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunY: 12, sea: 0x4fb4dc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff },
+  dark: { sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunY: 7, sea: 0x2f6e9c, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff },
+};
 const GLOW_LAYER = 1; // drawn in colour, no ink outline (number signs, markers)
 const PICK_LAYER = 3; // invisible shapes for tapping
 
@@ -377,6 +383,7 @@ function makePost(rtColor, rtNormal) {
       cnear: { value: 0.1 }, cfar: { value: 100 },
       fadeNear: { value: 20 }, fadeFar: { value: 38 },
       ink: { value: new THREE.Color(INK) },
+      grade: { value: new THREE.Color(1, 1, 1) },
       inkMix: { value: 0.9 },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -384,14 +391,14 @@ function makePost(rtColor, rtNormal) {
       uniform sampler2D tColor, tNormal, tDepth;
       uniform vec2 texel, texelN;
       uniform float cnear, cfar, fadeNear, fadeFar, inkMix;
-      uniform vec3 ink;
+      uniform vec3 ink, grade;
       varying vec2 vUv;
       // The depth buffer is linear in 1/distance, so flat (even sloped) surfaces have no
       // second difference; steps do. Rescaled to world units below.
       float D(vec2 uv) { float d = texture2D(tDepth, uv).x; return (cfar - d * (cfar - cnear)) / (cnear * cfar); }
       vec3 N(vec2 uv) { return texture2D(tNormal, uv).xyz; }
       void main() {
-        vec3 col = texture2D(tColor, vUv).rgb;
+        vec3 col = texture2D(tColor, vUv).rgb * grade;
         vec2 dx = vec2(texel.x, 0.), dy = vec2(0., texel.y);
         float dc = D(vUv);
         float de = max(abs(D(vUv - dx) + D(vUv + dx) - 2. * dc), abs(D(vUv - dy) + D(vUv + dy) - 2. * dc));
@@ -433,6 +440,21 @@ export function createWorld() {
   sun.shadow.bias = -0.0006;
   scene.add(hemi, sun, sun.target);
   const SUN_OFF = new THREE.Vector3(-5, 12, 4);
+  let mood = MOODS.light, lastView = null;
+  function setMood(name) {
+    mood = MOODS[name] || MOODS.light;
+    scene.background.setHex(mood.sky);
+    scene.fog.color.setHex(mood.sky);
+    hemi.color.setHex(mood.hemiSky);
+    hemi.groundColor.setHex(mood.hemiGround);
+    hemi.intensity = mood.hemi;
+    sun.color.setHex(mood.sun);
+    sun.intensity = mood.sunI;
+    SUN_OFF.y = mood.sunY;
+    post.uniforms.grade.value.setHex(mood.grade);
+    if (lastView) { builtSig = null; publicUpdate(lastView, select); } // rebuild the sea in the new colours
+    placeCamera();
+  }
 
   const rtColor = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
   rtColor.texture.colorSpace = THREE.SRGBColorSpace;
@@ -557,7 +579,7 @@ export function createWorld() {
     land.add(vb.mesh());
     // The sea reaches past the fog; foam flecks drift on it.
     const R = Math.max(x1 - x0, z1 - z0) + 40;
-    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), toon({ color: SEA }));
+    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), toon({ color: mood.sea }));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
     sea.receiveShadow = true;
@@ -565,7 +587,7 @@ export function createWorld() {
     for (let i = 0; i < 70; i++) {
       const fx = x0 - 6 + rnd() * (x1 - x0 + 12), fz = z0 - 6 + rnd() * (z1 - z0 + 12);
       if (view.board.hexes.some((h) => h.t !== "sea" && Math.hypot(hexToPixel(h.q, h.r).x - fx, hexToPixel(h.q, h.r).y - fz) < 1.2)) continue;
-      fv.ball(0.18 + rnd() * 0.14, 0.004, 0.025, fx, SEA_Y + 0.004, fz, 0x9fdcf2, 0, rnd() * 3, 0); // a soft ripple, not a bird
+      fv.ball(0.18 + rnd() * 0.14, 0.004, 0.025, fx, SEA_Y + 0.004, fz, mood.ripple, 0, rnd() * 3, 0); // a soft ripple, not a bird
     }
     foam = fv.mesh(toon({ vertexColors: true }), false);
     foam.layers.set(GLOW_LAYER); // ripples get no ink outline
@@ -582,7 +604,7 @@ export function createWorld() {
     }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.35 }));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: mood.lines, transparent: true, opacity: 0.35 }));
     lines.layers.set(GLOW_LAYER);
     land.add(lines);
 
@@ -896,8 +918,23 @@ export function createWorld() {
   }
   requestAnimationFrame(loop);
 
+  window.addEventListener("highlands-theme", (e) => setMood(e.detail));
+  setMood(document.documentElement.dataset.theme || "dark");
+  function publicUpdate(view, sel) {
+    lastView = view;
+    if (builtSig !== view.board.sig) {
+      builtSig = view.board.sig;
+      buildLand(view);
+    }
+    buildNumbers(view);
+    buildPieces(view);
+    buildMarkers(view, sel || null);
+    dirty = true;
+  }
+
   return {
     el,
+    setMood,
     // Where each pickable spot is on the screen (client pixels), for tests and tools.
     targetsOnScreen() {
       camera.updateMatrixWorld();
@@ -909,15 +946,6 @@ export function createWorld() {
       }
       return out.filter((p) => p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom);
     },
-    update(view, sel) {
-      if (builtSig !== view.board.sig) {
-        builtSig = view.board.sig;
-        buildLand(view);
-      }
-      buildNumbers(view);
-      buildPieces(view);
-      buildMarkers(view, sel || null);
-      dirty = true;
-    },
+    update: publicUpdate,
   };
 }

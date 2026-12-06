@@ -136,6 +136,7 @@ const STRINGS = {
     "log": "What happened", "zoomIn": "Zoom in", "zoomOut": "Zoom out",
     "cam.tiltUp": "Tilt up (look down from above)", "cam.tiltDown": "Tilt down (toward the ground)",
     "cam.turnLeft": "Turn left", "cam.turnRight": "Turn right", "cam.reset": "Whole island",
+    "theme": "Look", "theme.dark": "Gloaming", "theme.light": "Daylight",
     "vpGoal": "First to {n} points",
   },
 };

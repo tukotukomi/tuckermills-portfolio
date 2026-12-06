@@ -5,6 +5,9 @@ import { connect, randomId } from "./net.js";
 import { SERVER } from "./config.js";
 import { t } from "./lang.js";
 import { createTable } from "./table.js";
+import { applyTheme, getTheme, setTheme } from "./theme.js";
+
+applyTheme();
 
 const NAME_KEY = "highlands.name";
 const app = document.getElementById("app");
@@ -61,6 +64,11 @@ function qrBox(link) {
   return box;
 }
 
+function themeToggle() {
+  const next = getTheme() === "dark" ? "light" : "dark";
+  return h("button", { class: "small theme-toggle", onclick: () => { setTheme(next); render(); if (!room) home(); } }, t("theme." + next));
+}
+
 // ---------- screens ----------
 function home() {
   const name = h("input", { id: "name", maxlength: 24, autocomplete: "nickname", value: localStorage.getItem(NAME_KEY) || "" });
@@ -73,7 +81,7 @@ function home() {
     location.href = u.toString();
   };
   app.replaceChildren(
-    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline"))),
+    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), themeToggle()),
     h("section", { class: "card stack" },
       h("label", { for: "name" }, t("yourName")), name,
       h("button", { class: "primary", onclick: () => go(false) }, t("newTable")),
@@ -130,7 +138,7 @@ function lobby(s) {
     } catch (e) {}
   } }, t("copyLink"));
   app.replaceChildren(
-    h("header", { class: "bar" }, h("h1", {}, t("title"))),
+    h("header", { class: "bar" }, h("h1", {}, t("title")), themeToggle()),
     h("div", { class: "lobby" + (role === "board" ? " board" : "") },
       h("section", { class: "card join" }, h("h2", {}, t("joinHint")), qrBox(link), h("p", { class: "link" }, h("code", {}, link), " ", copyBtn)),
       h("section", { class: "card stack" },
