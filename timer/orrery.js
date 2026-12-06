@@ -206,40 +206,15 @@
     return { a, pos, f, r, u, focal, roll, tangent, inward, heading: Math.atan2(fh[2], fh[0]) };
   }
 
-  // Space dust streaming past: the thing that makes it feel like flying. Each grain
-  // rides its own circle round the star, parallel to the timer's orbit (s: how far
-  // ahead of you round that circle, in radians; side: how far inside or outside your
-  // orbit; up: above or below the plane), so the warp streaks curve into the
-  // distance with the route instead of rushing at a straight-line vanishing point
-  // the orbit never goes to. Grains drift back toward you and are reborn far ahead.
-  const DUST = 150;
-  let dust = null, dustTime = null;
-  function stepDust(time, speed) {
-    if (!dust) {
-      dust = [];
-      for (let i = 0; i < DUST; i++) dust.push(newGrain(Math.random() * 2.2));
-    }
-    const dt = dustTime == null ? 0 : Math.max(0, Math.min(0.1, time - dustTime));
-    dustTime = time;
-    for (const d of dust) {
-      d.s -= dt * speed * 0.55;
-      if (d.s < 0.03) Object.assign(d, newGrain(2.2));
-    }
-  }
-  function newGrain(s) {
-    return { s, side: (Math.random() * 2 - 1) * 0.6, up: (Math.random() * 2 - 1) * 0.38, b: 0.4 + Math.random() * 0.6 };
-  }
-
   function drawFlying(g, w, h, cfg, p, o = {}) {
     const stars = clamp(cfg.stars ?? 1, LIMITS.stars);
     const size = clamp(cfg.size ?? 3, LIMITS.size);
     const n = clamp(cfg.bodies ?? 5, LIMITS.bodies);
     const back = o.layer !== 'front', front = o.layer !== 'back';
     const ringing = !!o.ringing;
-    const time = o.time ?? 0, speed = o.speed ?? 1;
+    const time = o.time ?? 0;
     const cam = flyCamera(w, h, p, time);
     const cx = w / 2, cy = h / 2;
-    if (back) stepDust(time, speed);
     const raw = (P) => {
       const v = sub(P, cam.pos);
       const z = dot(v, cam.f);
@@ -286,32 +261,6 @@
         orbitPath(1, here, end); g.stroke();
       }
     }
-
-    // Dust: a short streak from where each grain was a moment ago to where it is,
-    // longer and brighter as it nears. Far grains behind the digits, near ones over.
-    const drawDust = (wantNear) => {
-      g.save();
-      g.lineCap = 'round';
-      const tint = ringing ? '255, 214, 190' : '200, 236, 255';
-      for (const d of dust) {
-        const ring = 1 + d.side, ang = cam.a + d.s, y = HEIGHT + d.up;
-        const P = [ring * Math.cos(ang), y, ring * Math.sin(ang)];
-        const a = proj(P);
-        if (!a || (a.z < NEAR) !== wantNear) continue;
-        // The streak trails back along the grain's own circle, so it bends with the orbit.
-        const tail = (0.004 + 0.11 * speed) / ring;   // points when stopped, streaks at speed
-        const b = proj([ring * Math.cos(ang + tail), y, ring * Math.sin(ang + tail)]);
-        if (!b) continue;
-        const fade = Math.min(1, (2.2 - d.s) * 1.5) * Math.min(1, d.s * 6);   // fade in far away, out as it passes
-        const alpha = d.b * fade * Math.min(0.9, 0.18 + 0.5 / (a.z + 0.25));
-        if (alpha < 0.02) continue;
-        g.strokeStyle = `rgba(${tint}, ${alpha.toFixed(3)})`;
-        g.lineWidth = Math.max(0.6, Math.min(3.2, 2.2 / (a.z + 0.3)));
-        g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(a.x, a.y); g.stroke();
-      }
-      g.restore();
-    };
-    if (back) drawDust(false);
 
     // Everything round: other bodies, the star(s) and the gate, far to near.
     const items = [];
@@ -386,7 +335,6 @@
       }
       g.restore();
     }
-    if (front) drawDust(true);
     g.restore();
   }
 

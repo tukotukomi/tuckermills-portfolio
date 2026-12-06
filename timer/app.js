@@ -555,9 +555,9 @@
     const frac = t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
     $('#focus-fill').style.transform = `scaleX(${frac})`;
   }
-  // The big view's digits, as glass in the scene: a tinted, see-through fill (the
-  // star glows through it, darkened, so busy sky never competes with the
-  // numbers), a soft coloured glow and a crisp bright outline. Each character
+  // The big view's digits, as clear glass in the scene: a faint tint you can see
+  // the system through, a thin coloured rim with only a whisper of glow, and a
+  // crisp light outline that carries the shape for reading across the room. Each character
   // gets a fixed-width cell so the digits don't shuffle as they change. Rendered
   // to its own canvas only when the text, size or state changes (once a second),
   // then stamped each frame; the glow blur is too costly to redraw 30 times a second.
@@ -576,7 +576,7 @@
       m.font = font;
       let adv = 0;
       for (const d of '0123456789') adv = Math.max(adv, m.measureText(d).width);
-      const cell = (ch) => (/d/.test(ch) ? adv : m.measureText(ch).width);
+      const cell = (ch) => ('0123456789'.includes(ch) ? adv : m.measureText(ch).width);
       const total = [...text].reduce((sum, ch) => sum + cell(ch), 0);
       const asc = m.measureText('0').actualBoundingBoxAscent || size * 0.72;
       const pad = size * 0.3;
@@ -588,21 +588,22 @@
       const [c, hi] = state === 'ring' ? ['#ff9a6b', '#ffe2d2'] : state === 'pause' ? ['#6f9cc4', '#cfe2f3'] : ['#34beed', '#e6f9ff'];
       const top = pad, base = pad + asc;
       const glass = m.createLinearGradient(0, top, 0, base);
-      glass.addColorStop(0, state === 'ring' ? 'rgba(255, 200, 170, 0.34)' : 'rgba(170, 232, 255, 0.3)');
-      glass.addColorStop(0.45, 'rgba(10, 26, 54, 0.6)');
-      glass.addColorStop(1, 'rgba(4, 10, 26, 0.78)');
+      glass.addColorStop(0, state === 'ring' ? 'rgba(255, 200, 170, 0.12)' : 'rgba(170, 232, 255, 0.1)');
+      glass.addColorStop(0.45, 'rgba(10, 26, 54, 0.22)');
+      glass.addColorStop(1, 'rgba(4, 10, 26, 0.32)');
       const pass = (fn) => { let x = pad; for (const ch of text) { const wch = cell(ch); fn(ch, x + wch / 2, base); x += wch; } };
       m.fillStyle = glass;
       pass((ch, x, y) => m.fillText(ch, x, y));
       m.save();
-      m.shadowColor = c; m.shadowBlur = size * 0.09;
-      m.strokeStyle = c; m.lineWidth = Math.max(2, size * 0.03);
-      pass((ch, x, y) => m.strokeText(ch, x, y));
-      m.shadowBlur = size * 0.22; m.globalAlpha = 0.5;
+      m.shadowColor = c; m.shadowBlur = size * 0.025;
+      m.globalAlpha = 0.55;
+      m.strokeStyle = c; m.lineWidth = Math.max(1.5, size * 0.018);
       pass((ch, x, y) => m.strokeText(ch, x, y));
       m.restore();
-      m.strokeStyle = hi; m.lineWidth = Math.max(1.2, size * 0.011);
+      m.globalAlpha = 0.8;
+      m.strokeStyle = hi; m.lineWidth = Math.max(1.2, size * 0.01);
       pass((ch, x, y) => m.strokeText(ch, x, y));
+      m.globalAlpha = 1;
       glyph.ox = glyph.w / 2; glyph.oy = pad + asc / 2;
     }
     const blink = state === 'pause' ? 0.6 + 0.4 * Math.cos(ts / 255) : state === 'ring' ? 0.75 + 0.25 * Math.cos(ts / 160) : 1;
@@ -675,11 +676,7 @@
       g.clearRect(0, 0, w, h);
       const t = focusTimer();
       const flying = S.orrery.mode === 'flying';
-      // Flying Orbit: the ship eases to a stop when the timer is paused and back up
-      // to cruising when it runs; the distant stars pan as the camera turns and
-      // tilt with it as it banks.
-      const target = t && t.status === 'pause' ? 0 : 1;
-      fsky.speed = (fsky.speed ?? target) + (target - (fsky.speed ?? target)) * Math.min(1, dt * 1.6);
+      // Flying Orbit: the distant stars pan as the camera turns and tilt with it as it banks.
       let pan = 0, roll = 0;
       if (flying && t) {
         const cam = window.Orrery.flyCamera(w, h, orbitProgress(t), reduce ? 0 : ts / 1000);
@@ -723,7 +720,7 @@
         // timer sits inside the scene, with planets passing behind and in front.
         const box = focusTime.getBoundingClientRect();
         const cy = box.top + box.height / 2;
-        const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000, speed: reduce ? 0 : fsky.speed };   // Reduce Motion: a still camera, no dust
+        const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000 };   // Reduce Motion: a still camera
         const p = orbitProgress(t);
         const scene = flying ? window.Orrery.drawFlying : window.Orrery.draw;
         scene(g, w, h, S.orrery, p, { ...o, layer: 'back' });
