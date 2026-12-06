@@ -180,6 +180,20 @@
    * 'front' = bodies and the gate closer than that, which pass over the digits.
    */
   const NEAR = 0.45;
+  // Ten made-up runes for the gate's band, each a few strokes in a unit cell:
+  // [u1, v1, u2, v2], u along the ring, v outward across it.
+  const RUNES = [
+    [[-0.25, -0.5, -0.25, 0.5], [-0.25, 0.1, 0.25, 0.5]],
+    [[0, -0.5, 0, 0.5], [-0.3, -0.1, 0.3, -0.1]],
+    [[-0.3, -0.4, 0, 0.4], [0, 0.4, 0.3, -0.4]],
+    [[-0.3, 0.5, -0.3, -0.5], [-0.3, -0.5, 0.3, -0.5], [0.3, -0.5, 0.3, 0.1]],
+    [[0, -0.5, 0, 0.5], [0, 0.5, 0.3, 0.25], [0, 0, -0.3, -0.25]],
+    [[-0.3, -0.5, -0.3, 0.5], [0.3, -0.5, 0.3, 0.5], [-0.3, 0, 0.3, 0]],
+    [[-0.3, 0.4, 0.3, 0.4], [0, 0.4, 0, -0.5], [-0.2, -0.2, 0.2, -0.2]],
+    [[-0.25, -0.5, 0.25, -0.1], [0.25, -0.1, -0.25, 0.3], [-0.25, 0.3, 0.25, 0.5]],
+    [[0, -0.5, 0, 0.2], [-0.3, 0.5, 0, 0.2], [0.3, 0.5, 0, 0.2]],
+    [[-0.3, -0.5, 0.3, -0.5], [0, -0.5, 0, 0.5], [-0.3, 0.5, 0.3, 0.5]]
+  ];
   const HEIGHT = 0.06;   // just above the orbit: riding on the planet
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -299,6 +313,89 @@
     if (gq) items.push({ kind: 'gate', q: gq });
     items.sort((A, B) => B.q.z - A.q.z);
 
+    // The gate: a ringed portal standing across the route, square to the direction
+    // of travel. An outer rim, a band between two inner rims carrying a slowly
+    // turning ring of glowing runes and four bright nodes, and inside, the faintest
+    // glow with a slow swirl, like the mouth of a wormhole. Detail fades in as you
+    // approach; from far off it's just the rim.
+    const gateAt = (x, y) => [0, GATE_Y + y, 1 - x];   // the gate's own plane: x across the route, y up
+    const ringPath = (rad, steps = 48) => {
+      g.beginPath();
+      let pen = false, any = false;
+      for (let k2 = 0; k2 <= steps; k2++) {
+        const t2 = (k2 / steps) * TAU;
+        const q = proj(gateAt(rad * Math.cos(t2), rad * Math.sin(t2)));
+        if (!q) { pen = false; continue; }
+        if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
+        any = true;
+      }
+      return any;
+    };
+    function drawGate(c, k) {
+      const R = GATE_R, px = R * k;                    // the gate's radius on screen
+      const hue = ringing ? '255, 154, 107' : '52, 190, 237';
+      const pale = ringing ? '255, 226, 210' : '196, 240, 255';
+      const detail = Math.max(0, Math.min(1, (px - 16) / 50));
+      // Inside: a faint glow and three slow spiral arms.
+      if (detail > 0 && ringPath(R * 0.78)) {
+        const glow = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, px * 0.8);
+        glow.addColorStop(0, `rgba(${pale}, ${(0.1 * detail).toFixed(3)})`);
+        glow.addColorStop(0.55, `rgba(${hue}, ${(0.05 * detail).toFixed(3)})`);
+        glow.addColorStop(1, `rgba(${hue}, 0)`);
+        g.fillStyle = glow; g.fill();
+        g.lineWidth = Math.max(0.6, 0.0012 * k);
+        g.strokeStyle = `rgba(${pale}, ${(0.12 * detail).toFixed(3)})`;
+        for (let arm = 0; arm < 3; arm++) {
+          g.beginPath();
+          let pen = false;
+          for (let j = 0; j <= 24; j++) {
+            const sj = j / 24, rad = R * 0.74 * (1 - sj) ** 0.8;
+            const ang = -time * 0.35 + (arm * TAU) / 3 + sj * 2.6;
+            const q = proj(gateAt(rad * Math.cos(ang), rad * Math.sin(ang)));
+            if (!q) { pen = false; continue; }
+            if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
+          }
+          g.stroke();
+        }
+      }
+      // The rims: a glowing outer ring, and the two thin inner edges of the rune band.
+      if (ringPath(R)) {
+        g.strokeStyle = `rgba(${hue}, 0.3)`; g.lineWidth = Math.max(2.5, 0.006 * k); g.stroke();
+        g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff'; g.lineWidth = Math.max(1, 0.0022 * k); g.stroke();
+      }
+      if (detail <= 0) return;
+      g.lineWidth = Math.max(0.6, 0.001 * k);
+      g.strokeStyle = `rgba(${pale}, ${(0.4 * detail).toFixed(3)})`;
+      if (ringPath(R * 0.94)) g.stroke();
+      if (ringPath(R * 0.78)) g.stroke();
+      // The runes, turning slowly round the band, with four nodes at the quarters.
+      const N = 20, band = R * 0.86, cell = R * 0.062, spin = time * 0.12;
+      g.lineCap = 'round';
+      g.lineWidth = Math.max(0.6, 0.0011 * k);
+      for (let slot = 0; slot < N; slot++) {
+        const th = spin + (slot * TAU) / N;
+        const tx = -Math.sin(th), ty = Math.cos(th), rx = Math.cos(th), ry = Math.sin(th);
+        const at = (u, v) => gateAt(band * rx + (tx * u + rx * v) * cell, band * ry + (ty * u + ry * v) * cell);
+        if (slot % 5 === 0) {
+          // A node: a small bright lozenge across the band.
+          const pts = [[0, -0.7], [0.45, 0], [0, 0.7], [-0.45, 0]].map(([u, v]) => proj(at(u, v)));
+          if (pts.some((q) => !q)) continue;
+          g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.closePath();
+          g.fillStyle = `rgba(${pale}, ${(0.75 * detail).toFixed(3)})`; g.fill();
+          continue;
+        }
+        const strokes = RUNES[(slot * 7 + 3) % RUNES.length];   // 7 steps through all ten
+        g.strokeStyle = `rgba(${pale}, ${(0.7 * detail).toFixed(3)})`;
+        g.beginPath();
+        for (const [u1, v1, u2, v2] of strokes) {
+          const a1 = proj(at(u1, v1)), a2 = proj(at(u2, v2));
+          if (!a1 || !a2) continue;
+          g.moveTo(a1.x, a1.y); g.lineTo(a2.x, a2.y);
+        }
+        g.stroke();
+      }
+    }
+
     const origin = raw([0, 0, 0]);
     // When the star is out of frame to the side, its light still spills in from that edge.
     if (back && origin.z > 0 && (origin.x < 0 || origin.x > w)) {
@@ -344,21 +441,7 @@
         g.fillStyle = body; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill();
         if (look.ring) { g.beginPath(); g.ellipse(x, y, rad * 2.1, rad * 0.4, 0, 0, Math.PI); g.stroke(); }
       } else {
-        // The gate: an upright ring across the route, square to the direction of travel.
-        const gr = GATE_R, inw = [0, 0, -1], up = [0, 1, 0];
-        g.beginPath();
-        let pen = false;
-        for (let k2 = 0; k2 <= 32; k2++) {
-          const t2 = (k2 / 32) * TAU;
-          const P = [inw[0] * gr * Math.cos(t2), GATE_Y + up[1] * gr * Math.sin(t2), 1 + inw[2] * gr * Math.cos(t2)];
-          const q = proj(P);
-          if (!q) { pen = false; continue; }
-          if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
-        }
-        g.strokeStyle = ringing ? 'rgba(255, 154, 107, 0.35)' : 'rgba(52, 190, 237, 0.35)'; g.lineWidth = Math.max(3, 0.012 * k);
-        g.stroke();
-        g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff'; g.lineWidth = Math.max(1.2, 0.004 * k);
-        g.stroke();
+        drawGate(it.q, k);
       }
       g.restore();
     }
