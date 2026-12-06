@@ -555,9 +555,9 @@
     const frac = t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
     $('#focus-fill').style.transform = `scaleX(${frac})`;
   }
-  // The big view's digits, as clear glass in the scene: a faint tint you can see
-  // the system through, a thin coloured rim with only a whisper of glow, and a
-  // crisp light outline that carries the shape for reading across the room. Each character
+  // The big view's digits, as light in the background sky: soft, solid, pale
+  // numerals (solid shapes read from across a kitchen far better than outlines),
+  // drawn behind the whole solar system so the orbits stay front and centre. Each character
   // gets a fixed-width cell so the digits don't shuffle as they change. Rendered
   // to its own canvas only when the text, size or state changes (once a second),
   // then stamped each frame; the glow blur is too costly to redraw 30 times a second.
@@ -585,28 +585,30 @@
       m.setTransform(dpr, 0, 0, dpr, 0, 0);
       m.font = font; m.textAlign = 'center'; m.textBaseline = 'alphabetic';
       m.lineJoin = 'round';
-      const [c, hi] = state === 'ring' ? ['#ff9a6b', '#ffe2d2'] : state === 'pause' ? ['#6f9cc4', '#cfe2f3'] : ['#34beed', '#e6f9ff'];
+      // [top colour, bottom colour, haze] for each state.
+      const look = {
+        run: ['rgba(214, 238, 255, 0.62)', 'rgba(140, 196, 236, 0.46)', 'rgba(120, 190, 255, 0.35)'],
+        pause: ['rgba(184, 206, 228, 0.55)', 'rgba(130, 160, 194, 0.42)', 'rgba(110, 150, 196, 0.25)'],
+        ring: ['rgba(255, 236, 224, 0.95)', 'rgba(255, 172, 130, 0.85)', 'rgba(255, 140, 90, 0.55)']
+      }[state];
       const top = pad, base = pad + asc;
-      const glass = m.createLinearGradient(0, top, 0, base);
-      glass.addColorStop(0, state === 'ring' ? 'rgba(255, 200, 170, 0.12)' : 'rgba(170, 232, 255, 0.1)');
-      glass.addColorStop(0.45, 'rgba(10, 26, 54, 0.22)');
-      glass.addColorStop(1, 'rgba(4, 10, 26, 0.32)');
+      const fill = m.createLinearGradient(0, top, 0, base);
+      fill.addColorStop(0, look[0]);
+      fill.addColorStop(1, look[1]);
       const pass = (fn) => { let x = pad; for (const ch of text) { const wch = cell(ch); fn(ch, x + wch / 2, base); x += wch; } };
-      m.fillStyle = glass;
-      pass((ch, x, y) => m.fillText(ch, x, y));
+      // A soft haze round the numerals, like light scattering in the sky, then the numerals.
       m.save();
-      m.shadowColor = c; m.shadowBlur = size * 0.025;
-      m.globalAlpha = 0.55;
-      m.strokeStyle = c; m.lineWidth = Math.max(1.5, size * 0.018);
-      pass((ch, x, y) => m.strokeText(ch, x, y));
+      m.shadowColor = look[2]; m.shadowBlur = size * 0.06;
+      m.fillStyle = fill;
+      pass((ch, x, y) => m.fillText(ch, x, y));
       m.restore();
-      m.globalAlpha = 0.8;
-      m.strokeStyle = hi; m.lineWidth = Math.max(1.2, size * 0.01);
+      // A faint light edge keeps the shapes crisp where a star's glow crosses them.
+      m.strokeStyle = state === 'ring' ? 'rgba(255, 240, 230, 0.5)' : 'rgba(235, 248, 255, 0.22)';
+      m.lineWidth = Math.max(1, size * 0.006);
       pass((ch, x, y) => m.strokeText(ch, x, y));
-      m.globalAlpha = 1;
       glyph.ox = glyph.w / 2; glyph.oy = pad + asc / 2;
     }
-    const blink = state === 'pause' ? 0.6 + 0.4 * Math.cos(ts / 255) : state === 'ring' ? 0.75 + 0.25 * Math.cos(ts / 160) : 1;
+    const blink = state === 'pause' ? 0.8 + 0.2 * Math.cos(ts / 255) : state === 'ring' ? 0.75 + 0.25 * Math.cos(ts / 160) : 1;
     g.save();
     g.globalAlpha = blink;
     g.drawImage(glyph.cv, box.left + box.width / 2 - glyph.ox, box.top + box.height / 2 - glyph.oy, glyph.w, glyph.h);
@@ -716,16 +718,14 @@
         }
       }
       if (t) {
-        // The far part of the system, then the digits, then the near part: the
-        // timer sits inside the scene, with planets passing behind and in front.
+        // The digits are part of the sky and the whole solar system sits in front
+        // of them. At the ring, the ringing screen takes over front and centre.
         const box = focusTime.getBoundingClientRect();
         const cy = box.top + box.height / 2;
-        const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000 };   // Reduce Motion: a still camera
-        const p = orbitProgress(t);
+        const o = { alpha: 1, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000 };   // Reduce Motion: a still camera
         const scene = flying ? window.Orrery.drawFlying : window.Orrery.draw;
-        scene(g, w, h, S.orrery, p, { ...o, layer: 'back' });
         drawDigits(g, t, box, ts);
-        scene(g, w, h, S.orrery, p, { ...o, layer: 'front' });
+        scene(g, w, h, S.orrery, orbitProgress(t), o);
       }
     };
     const sh_done = () => { fsky.shoot = null; };
