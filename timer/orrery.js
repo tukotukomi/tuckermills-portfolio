@@ -537,5 +537,5 @@
     g.restore();
   }
 
-  window.Orrery = { draw, drawFlying, flyCam, LIMITS, TILT };
+  window.Orrery = { draw, drawFlying, flyCam, RUNES, LIMITS, TILT };
 })();
