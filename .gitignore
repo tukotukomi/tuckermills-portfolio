@@ -3,3 +3,6 @@
 # gallery (see gallery.js) and keep the originals local only.
 *.tif
 *.tiff
+
+# Business card print files -- contain a personal phone number; keep local only.
+business-card/

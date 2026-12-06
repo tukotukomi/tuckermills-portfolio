@@ -1,0 +1,609 @@
+/* Orbit Timer
+ *
+ * How it rings with the screen locked: iOS freezes a web app's JavaScript soon
+ * after the phone locks, so a setTimeout can't sound an alarm. An <audio>
+ * element keeps playing, though. So whenever a timer runs, we build one WAV
+ * track that is silence for exactly as long as the soonest timer has left and
+ * then the alarm, and start it playing from the tap that started the timer.
+ * The alarm is baked into the track, so it sounds on time with no JavaScript
+ * running at all. Every change (new timer, pause, restart, stop) happens on a
+ * tap, which is what iOS needs to let us swap the track and keep playing.
+ */
+(() => {
+  'use strict';
+
+  const RATE = 8000;            // 8-bit mono 8 kHz: 8 KB per second of track
+  const MAX_BAKE = 3 * 3600;    // longest silence we bake (~86 MB); longer timers re-arm later
+  const ALARM_SEC = 600;        // ring for ten minutes if nobody answers
+  const OVERDUE_FORGET = 60 * 60 * 1000;
+  const KEY = 'orbit-timer-v1';
+  const PRESETS = [60, 180, 300, 600, 900, 1200, 1800, 2700, 3600];
+
+  // ---------- strings ----------
+  const L = {
+    en: {
+      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", restart: 'Restart',
+      plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
+      endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
+      arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
+      pulse: 'Pulse', chime: 'Chime', beacon: 'Beacon', min: 'min', hr: 'hr', sec: 'sec', timer: 'Timer',
+      tips: [
+        'Add this page to your Home Screen (Share → Add to Home Screen) and open it from there.',
+        'Locking the phone is fine. Don’t swipe the app away in the app switcher — that stops the alarm.',
+        'The alarm plays through your media volume, even with the ringer switch on silent. Keep the volume up.',
+        'Music or video from another app takes over the audio and silences the alarm. Starting a timer pauses other audio.',
+        'Your lock screen shows Orbit as “Now Playing”. Its ⏭ button restarts a ringing timer; ⏸ stops it.'
+      ]
+    },
+    es: {
+      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', restart: 'Reiniciar',
+      plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
+      endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
+      arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
+      pulse: 'Pulso', chime: 'Campana', beacon: 'Baliza', min: 'min', hr: 'h', sec: 's', timer: 'Temporizador',
+      tips: [
+        'Añade esta página a tu pantalla de inicio (Compartir → Añadir a inicio) y ábrela desde allí.',
+        'Puedes bloquear el teléfono. No cierres la app en el selector de apps: eso detiene la alarma.',
+        'La alarma usa el volumen multimedia, incluso en modo silencio. Mantén el volumen alto.',
+        'La música o el vídeo de otra app toma el audio y silencia la alarma. Iniciar un temporizador pausa otro audio.',
+        'La pantalla bloqueada muestra Orbit en «Reproduciendo». ⏭ reinicia el temporizador que suena; ⏸ lo detiene.'
+      ]
+    },
+    zh: {
+      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', restart: '重新开始',
+      plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
+      endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
+      arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
+      pulse: '脉冲', chime: '钟声', beacon: '信标', min: '分', hr: '时', sec: '秒', timer: '计时器',
+      tips: [
+        '将此页面添加到主屏幕（分享 → 添加到主屏幕），并从主屏幕打开。',
+        '可以锁屏。不要在应用切换器中把它划掉，否则提示音会停止。',
+        '提示音使用媒体音量，静音模式下也会响。请保持音量。',
+        '其他应用的音乐或视频会占用音频并使提示音静音。开始计时会暂停其他音频。',
+        '锁屏会将 Orbit 显示为“正在播放”。⏭ 重新开始正在响的计时器，⏸ 停止它。'
+      ]
+    }
+  };
+  const navLang = (navigator.language || 'en').toLowerCase();
+  const lang = navLang.startsWith('es') ? 'es' : navLang.startsWith('zh') ? 'zh' : 'en';
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  const T = (k, ...a) => {
+    let s = L[lang][k] ?? L.en[k];
+    a.forEach((v, i) => { s = s.replace('{' + i + '}', v); });
+    return s;
+  };
+
+  // ---------- state ----------
+  const defaults = () => ({ timers: [], sound: 'pulse', awake: true, recents: [] });
+  let S = (() => {
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY));
+      if (o && Array.isArray(o.timers)) return Object.assign(defaults(), o);
+    } catch (e) { /* fresh start */ }
+    return defaults();
+  })();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+
+  // Timers that finished while the app was closed: ring if recent, otherwise just reset.
+  for (const t of S.timers) {
+    if (t.status === 'run' && t.end <= Date.now()) {
+      if (Date.now() - t.end > OVERDUE_FORGET) { t.status = 'idle'; }
+      else { t.status = 'ring'; t.rangAt = t.end; }
+    }
+  }
+
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const now = () => Date.now();
+  const uid = () => Math.random().toString(36).slice(2, 9);
+
+  const left = (t) => t.status === 'run' ? Math.max(0, t.end - now()) : t.status === 'pause' ? t.left : t.status === 'ring' ? 0 : t.dur;
+
+  function fmt(ms, ceil = true) {
+    let s = ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60); s -= m * 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+  }
+  function words(sec) {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const parts = [];
+    if (h) parts.push(`${h} ${T('hr')}`);
+    if (m) parts.push(`${m} ${T('min')}`);
+    if (s) parts.push(`${s} ${T('sec')}`);
+    return parts.join(' ') || `0 ${T('sec')}`;
+  }
+  const clockFmt = new Intl.DateTimeFormat(document.documentElement.lang, { hour: 'numeric', minute: '2-digit' });
+  const labelOf = (t) => t.label || words(Math.round(t.dur / 1000));
+
+  // ---------- alarm sounds ----------
+  function synth(name) {
+    const len = { pulse: 1.0, chime: 1.6, beacon: 1.0 }[name] || 1;
+    const out = new Float32Array(Math.round(len * RATE));
+    const tone = (f, at, dur, amp, partials, decay) => {
+      const a = Math.round(at * RATE), n = Math.round(dur * RATE);
+      for (let i = 0; i < n && a + i < out.length; i++) {
+        const t = i / RATE;
+        const env = Math.min(1, t / 0.006) * Math.exp(-t * decay) * Math.min(1, (n - i) / (0.01 * RATE));
+        let v = 0;
+        for (const [ratio, g] of partials) if (f * ratio < RATE / 2 - 200) v += g * Math.sin(2 * Math.PI * f * ratio * t);
+        out[a + i] += amp * env * v;
+      }
+    };
+    if (name === 'chime') {
+      const bell = [[1, 1], [2.76, 0.35], [2, 0.2]];
+      tone(1318.5, 0, 1.2, 1, bell, 3.2);
+      tone(987.8, 0.34, 1.25, 1, bell, 3.2);
+    } else if (name === 'beacon') {
+      const beep = [[1, 1], [2, 0.25]];
+      for (let k = 0; k < 4; k++) tone(1760, k * 0.12, 0.075, 1, beep, 2);
+    } else { // pulse: a rising triad, twice
+      const p = [[1, 1], [2, 0.3]];
+      [880, 1174.7, 1568].forEach((f, i) => tone(f, i * 0.12, 0.11, 1, p, 6));
+      [880, 1174.7, 1568].forEach((f, i) => tone(f, 0.45 + i * 0.12, 0.11, 1, p, 6));
+    }
+    let peak = 0;
+    for (const v of out) peak = Math.max(peak, Math.abs(v));
+    const g = peak ? 0.97 / peak : 0;
+    for (let i = 0; i < out.length; i++) out[i] *= g;
+    return out;
+  }
+  const cycles = {};
+  function cycle8(name) {
+    if (!cycles[name]) {
+      const f = synth(name), u = new Uint8Array(f.length);
+      for (let i = 0; i < f.length; i++) u[i] = Math.max(0, Math.min(255, Math.round(128 + 127 * f[i] + (Math.random() - Math.random()) * 0.5)));
+      cycles[name] = { f, u };
+    }
+    return cycles[name];
+  }
+
+  // ---------- the baked track ----------
+  const SILENT_SEC = new Uint8Array(RATE).fill(128);
+  function wavHeader(n) {
+    const v = new DataView(new ArrayBuffer(44));
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, RATE, true); v.setUint32(28, RATE, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    str(36, 'data'); v.setUint32(40, n, true);
+    return v.buffer;
+  }
+  function buildTrack(silenceSec, withAlarm) {
+    const parts = [];
+    let n = 0;
+    const whole = Math.floor(silenceSec);
+    for (let i = 0; i < whole; i++) parts.push(SILENT_SEC);
+    n += whole * RATE;
+    const frac = Math.round((silenceSec - whole) * RATE);
+    if (frac > 0) { parts.push(SILENT_SEC.subarray(0, frac)); n += frac; }
+    if (withAlarm) {
+      const c = cycle8(S.sound).u;
+      const reps = Math.ceil((ALARM_SEC * RATE) / c.length);
+      for (let i = 0; i < reps; i++) parts.push(c);
+      n += reps * c.length;
+    }
+    return new Blob([wavHeader(n), ...parts], { type: 'audio/wav' });
+  }
+
+  const audio = new Audio();
+  audio.preload = 'auto';
+  audio.setAttribute('playsinline', '');
+  audio.setAttribute('x-webkit-airplay', 'deny');
+  // Ignore the ringer switch and play like media (Safari 16.4+).
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ }
+
+  // kind: 'alarm' (silence then alarm), 'hold' (looping silence for timers beyond MAX_BAKE), 'none'
+  let track = { url: null, t0: 0, ringAt: Infinity, kind: 'none' };
+  let armed = true;
+
+  function plan() {
+    if (S.timers.some((t) => t.status === 'ring')) return { kind: 'alarm', at: now() };
+    const ends = S.timers.filter((t) => t.status === 'run').map((t) => t.end);
+    if (!ends.length) return { kind: 'none' };
+    const at = Math.min(...ends);
+    return { kind: at - now() > MAX_BAKE * 1000 ? 'hold' : 'alarm', at };
+  }
+
+  function syncAudio() {
+    const p = plan();
+    if (p.kind === 'none') {
+      audio.pause();
+      if (track.url) { URL.revokeObjectURL(track.url); audio.removeAttribute('src'); audio.load(); }
+      track = { url: null, t0: 0, ringAt: Infinity, kind: 'none' };
+      setArmed(true);
+      updateMedia();
+      return;
+    }
+    const ringingNow = S.timers.some((t) => t.status === 'ring');
+    const same = track.kind === p.kind && (p.kind === 'hold' || (ringingNow ? track.ringAt <= now() + 50 : Math.abs(track.ringAt - p.at) < 30));
+    if (same && !audio.paused && !audio.ended) { updateMedia(); return; }
+
+    const t0 = now();
+    const blob = p.kind === 'hold' ? buildTrack(10, false) : buildTrack(Math.max(0, (p.at - t0) / 1000), true);
+    const url = URL.createObjectURL(blob);
+    const old = track.url;
+    track = { url, t0, ringAt: p.kind === 'hold' ? Infinity : Math.max(t0, p.at), kind: p.kind };
+    audio.loop = p.kind === 'hold';
+    audio.src = url;
+    const pr = audio.play();
+    if (pr && pr.then) pr.then(() => { setArmed(true); align(); }).catch(() => setArmed(false));
+    if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
+    updateMedia();
+  }
+
+  // Keep the track's playhead on the wall clock (loading and seeking take a moment).
+  function align() {
+    if (track.kind !== 'alarm' || audio.paused) return;
+    const want = (now() - track.t0) / 1000;
+    if (isFinite(audio.duration) && want < audio.duration && Math.abs(audio.currentTime - want) > 0.25) {
+      try { audio.currentTime = want; } catch (e) { /* not seekable yet */ }
+    }
+  }
+  audio.addEventListener('playing', align);
+  window.__orbit = { audio, get track() { return track; } }; // for debugging from the console
+  audio.addEventListener('loadedmetadata', align);
+
+  function setArmed(v) {
+    armed = v;
+    $('#arm').hidden = v || plan().kind === 'none';
+  }
+  // Any tap re-arms the sound if iOS stopped it (reopened app, phone call, another app's audio).
+  document.addEventListener('pointerdown', () => {
+    if (plan().kind !== 'none' && (audio.paused || !armed)) syncAudio();
+  }, true);
+
+  // ---------- lock screen (Now Playing) ----------
+  const ms = navigator.mediaSession;
+  function updateMedia() {
+    if (!ms) return;
+    const ringing = S.timers.filter((t) => t.status === 'ring');
+    const running = S.timers.filter((t) => t.status === 'run').sort((a, b) => a.end - b.end);
+    if (!ringing.length && !running.length) { ms.metadata = null; ms.playbackState = 'none'; return; }
+    let title;
+    if (ringing.length) title = `${T('timesUp')} · ${labelOf(ringing[0])}`;
+    else title = `${labelOf(running[0])} · ${T('endsAt', clockFmt.format(running[0].end))}`;
+    try {
+      ms.metadata = new MediaMetadata({
+        title, artist: 'Orbit Timer',
+        artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }]
+      });
+      ms.playbackState = 'playing';
+      // The lock screen's progress bar counts down to the soonest timer.
+      if (!ringing.length && track.kind === 'alarm' && ms.setPositionState) {
+        const dur = Math.max(1, (track.ringAt - track.t0) / 1000);
+        ms.setPositionState({ duration: dur, playbackRate: 1, position: Math.min(dur, (now() - track.t0) / 1000) });
+      }
+    } catch (e) { /* partial support */ }
+  }
+  if (ms) {
+    const on = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) { /* unsupported action */ } };
+    // Pausing from the lock screen answers a ringing timer, but never silences a pending one.
+    on('pause', () => { if (S.timers.some((t) => t.status === 'ring')) act.stopAllRinging(); else if (audio.paused) syncAudio(); });
+    on('play', () => syncAudio());
+    on('nexttrack', () => { const r = firstRinging(); if (r) act.restart(r); });
+    on('previoustrack', () => { const r = firstRinging(); if (r) act.restart(r); });
+    on('seekto', () => align());
+    on('seekbackward', null);
+    on('seekforward', null);
+  }
+
+  // ---------- keep the screen on ----------
+  let wake = null;
+  async function syncWake() {
+    const want = S.awake && !document.hidden && S.timers.some((t) => t.status === 'run' || t.status === 'ring');
+    if (want && !wake && 'wakeLock' in navigator) {
+      try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch (e) { /* denied */ }
+    } else if (!want && wake) { wake.release().catch(() => {}); wake = null; }
+  }
+
+  // ---------- actions ----------
+  const firstRinging = () => S.timers.filter((t) => t.status === 'ring').sort((a, b) => a.rangAt - b.rangAt)[0];
+  function changed() { save(); render(); syncAudio(); syncWake(); }
+  const act = {
+    add(durMs, label) {
+      S.timers.push({ id: uid(), label: label || '', dur: durMs, status: 'run', end: now() + durMs, left: durMs });
+      const sec = Math.round(durMs / 1000);
+      S.recents = [sec, ...S.recents.filter((s) => s !== sec)].slice(0, 6);
+      changed();
+      requestAnimationFrame(() => { const o = $('#orbs').lastElementChild?.previousElementSibling; o?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'center' }); });
+    },
+    toggle(t) {
+      if (t.status === 'idle') { t.status = 'run'; t.end = now() + t.dur; }
+      else if (t.status === 'run') { t.status = 'pause'; t.left = Math.max(0, t.end - now()); }
+      else if (t.status === 'pause') { t.status = 'run'; t.end = now() + t.left; }
+      else if (t.status === 'ring') return act.restart(t);
+      changed();
+    },
+    restart(t) { t.status = 'run'; t.end = now() + t.dur; delete t.rangAt; changed(); },
+    snooze(t) { t.status = 'run'; t.end = now() + 60000; delete t.rangAt; changed(); },
+    stop(t) { t.status = 'idle'; delete t.rangAt; changed(); },
+    stopAllRinging() { for (const t of S.timers) if (t.status === 'ring') { t.status = 'idle'; delete t.rangAt; } changed(); },
+    remove(t) { S.timers = S.timers.filter((x) => x !== t); changed(); }
+  };
+
+  // ---------- rendering ----------
+  const C = 2 * Math.PI * 90;
+  const ICON_RESTART = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+  const ICON_X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+  let views = new Map();
+  let shape = '';
+
+  function render() {
+    const orbs = $('#orbs');
+    const key = S.timers.map((t) => t.id + t.status).join('|');
+    $('#empty').hidden = S.timers.length > 0;
+    orbs.hidden = S.timers.length === 0;
+    $('#btn-add-top').hidden = S.timers.length === 0;
+    if (!S.timers.length) { renderChips($('#empty-chips'), (sec) => act.add(sec * 1000, '')); }
+    if (key !== shape) {
+      shape = key;
+      orbs.textContent = '';
+      views = new Map();
+      for (const t of S.timers) {
+        const o = el('div', 'orb is-' + t.status);
+        o.innerHTML = `
+          <svg class="orb-ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="track" cx="100" cy="100" r="90"/>
+            <circle class="ticks" cx="100" cy="100" r="80"/>
+            <circle class="prog" cx="100" cy="100" r="90" stroke-dasharray="${C} ${C}"/>
+            <circle class="head" r="4.5" cx="100" cy="10"/>
+          </svg>
+          <button class="orb-hit" aria-label="${labelOf(t)}"></button>
+          <div class="orb-face"><div class="orb-label"></div><div class="orb-time"></div><div class="orb-sub"></div></div>
+          <div class="orb-actions">
+            ${t.status === 'run' || t.status === 'pause' ? `<button class="mini" data-a="restart" aria-label="${T('restart')}">${ICON_RESTART}</button>` : ''}
+            <button class="mini" data-a="remove" aria-label="×">${ICON_X}</button>
+          </div>`;
+        o.querySelector('.orb-hit').addEventListener('click', () => act.toggle(t));
+        o.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); act[b.dataset.a](t); }));
+        orbs.append(o);
+        views.set(t.id, {
+          o, prog: o.querySelector('.prog'), head: o.querySelector('.head'), time: o.querySelector('.orb-time'),
+          label: o.querySelector('.orb-label'), sub: o.querySelector('.orb-sub'), last: {}
+        });
+      }
+      const add = el('button', 'add-orb', `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" class="add-ring"/><path d="M100 72v56M72 100h56" class="add-plus"/></svg>`);
+      add.setAttribute('aria-label', T('newTimer'));
+      add.addEventListener('click', openAdd);
+      orbs.append(add);
+      layout();
+    }
+    renderRinger();
+    tick(true);
+  }
+
+  function layout() {
+    const stage = $('#stage').getBoundingClientRect();
+    const n = S.timers.length;
+    if (!n) return;
+    const portrait = stage.height > stage.width;
+    const gap = Math.round(Math.max(14, Math.min(stage.width, stage.height) * 0.05));
+    let s;
+    if (portrait) {
+      s = Math.min(stage.width * 0.8, (stage.height - gap * (n + 1) - 70) / n);
+    } else {
+      const pad = 40;
+      s = Math.min(stage.height * 0.86, (stage.width - pad - gap * n - 80) / n);
+    }
+    s = Math.round(Math.max(170, Math.min(s, 560)));
+    const orbs = $('#orbs');
+    orbs.style.setProperty('--gap', gap + 'px');
+    orbs.querySelectorAll('.orb').forEach((o) => o.style.setProperty('--s', s + 'px'));
+    const a = Math.round(Math.max(56, Math.min(96, s * 0.3)));
+    orbs.querySelector('.add-orb')?.style.setProperty('--a', a + 'px');
+  }
+
+  function setText(v, k, node, text) { if (v.last[k] !== text) { v.last[k] = text; node.textContent = text; } }
+
+  function tick(force) {
+    const t0 = now();
+    let rang = false;
+    for (const t of S.timers) {
+      if (t.status === 'run' && t.end <= t0) { t.status = 'ring'; t.rangAt = t.end; rang = true; }
+    }
+    if (rang) { save(); render(); syncAudio(); syncWake(); return; }
+
+    const clockText = clockFmt.format(t0);
+    if (clockText !== lastClock) { lastClock = clockText; $('#clock').textContent = clockText; }
+    // A long timer that started as a 'hold' is now close enough to bake.
+    if (track.kind === 'hold' && !document.hidden && plan().kind === 'alarm') syncAudio();
+    for (const t of S.timers) {
+      const v = views.get(t.id);
+      if (!v) continue;
+      const ms = left(t);
+      const frac = t.status === 'idle' ? 1 : t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
+      v.prog.style.strokeDashoffset = String(C * (1 - frac));
+      const ang = -Math.PI / 2 + frac * 2 * Math.PI;
+      v.head.setAttribute('cx', (100 + 90 * Math.cos(ang)).toFixed(2));
+      v.head.setAttribute('cy', (100 + 90 * Math.sin(ang)).toFixed(2));
+      v.head.style.opacity = t.status === 'idle' || frac <= 0 ? '0' : '1';
+      const timeText = t.status === 'ring' ? fmt(t0 - t.rangAt, false) : fmt(ms);
+      setText(v, 'time', v.time, t.status === 'ring' ? '+' + timeText : timeText);
+      v.time.classList.toggle('long', timeText.length > 5);
+      setText(v, 'label', v.label, labelOf(t));
+      const sub = t.status === 'run' ? T('endsAt', clockFmt.format(t.end))
+        : t.status === 'pause' ? T('paused') : t.status === 'ring' ? T('tapRestart') : T('tapStart');
+      setText(v, 'sub', v.sub, sub);
+    }
+    const r = firstRinging();
+    if (r) {
+      $('#ring-over').textContent = T('over', fmt(t0 - r.rangAt, false));
+    }
+    if (force !== true && t0 % 5000 < 300) align();
+  }
+  let lastClock = '';
+
+  // ---------- ringing overlay ----------
+  let ringId = null;
+  function renderRinger() {
+    const ringing = S.timers.filter((t) => t.status === 'ring').sort((a, b) => a.rangAt - b.rangAt);
+    const box = $('#ringer');
+    if (!ringing.length) { box.hidden = true; ringId = null; return; }
+    const r = ringing[0];
+    ringId = r.id;
+    closeSheets();
+    box.hidden = false;
+    $('#ring-label').textContent = labelOf(r);
+    $('#ring-dur').textContent = fmt(r.dur);
+    $('#ring-count').textContent = ringing.length > 1 ? T('of', 1, ringing.length) : '';
+  }
+  const ringTimer = () => S.timers.find((t) => t.id === ringId);
+  $('#ring-restart').addEventListener('click', () => { const t = ringTimer(); if (t) act.restart(t); });
+  $('#ring-snooze').addEventListener('click', () => { const t = ringTimer(); if (t) act.snooze(t); });
+  $('#ring-stop').addEventListener('click', () => { const t = ringTimer(); if (t) act.stop(t); });
+
+  // ---------- chips ----------
+  function chipSecs() {
+    const list = [...S.recents];
+    for (const p of PRESETS) if (!list.includes(p)) list.push(p);
+    return list.slice(0, 9);
+  }
+  function renderChips(box, onPick, selected) {
+    box.textContent = '';
+    for (const sec of chipSecs()) {
+      const c = el('button', 'chip' + (sec === selected ? ' on' : ''));
+      c.textContent = sec % 60 === 0 && sec < 3600 ? `${sec / 60} ${T('min')}` : words(sec);
+      c.addEventListener('click', () => onPick(sec));
+      box.append(c);
+    }
+  }
+
+  // ---------- new timer sheet ----------
+  let digits = '';
+  function entrySeconds() {
+    const d = digits.padStart(6, '0');
+    return (+d.slice(0, 2)) * 3600 + (+d.slice(2, 4)) * 60 + (+d.slice(4, 6));
+  }
+  function renderEntry() {
+    const d = digits.padStart(6, '0');
+    const setFrom = 6 - digits.length;
+    const html = [0, 2, 4].map((i, gi) => {
+      const pair = [0, 1].map((j) => `<b class="${i + j >= setFrom ? 'set' : ''}">${d[i + j]}</b>`).join('');
+      return pair + `<small class="${i + 1 >= setFrom ? 'set' : ''}">${['h', 'm', 's'][gi]}</small>`;
+    }).join('');
+    $('#entry').innerHTML = html;
+    $('#btn-start').disabled = entrySeconds() === 0;
+    const sel = entrySeconds();
+    renderChips($('#sheet-chips'), (sec) => {
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      digits = (String(h).padStart(2, '0') + String(m).padStart(2, '0') + String(s).padStart(2, '0')).replace(/^0+/, '');
+      renderEntry();
+    }, sel);
+  }
+  function openAdd() {
+    digits = '';
+    $('#label').value = '';
+    renderEntry();
+    $('#sheet-add').hidden = false;
+  }
+  $('#keypad').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const k = b.dataset.k;
+    if (k === 'del') digits = digits.slice(0, -1);
+    else if (digits.length < 6) digits = (digits + k).slice(0, 6).replace(/^0+/, '');
+    renderEntry();
+  });
+  $('#btn-start').addEventListener('click', () => {
+    const sec = Math.min(entrySeconds(), 99 * 3600 + 59 * 60 + 59);
+    if (!sec) return;
+    const label = $('#label').value.trim();
+    $('#label').blur();
+    closeSheets();
+    act.add(sec * 1000, label);
+  });
+  $('#label').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btn-start').click(); });
+  $('#btn-add-empty').addEventListener('click', openAdd);
+  $('#btn-add-top').addEventListener('click', openAdd);
+
+  // ---------- settings sheet ----------
+  let previewCtx = null;
+  function preview(name) {
+    try {
+      previewCtx = previewCtx || new (window.AudioContext || window.webkitAudioContext)();
+      previewCtx.resume();
+      const f = cycle8(name).f;
+      const buf = previewCtx.createBuffer(1, f.length * 2, RATE);
+      const ch = buf.getChannelData(0);
+      ch.set(f, 0); ch.set(f, f.length);
+      const src = previewCtx.createBufferSource();
+      src.buffer = buf; src.connect(previewCtx.destination); src.start();
+    } catch (e) { /* no Web Audio */ }
+  }
+  function renderSettings() {
+    const box = $('#sound-chips');
+    box.textContent = '';
+    for (const name of ['pulse', 'chime', 'beacon']) {
+      const c = el('button', 'chip' + (S.sound === name ? ' on' : ''));
+      c.textContent = T(name);
+      c.addEventListener('click', () => {
+        S.sound = name; save(); renderSettings(); preview(name);
+        if (track.kind === 'alarm') { track.kind = 'stale'; syncAudio(); }
+      });
+      box.append(c);
+    }
+    $('#awake').checked = !!S.awake;
+    const ul = $('#tips');
+    ul.textContent = '';
+    for (const tip of T('tips')) { const li = el('li'); li.textContent = tip; ul.append(li); }
+  }
+  $('#awake').addEventListener('change', (e) => { S.awake = e.target.checked; save(); syncWake(); });
+  $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; });
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+  function closeSheets() { document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; }); }
+  document.querySelectorAll('.sheet').forEach((s) => {
+    s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); });
+  });
+
+  // ---------- static strings ----------
+  document.querySelectorAll('[data-i18n]').forEach((n) => { n.textContent = T(n.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((n) => { n.setAttribute('aria-label', T(n.dataset.i18nAria)); });
+  document.querySelectorAll('[data-i18n-ph]').forEach((n) => { n.placeholder = T(n.dataset.i18nPh); });
+
+  // ---------- starfield ----------
+  function drawSky() {
+    const c = $('#sky'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = innerWidth, h = innerHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const count = Math.round((w * h) / 2600);
+    for (let i = 0; i < count; i++) {
+      const x = rnd() * w, y = rnd() * h, r = rnd() < 0.08 ? 1.3 : 0.6 + rnd() * 0.5;
+      g.fillStyle = `rgba(${200 + rnd() * 55 | 0}, ${225 + rnd() * 30 | 0}, 255, ${0.15 + rnd() * 0.55})`;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  // ---------- loop & lifecycle ----------
+  let raf = 0;
+  function frame() { tick(); raf = document.hidden ? 0 : requestAnimationFrame(frame); }
+  setInterval(() => { if (document.hidden) tick(); }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      if (!raf) raf = requestAnimationFrame(frame);
+      tick();
+      align();
+      if (plan().kind !== 'none' && audio.paused) setArmed(false);
+    }
+    syncWake();
+  });
+  audio.addEventListener('pause', () => { if (plan().kind !== 'none' && !document.hidden) setArmed(false); });
+  let resizeT = 0;
+  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { drawSky(); layout(); }, 80); });
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  drawSky();
+  render();
+  // After a reload, playback needs a fresh tap.
+  if (plan().kind !== 'none') setArmed(false);
+  raf = requestAnimationFrame(frame);
+})();

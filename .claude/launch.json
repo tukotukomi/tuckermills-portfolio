@@ -4,8 +4,53 @@
     {
       "name": "static-site",
       "runtimeExecutable": "powershell.exe",
-      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ".claude/static-server.ps1"],
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        ".claude/static-server.ps1"
+      ],
       "port": 5500,
+      "autoPort": true
+    },
+    {
+      "name": "blue-marble-forecast",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "../blue-marble-forecast/.claude/static-server.ps1"
+      ],
+      "port": 5510,
+      "autoPort": true
+    },
+    {
+      "name": "farmhop",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "../farmhop/.claude/static-server.ps1"
+      ],
+      "port": 5520,
+      "autoPort": true
+    },
+    {
+      "name": "bytuko",
+      "runtimeExecutable": "powershell.exe",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "../bytuko/.claude/static-server.ps1"
+      ],
+      "port": 5530,
       "autoPort": true
     }
   ]
