@@ -26,7 +26,8 @@
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
       arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
-      pulse: 'Pulse', chime: 'Chime', beacon: 'Beacon', min: 'min', hr: 'hr', sec: 'sec', timer: 'Timer',
+      toneNames: { glass: 'Glass Bells', drift: 'Drift', aurora: 'Aurora', musicbox: 'Music Box', banjo: 'Banjo Roll', hop: 'Hop', fiddle: 'Porch Fiddle', kalimba: 'Kalimba', tide: 'Tide', firefly: 'Firefly' },
+      min: 'min', hr: 'hr', sec: 'sec', timer: 'Timer',
       tips: [
         'Add this page to your Home Screen (Share → Add to Home Screen) and open it from there.',
         'Locking the phone is fine. Don’t swipe the app away in the app switcher — that stops the alarm.',
@@ -40,7 +41,8 @@
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
       arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
-      pulse: 'Pulso', chime: 'Campana', beacon: 'Baliza', min: 'min', hr: 'h', sec: 's', timer: 'Temporizador',
+      toneNames: { glass: 'Campanas de cristal', drift: 'Deriva', aurora: 'Aurora', musicbox: 'Caja de música', banjo: 'Banjo', hop: 'Saltitos', fiddle: 'Violín del porche', kalimba: 'Kalimba', tide: 'Marea', firefly: 'Luciérnaga' },
+      min: 'min', hr: 'h', sec: 's', timer: 'Temporizador',
       tips: [
         'Añade esta página a tu pantalla de inicio (Compartir → Añadir a inicio) y ábrela desde allí.',
         'Puedes bloquear el teléfono. No cierres la app en el selector de apps: eso detiene la alarma.',
@@ -54,7 +56,8 @@
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
       arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
-      pulse: '脉冲', chime: '钟声', beacon: '信标', min: '分', hr: '时', sec: '秒', timer: '计时器',
+      toneNames: { glass: '玻璃钟', drift: '漂流', aurora: '极光', musicbox: '音乐盒', banjo: '班卓琴', hop: '蹦跳', fiddle: '门廊小提琴', kalimba: '拇指琴', tide: '潮汐', firefly: '萤火虫' },
+      min: '分', hr: '时', sec: '秒', timer: '计时器',
       tips: [
         '将此页面添加到主屏幕（分享 → 添加到主屏幕），并从主屏幕打开。',
         '可以锁屏。不要在应用切换器中把它划掉，否则提示音会停止。',
@@ -74,7 +77,7 @@
   };
 
   // ---------- state ----------
-  const defaults = () => ({ timers: [], sound: 'pulse', awake: true, recents: [] });
+  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [] });
   let S = (() => {
     try {
       const o = JSON.parse(localStorage.getItem(KEY));
@@ -83,6 +86,8 @@
     return defaults();
   })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+
+  if (!window.OrbitTones.names.includes(S.sound)) S.sound = 'glass';   // the first three tones were retired
 
   // Timers that finished while the app was closed: ring if recent, otherwise just reset.
   for (const t of S.timers) {
@@ -117,75 +122,92 @@
   const clockFmt = new Intl.DateTimeFormat(document.documentElement.lang, { hour: 'numeric', minute: '2-digit' });
   const labelOf = (t) => t.label || words(Math.round(t.dur / 1000));
 
-  // ---------- alarm sounds ----------
-  function synth(name) {
-    const len = { pulse: 1.0, chime: 1.6, beacon: 1.0 }[name] || 1;
-    const out = new Float32Array(Math.round(len * RATE));
-    const tone = (f, at, dur, amp, partials, decay) => {
-      const a = Math.round(at * RATE), n = Math.round(dur * RATE);
-      for (let i = 0; i < n && a + i < out.length; i++) {
-        const t = i / RATE;
-        const env = Math.min(1, t / 0.006) * Math.exp(-t * decay) * Math.min(1, (n - i) / (0.01 * RATE));
-        let v = 0;
-        for (const [ratio, g] of partials) if (f * ratio < RATE / 2 - 200) v += g * Math.sin(2 * Math.PI * f * ratio * t);
-        out[a + i] += amp * env * v;
-      }
-    };
-    if (name === 'chime') {
-      const bell = [[1, 1], [2.76, 0.35], [2, 0.2]];
-      tone(1318.5, 0, 1.2, 1, bell, 3.2);
-      tone(987.8, 0.34, 1.25, 1, bell, 3.2);
-    } else if (name === 'beacon') {
-      const beep = [[1, 1], [2, 0.25]];
-      for (let k = 0; k < 4; k++) tone(1760, k * 0.12, 0.075, 1, beep, 2);
-    } else { // pulse: a rising triad, twice
-      const p = [[1, 1], [2, 0.3]];
-      [880, 1174.7, 1568].forEach((f, i) => tone(f, i * 0.12, 0.11, 1, p, 6));
-      [880, 1174.7, 1568].forEach((f, i) => tone(f, 0.45 + i * 0.12, 0.11, 1, p, 6));
-    }
-    let peak = 0;
-    for (const v of out) peak = Math.max(peak, Math.abs(v));
-    const g = peak ? 0.97 / peak : 0;
-    for (let i = 0; i < out.length; i++) out[i] *= g;
-    return out;
+  // ---------- alarm sounds (see tones.js) ----------
+  // The track is G.711 mu-law: still one byte a sample, but with the quiet detail
+  // of 14-bit audio, so soft tones and their reverb tails don't hiss the way plain
+  // 8-bit did. If this browser can't decode mu-law WAV we fall back to 8-bit.
+  let FORMAT = 'pcm8';
+  function mulaw(x) {
+    let s = Math.max(-32635, Math.min(32635, Math.round(x * 32767)));
+    const sign = s < 0 ? 0x80 : 0;
+    if (sign) s = -s;
+    s += 0x84;
+    let exp = 7;
+    for (let mask = 0x4000; (s & mask) === 0 && exp > 0; exp--, mask >>= 1);
+    return ~(sign | (exp << 4) | ((s >> (exp + 3)) & 0x0f)) & 0xff;
   }
-  const cycles = {};
-  function cycle8(name) {
-    if (!cycles[name]) {
-      const f = synth(name), u = new Uint8Array(f.length);
-      for (let i = 0; i < f.length; i++) u[i] = Math.max(0, Math.min(255, Math.round(128 + 127 * f[i] + (Math.random() - Math.random()) * 0.5)));
-      cycles[name] = { f, u };
+  function encode(f, gain = 1) {
+    const u = new Uint8Array(f.length);
+    if (FORMAT === 'ulaw') for (let i = 0; i < f.length; i++) u[i] = mulaw(f[i] * gain);
+    else for (let i = 0; i < f.length; i++) u[i] = Math.max(0, Math.min(255, Math.round(128 + 127 * f[i] * gain + (Math.random() - Math.random()) * 0.5)));
+    return u;
+  }
+  // The alarm fades in over its first few loops, then holds at full volume.
+  const RAMP = [0.25, 0.4, 0.6, 0.8];
+  const alarmCache = {};
+  function alarmLoops(name) {
+    const key = name + FORMAT;
+    if (!alarmCache[key]) {
+      const f = window.OrbitTones.render(name);
+      alarmCache[key] = { ramp: RAMP.map((g) => encode(f, g)), full: encode(f) };
     }
-    return cycles[name];
+    return alarmCache[key];
   }
 
   // ---------- the baked track ----------
-  const SILENT_SEC = new Uint8Array(RATE).fill(128);
-  function wavHeader(n) {
-    const v = new DataView(new ArrayBuffer(44));
+  const silentSec = {};
+  const silence = () => silentSec[FORMAT] || (silentSec[FORMAT] = new Uint8Array(RATE).fill(FORMAT === 'ulaw' ? 0xff : 0x80));
+  function wavHeader(n, format = FORMAT) {
+    const ulaw = format === 'ulaw';
+    const fmtLen = ulaw ? 18 : 16, size = 12 + 8 + fmtLen + (ulaw ? 12 : 0) + 8;
+    const v = new DataView(new ArrayBuffer(size));
     const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE');
-    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    str(0, 'RIFF'); v.setUint32(4, size - 8 + n, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, fmtLen, true); v.setUint16(20, ulaw ? 7 : 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, RATE, true); v.setUint32(28, RATE, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
-    str(36, 'data'); v.setUint32(40, n, true);
+    let o = 36;
+    if (ulaw) { v.setUint16(36, 0, true); o = 38; str(o, 'fact'); v.setUint32(o + 4, 4, true); v.setUint32(o + 8, n, true); o += 12; }
+    str(o, 'data'); v.setUint32(o + 4, n, true);
     return v.buffer;
   }
   function buildTrack(silenceSec, withAlarm) {
-    const parts = [];
+    const parts = [], sil = silence();
     let n = 0;
     const whole = Math.floor(silenceSec);
-    for (let i = 0; i < whole; i++) parts.push(SILENT_SEC);
+    for (let i = 0; i < whole; i++) parts.push(sil);
     n += whole * RATE;
     const frac = Math.round((silenceSec - whole) * RATE);
-    if (frac > 0) { parts.push(SILENT_SEC.subarray(0, frac)); n += frac; }
+    if (frac > 0) { parts.push(sil.subarray(0, frac)); n += frac; }
     if (withAlarm) {
-      const c = cycle8(S.sound).u;
-      const reps = Math.ceil((ALARM_SEC * RATE) / c.length);
-      for (let i = 0; i < reps; i++) parts.push(c);
-      n += reps * c.length;
+      const a = alarmLoops(S.sound);
+      for (const r of a.ramp) { parts.push(r); n += r.length; }
+      const reps = Math.ceil((ALARM_SEC * RATE) / a.full.length);
+      for (let i = 0; i < reps; i++) parts.push(a.full);
+      n += reps * a.full.length;
     }
     return new Blob([wavHeader(n), ...parts], { type: 'audio/wav' });
   }
+  // Can this browser decode mu-law WAV? Safari and Chrome can; check rather than trust.
+  (function probe() {
+    try {
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC) return;
+      const ctx = new OAC(1, 4410, 44100);
+      const bytes = new Uint8Array(RATE / 4);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = mulaw(0.5 * Math.sin(i / 3));
+      const blobBuf = new Uint8Array(58 + bytes.length);
+      blobBuf.set(new Uint8Array(wavHeader(bytes.length, 'ulaw')), 0);
+      blobBuf.set(bytes, 58);
+      const ok = (b) => {
+        const d = b && b.getChannelData(0);
+        let peak = 0;
+        if (d) for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+        if (peak > 0.3 && peak < 0.7) FORMAT = 'ulaw';
+      };
+      const p = ctx.decodeAudioData(blobBuf.buffer, ok, () => {});
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* stay on 8-bit */ }
+  })();
 
   const audio = new Audio();
   audio.preload = 'auto';
@@ -519,25 +541,30 @@
   $('#btn-add-top').addEventListener('click', openAdd);
 
   // ---------- settings sheet ----------
-  let previewCtx = null;
+  let previewCtx = null, previewSrc = null;
+  function stopPreview() { try { previewSrc && previewSrc.stop(); } catch (e) { /* already stopped */ } previewSrc = null; }
   function preview(name) {
     try {
       previewCtx = previewCtx || new (window.AudioContext || window.webkitAudioContext)();
       previewCtx.resume();
-      const f = cycle8(name).f;
-      const buf = previewCtx.createBuffer(1, f.length * 2, RATE);
-      const ch = buf.getChannelData(0);
-      ch.set(f, 0); ch.set(f, f.length);
-      const src = previewCtx.createBufferSource();
-      src.buffer = buf; src.connect(previewCtx.destination); src.start();
+      stopPreview();
+      const f = window.OrbitTones.render(name);
+      const buf = previewCtx.createBuffer(1, f.length, RATE);
+      buf.getChannelData(0).set(f);
+      const src = previewCtx.createBufferSource(), g = previewCtx.createGain();
+      g.gain.value = 0.8;
+      g.gain.setValueAtTime(0.8, previewCtx.currentTime + buf.duration - 0.4);
+      g.gain.linearRampToValueAtTime(0, previewCtx.currentTime + buf.duration);
+      src.buffer = buf; src.connect(g).connect(previewCtx.destination); src.start();
+      previewSrc = src;
     } catch (e) { /* no Web Audio */ }
   }
   function renderSettings() {
     const box = $('#sound-chips');
     box.textContent = '';
-    for (const name of ['pulse', 'chime', 'beacon']) {
+    for (const name of window.OrbitTones.names) {
       const c = el('button', 'chip' + (S.sound === name ? ' on' : ''));
-      c.textContent = T(name);
+      c.textContent = T('toneNames')[name];
       c.addEventListener('click', () => {
         S.sound = name; save(); renderSettings(); preview(name);
         if (track.kind === 'alarm') { track.kind = 'stale'; syncAudio(); }
@@ -553,7 +580,7 @@
   $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; });
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
-  function closeSheets() { document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; }); }
+  function closeSheets() { stopPreview(); document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; }); }
   document.querySelectorAll('.sheet').forEach((s) => {
     s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); });
   });
@@ -603,6 +630,8 @@
 
   drawSky();
   render();
+  // Render the chosen tone ahead of time so starting a timer stays instant.
+  setTimeout(() => window.OrbitTones.render(S.sound), 300);
   // After a reload, playback needs a fresh tap.
   if (plan().kind !== 'none') setArmed(false);
   raf = requestAnimationFrame(frame);
