@@ -22,7 +22,7 @@
   // ---------- strings ----------
   const L = {
     en: {
-      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", restart: 'Restart',
+      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
       arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
@@ -33,11 +33,12 @@
         'Locking the phone is fine. Don’t swipe the app away in the app switcher — that stops the alarm.',
         'The alarm plays through your media volume, even with the ringer switch on silent. Keep the volume up.',
         'Music or video from another app takes over the audio and silences the alarm. Starting a timer pauses other audio.',
-        'Your lock screen shows Orbit as “Now Playing”. Its ⏭ button restarts a ringing timer; ⏸ stops it.'
+        'Your lock screen shows Orbit as “Now Playing”. Its ⏭ button restarts a ringing timer; ⏸ silences it.',
+        'If Orbit is on screen when a timer rings, pressing the side button silences it, just like the Clock app. If the phone was already locked, use ⏸ on the lock screen.'
       ]
     },
     es: {
-      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', restart: 'Reiniciar',
+      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
       arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
@@ -48,11 +49,12 @@
         'Puedes bloquear el teléfono. No cierres la app en el selector de apps: eso detiene la alarma.',
         'La alarma usa el volumen multimedia, incluso en modo silencio. Mantén el volumen alto.',
         'La música o el vídeo de otra app toma el audio y silencia la alarma. Iniciar un temporizador pausa otro audio.',
-        'La pantalla bloqueada muestra Orbit en «Reproduciendo». ⏭ reinicia el temporizador que suena; ⏸ lo detiene.'
+        'La pantalla bloqueada muestra Orbit en «Reproduciendo». ⏭ reinicia el temporizador que suena; ⏸ lo silencia.',
+        'Si Orbit está en pantalla cuando suena un temporizador, el botón lateral lo silencia, como en la app Reloj. Si el teléfono ya estaba bloqueado, usa ⏸ en la pantalla bloqueada.'
       ]
     },
     zh: {
-      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', restart: '重新开始',
+      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
       arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
@@ -63,7 +65,8 @@
         '可以锁屏。不要在应用切换器中把它划掉，否则提示音会停止。',
         '提示音使用媒体音量，静音模式下也会响。请保持音量。',
         '其他应用的音乐或视频会占用音频并使提示音静音。开始计时会暂停其他音频。',
-        '锁屏会将 Orbit 显示为“正在播放”。⏭ 重新开始正在响的计时器，⏸ 停止它。'
+        '锁屏会将 Orbit 显示为“正在播放”。⏭ 重新开始正在响的计时器，⏸ 将其静音。',
+        '计时器响起时如果 Orbit 正在屏幕上，按侧边按钮即可静音，和“时钟”应用一样。如果手机已经锁屏，请使用锁屏上的 ⏸。'
       ]
     }
   };
@@ -220,8 +223,9 @@
   let track = { url: null, t0: 0, ringAt: Infinity, kind: 'none' };
   let armed = true;
 
+  const loud = (t) => t.status === 'ring' && !t.muted;
   function plan() {
-    if (S.timers.some((t) => t.status === 'ring')) return { kind: 'alarm', at: now() };
+    if (S.timers.some(loud)) return { kind: 'alarm', at: now() };
     const ends = S.timers.filter((t) => t.status === 'run').map((t) => t.end);
     if (!ends.length) return { kind: 'none' };
     const at = Math.min(...ends);
@@ -238,7 +242,7 @@
       updateMedia();
       return;
     }
-    const ringingNow = S.timers.some((t) => t.status === 'ring');
+    const ringingNow = S.timers.some(loud);
     const same = track.kind === p.kind && (p.kind === 'hold' || (ringingNow ? track.ringAt <= now() + 50 : Math.abs(track.ringAt - p.at) < 30));
     if (same && !audio.paused && !audio.ended) { updateMedia(); return; }
 
@@ -302,7 +306,7 @@
   if (ms) {
     const on = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) { /* unsupported action */ } };
     // Pausing from the lock screen answers a ringing timer, but never silences a pending one.
-    on('pause', () => { if (S.timers.some((t) => t.status === 'ring')) act.stopAllRinging(); else if (audio.paused) syncAudio(); });
+    on('pause', () => { if (S.timers.some(loud)) act.silence(); else if (audio.paused) syncAudio(); });
     on('play', () => syncAudio());
     on('nexttrack', () => { const r = firstRinging(); if (r) act.restart(r); });
     on('previoustrack', () => { const r = firstRinging(); if (r) act.restart(r); });
@@ -314,7 +318,7 @@
   // ---------- keep the screen on ----------
   let wake = null;
   async function syncWake() {
-    const want = S.awake && !document.hidden && S.timers.some((t) => t.status === 'run' || t.status === 'ring');
+    const want = !document.hidden && (S.timers.some(loud) || (S.awake && S.timers.some((t) => t.status === 'run' || t.status === 'ring')));
     if (want && !wake && 'wakeLock' in navigator) {
       try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch (e) { /* denied */ }
     } else if (!want && wake) { wake.release().catch(() => {}); wake = null; }
@@ -338,10 +342,11 @@
       else if (t.status === 'ring') return act.restart(t);
       changed();
     },
-    restart(t) { t.status = 'run'; t.end = now() + t.dur; delete t.rangAt; changed(); },
-    snooze(t) { t.status = 'run'; t.end = now() + 60000; delete t.rangAt; changed(); },
-    stop(t) { t.status = 'idle'; delete t.rangAt; changed(); },
-    stopAllRinging() { for (const t of S.timers) if (t.status === 'ring') { t.status = 'idle'; delete t.rangAt; } changed(); },
+    restart(t) { t.status = 'run'; t.end = now() + t.dur; delete t.rangAt; delete t.muted; changed(); },
+    snooze(t) { t.status = 'run'; t.end = now() + 60000; delete t.rangAt; delete t.muted; changed(); },
+    stop(t) { t.status = 'idle'; delete t.rangAt; delete t.muted; changed(); },
+    // Quiet every ringing timer but leave it on screen, so Restart is still one tap away.
+    silence() { for (const t of S.timers) if (loud(t)) t.muted = true; changed(); },
     remove(t) { S.timers = S.timers.filter((x) => x !== t); changed(); }
   };
 
@@ -451,7 +456,8 @@
     }
     const r = firstRinging();
     if (r) {
-      $('#ring-over').textContent = T('over', fmt(t0 - r.rangAt, false));
+      const ago = T('over', fmt(t0 - r.rangAt, false));
+      $('#ring-over').textContent = r.muted ? `${T('silenced')} · ${ago}` : ago;
     }
     if (force !== true && t0 % 5000 < 300) align();
   }
@@ -470,6 +476,7 @@
     $('#ring-label').textContent = labelOf(r);
     $('#ring-dur').textContent = fmt(r.dur);
     $('#ring-count').textContent = ringing.length > 1 ? T('of', 1, ringing.length) : '';
+    box.classList.toggle('is-muted', ringing.every((t) => t.muted));
   }
   const ringTimer = () => S.timers.find((t) => t.id === ringId);
   $('#ring-restart').addEventListener('click', () => { const t = ringTimer(); if (t) act.restart(t); });
@@ -612,6 +619,11 @@
   function frame() { tick(); raf = document.hidden ? 0 : requestAnimationFrame(frame); }
   setInterval(() => { if (document.hidden) tick(); }, 1000);
   document.addEventListener('visibilitychange', () => {
+    // The side button locks the screen, which hides the page. If an alarm is ringing
+    // on screen, treat that press as "silence it", the way the Clock app does.
+    // (iOS tells web apps nothing about the buttons themselves, and nothing at all
+    // when the phone was already locked; the lock screen's pause button covers that.)
+    if (document.hidden && S.timers.some(loud)) act.silence();
     if (!document.hidden) {
       if (!raf) raf = requestAnimationFrame(frame);
       tick();

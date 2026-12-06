@@ -1,6 +1,6 @@
 // Orbit Timer: works offline once opened. Bump VERSION when files change.
-const VERSION = 'orbit-2';
-const FILES = ['./', 'index.html', 'style.css?v=2', 'tones.js?v=2', 'app.js?v=2', 'manifest.webmanifest',
+const VERSION = 'orbit-3';
+const FILES = ['./', 'index.html', 'style.css?v=3', 'tones.js?v=3', 'app.js?v=3', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

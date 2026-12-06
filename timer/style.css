@@ -242,6 +242,8 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
   animation: fade 0.25s ease;
 }
 .ringer-pulse { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255, 154, 107, 0.55); animation: edgepulse 1s ease-in-out infinite; }
+.ringer.is-muted .ringer-pulse, .ringer.is-muted .restart-orb { animation: none; }
+.ringer.is-muted .ringer-pulse { box-shadow: inset 0 0 60px rgba(255, 154, 107, 0.25); }
 @keyframes edgepulse { 50% { box-shadow: inset 0 0 40px rgba(255, 154, 107, 0.2); } }
 .ringer-info { position: relative; display: flex; flex-direction: column; gap: 6px; max-width: 40vw; }
 .ring-count { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: var(--soft); }
