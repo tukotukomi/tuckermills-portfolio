@@ -164,13 +164,18 @@
   }
 
   /* ---------- Flying Orbit ----------
-   * The same system, seen first person: the camera rides the timer's own orbit
-   * (it *is* the cyan body), a little above the plane, looking ahead and turned
+   * The same system, seen first person: the camera rides one of the planets
+   * (o.ride: its index, inner to outer; a new one each time a timer starts), a
+   * little above its orbital plane, looking ahead and turned
    * in toward the star so the star, the other orbits and the route ahead are all
    * in view. One lap per timer, like Classic: the start gate sits just behind
    * you when the timer starts, and you fly back through it as it reaches zero.
    * The route still to fly glows; inner planets overtake you on their faster
-   * orbits. World units: the timer's orbit has radius 1.
+   * orbits. The whole system is scaled so the ridden orbit has radius 1 (so the
+   * framing is the same whichever planet you ride: an inner planet sees a big
+   * star and wide rings outside it, the outer one looks in at all of them), and
+   * the ridden planet makes exactly one lap per timer, the others keeping their
+   * Kepler speeds relative to it.
    * layer: 'back' = everything farther than NEAR (lines, far bodies, stars);
    * 'front' = bodies and the gate closer than that, which pass over the digits.
    */
@@ -238,40 +243,50 @@
         if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
       }
     };
-    const radii = [];
-    for (let i = 0; i < n; i++) radii.push(n === 1 ? 1 : 0.3 + 0.7 * (i / (n - 1)));
+    const ride = Math.max(0, Math.min(n - 1, Math.round(o.ride ?? n - 1) % n));
+    const base = [];
+    for (let i = 0; i < n; i++) base.push(n === 1 ? 1 : 0.3 + 0.7 * (i / (n - 1)));
+    const radii = base.map((r) => r / base[ride]);
+    const lookOf = (i) => (i === n - 1 ? { c: '#34beed', r: 5.4 } : BODY[i]);
+    const rgb = (hex) => { const v = parseInt(hex.slice(1), 16); return `${v >> 16}, ${(v >> 8) & 255}, ${v & 255}`; };
+    const mine = rgb(lookOf(ride).c);   // the route glows in the colour of the planet you're riding
     if (back) {
       g.lineWidth = 1;
-      for (let i = 0; i < n - 1; i++) {
+      for (let i = 0; i < n; i++) {
+        if (i === ride) continue;
         g.strokeStyle = 'rgba(150, 200, 255, 0.16)';
         orbitPath(radii[i], 0, TAU); g.stroke();
       }
-      // The timer's own orbit: the route still to fly glows, back to the gate;
-      // the stretch already flown is faint.
+      // Your own orbit: the route still to fly glows, back to the gate; the
+      // stretch already flown is faint.
       const end = Math.PI / 2 + TAU;       // the gate, one lap on
       const here = cam.a;
       const done = Math.min(1, Math.max(0, p));
-      g.strokeStyle = 'rgba(52, 190, 237, 0.14)';
+      g.strokeStyle = `rgba(${mine}, 0.16)`;
       orbitPath(1, end - TAU, here); g.stroke();
       if (done < 1) {
-        const hue = ringing ? '255, 154, 107' : '52, 190, 237';
+        const hue = ringing ? '255, 154, 107' : mine;
         g.strokeStyle = `rgba(${hue}, 0.22)`; g.lineWidth = 7;
         orbitPath(1, here, end); g.stroke();
-        g.strokeStyle = ringing ? 'rgba(255, 210, 184, 0.9)' : 'rgba(154, 230, 255, 0.9)'; g.lineWidth = 1.6;
+        g.strokeStyle = ringing ? 'rgba(255, 210, 184, 0.9)' : `rgba(${mine}, 0.95)`; g.lineWidth = 1.6;
+        orbitPath(1, here, end); g.stroke();
+        g.strokeStyle = 'rgba(255, 255, 255, 0.35)'; g.lineWidth = 0.7;   // a bright core, whatever the colour
         orbitPath(1, here, end); g.stroke();
       }
     }
 
     // Everything round: other bodies, the star(s) and the gate, far to near.
     const items = [];
-    for (let i = 0; i < n - 1; i++) {
-      const speed = Math.min(10, (1 / radii[i]) ** 1.5);
+    for (let i = 0; i < n; i++) {
+      if (i === ride) continue;   // that's you
+      const speed = Math.max(0.08, Math.min(10, (1 / radii[i]) ** 1.5));
       const ang = i * 2.39996 + TAU * p * speed;
       const P = [radii[i] * Math.cos(ang), 0, radii[i] * Math.sin(ang)];
       const q = proj(P);
       if (q) items.push({ kind: 'body', i, q });
     }
-    const starR = (4 + size * 3.2) / 320;
+    // Closer in, the star looms larger (capped so the innermost ride isn't all star).
+    const starR = (4 + size * 3.2) / 320 / Math.max(0.5, base[ride]);
     const sep = stars === 1 ? 0 : starR * (stars === 2 ? 1.9 : 2.2);
     for (let j = 0; j < stars; j++) {
       const ang = TAU * p * 3 + (j * TAU) / stars;
@@ -301,7 +316,7 @@
         face.addColorStop(0, '#ffffff'); face.addColorStop(0.45, core); face.addColorStop(1, mid);
         g.fillStyle = face; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill();
       } else if (it.kind === 'body') {
-        const look = BODY[it.i];
+        const look = lookOf(it.i);
         const rad = Math.max(1.2, (look.r / 320) * k);
         // Lit from the star: highlight on the side facing it (or away, if it's behind us).
         let dx = origin.x - x, dy = origin.y - y;

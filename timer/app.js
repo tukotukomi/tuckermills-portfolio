@@ -24,7 +24,7 @@
     en: {
       newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', bigView: 'Big view', solar: 'Solar system', oStars: 'Stars', oSize: 'Star size', oBodies: 'Bodies',
       solarNote: 'In the big view, the cyan body makes one full orbit over the timer. Short timers spin fast; long ones drift.',
-      flyNote: 'In the big view, you ride the cyan body’s orbit, first person, and fly back through the start gate as the timer reaches zero.',
+      flyNote: 'In the big view, you ride one of the planets, first person: a different one each time you start a timer. It makes one full orbit as the timer runs, back through the start gate at zero.',
       vClassic: 'Classic Orbit', vFlying: 'Flying Orbit', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
@@ -43,7 +43,7 @@
     es: {
       newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', bigView: 'Vista grande', solar: 'Sistema solar', oStars: 'Estrellas', oSize: 'Tamaño de estrella', oBodies: 'Cuerpos',
       solarNote: 'En la vista grande, el cuerpo cian da una órbita completa durante el temporizador. Los cortos giran rápido; los largos, despacio.',
-      flyNote: 'En la vista grande, viajas en primera persona por la órbita del cuerpo cian y vuelves a cruzar la puerta de salida cuando el temporizador llega a cero.',
+      flyNote: 'En la vista grande, viajas en primera persona sobre uno de los planetas: uno distinto cada vez que inicias un temporizador. Da una órbita completa mientras corre el tiempo y vuelve a cruzar la puerta de salida en cero.',
       vClassic: 'Órbita clásica', vFlying: 'Órbita en vuelo', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
@@ -62,7 +62,7 @@
     zh: {
       newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', bigView: '大字视图', solar: '太阳系', oStars: '恒星', oSize: '恒星大小', oBodies: '天体',
       solarNote: '在大字视图中，青色天体会在计时期间绕行一整圈。短计时转得快，长计时转得慢。',
-      flyNote: '在大字视图中，你以第一人称沿青色天体的轨道飞行，计时归零时重新穿过起点之门。',
+      flyNote: '在大字视图中，你以第一人称乘着其中一颗行星飞行：每次开始计时都会换一颗。计时期间它绕行一整圈，归零时重新穿过起点之门。',
       vClassic: '经典轨道', vFlying: '飞行轨道', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
@@ -342,24 +342,34 @@
   }
 
   // ---------- actions ----------
+  // Flying Orbit: each run of a timer rides a planet picked at random, never the
+  // same one twice in a row (stored as its index, inner to outer).
+  function pickRide(t) {
+    const n = Math.max(1, S.orrery.bodies || 5);
+    const prev = t.ride ?? S.lastRide;
+    let i = Math.floor(Math.random() * n);
+    if (n > 1 && i === prev) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n;
+    t.ride = S.lastRide = i;
+    return t;
+  }
   const firstRinging = () => S.timers.filter((t) => t.status === 'ring').sort((a, b) => a.rangAt - b.rangAt)[0];
   function changed() { save(); render(); syncAudio(); syncWake(); }
   const act = {
     add(durMs, label) {
-      S.timers.push({ id: uid(), label: label || '', dur: durMs, status: 'run', end: now() + durMs, left: durMs });
+      S.timers.push(pickRide({ id: uid(), label: label || '', dur: durMs, status: 'run', end: now() + durMs, left: durMs }));
       const sec = Math.round(durMs / 1000);
       S.recents = [sec, ...S.recents.filter((s) => s !== sec)].slice(0, 6);
       changed();
       requestAnimationFrame(() => { const o = $('#orbs').lastElementChild?.previousElementSibling; o?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'center' }); });
     },
     toggle(t) {
-      if (t.status === 'idle') { t.status = 'run'; t.end = now() + t.dur; }
+      if (t.status === 'idle') { t.status = 'run'; t.end = now() + t.dur; pickRide(t); }
       else if (t.status === 'run') { t.status = 'pause'; t.left = Math.max(0, t.end - now()); }
       else if (t.status === 'pause') { t.status = 'run'; t.end = now() + t.left; }
       else if (t.status === 'ring') return act.restart(t);
       changed();
     },
-    restart(t) { t.status = 'run'; t.end = now() + t.dur; delete t.rangAt; delete t.muted; changed(); },
+    restart(t) { t.status = 'run'; t.end = now() + t.dur; delete t.rangAt; delete t.muted; pickRide(t); changed(); },
     snooze(t) { t.status = 'run'; t.end = now() + 60000; delete t.rangAt; delete t.muted; changed(); },
     stop(t) { t.status = 'idle'; delete t.rangAt; delete t.muted; changed(); },
     // Quiet every ringing timer but leave it on screen, so Restart is still one tap away.
@@ -610,7 +620,7 @@
     }
     const blink = state === 'pause' ? 0.8 + 0.2 * Math.cos(ts / 255) : state === 'ring' ? 0.75 + 0.25 * Math.cos(ts / 160) : 1;
     g.save();
-    g.globalAlpha = blink;
+    g.globalAlpha = blink * 0.75;   // a quarter more see-through, so they sit back in the sky
     g.drawImage(glyph.cv, box.left + box.width / 2 - glyph.ox, box.top + box.height / 2 - glyph.oy, glyph.w, glyph.h);
     g.restore();
   }
@@ -722,7 +732,7 @@
         // of them. At the ring, the ringing screen takes over front and centre.
         const box = focusTime.getBoundingClientRect();
         const cy = box.top + box.height / 2;
-        const o = { alpha: 1, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000 };   // Reduce Motion: a still camera
+        const o = { alpha: 1, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000, ride: t.ride };   // Reduce Motion: a still camera
         const scene = flying ? window.Orrery.drawFlying : window.Orrery.draw;
         drawDigits(g, t, box, ts);
         scene(g, w, h, S.orrery, orbitProgress(t), o);
@@ -912,7 +922,8 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, r.width, r.height);
       const p = ((ts - t0) / 12000) % 1;
-      if (S.orrery.mode === 'flying') window.Orrery.drawFlying(g, r.width, r.height, S.orrery, p, { time: ts / 1000 });
+      // The preview rides a different planet each loop.
+      if (S.orrery.mode === 'flying') window.Orrery.drawFlying(g, r.width, r.height, S.orrery, p, { time: ts / 1000, ride: Math.floor((ts - t0) / 12000) % S.orrery.bodies });
       else window.Orrery.draw(g, r.width, r.height, S.orrery, p, { radius: Math.min(r.width * 0.46, (r.height * 0.42) / window.Orrery.TILT) });
     };
     previewSkyRaf = requestAnimationFrame(frame);
