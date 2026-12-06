@@ -340,7 +340,7 @@ body.ringing .orb-ring, body.ringing .orb-time, body.ringing .arm { animation-pl
 .ring-count { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: var(--soft); }
 .ring-label { font-size: 14px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hot-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ring-title { font-size: clamp(32px, 11vh, 56px); font-weight: 800; line-height: 1.05; color: #fff; text-shadow: 0 0 18px var(--hot), 0 0 50px rgba(255, 154, 107, 0.5); }
-.ring-over { font-size: 18px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.ring-over { font-size: 18px; font-weight: 500; letter-spacing: 0.04em; color: var(--hot-hi); opacity: 0.8; font-variant-numeric: tabular-nums; }
 .ringer-actions { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .restart-orb {
   width: min(56vh, 250px); height: min(56vh, 250px); border-radius: 50%;

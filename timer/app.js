@@ -26,7 +26,7 @@
       solarNote: 'In the big view, the cyan body makes one full orbit over the timer. Short timers spin fast; long ones drift.', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
-      arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
+      arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}',
       toneNames: { glass: 'Glass Bells', drift: 'Drift', aurora: 'Aurora', musicbox: 'Music Box', banjo: 'Banjo Roll', hop: 'Hop', fiddle: 'Porch Fiddle', kalimba: 'Kalimba', tide: 'Tide', firefly: 'Firefly' },
       min: 'min', hr: 'hr', sec: 'sec', timer: 'Timer',
       tips: [
@@ -43,7 +43,7 @@
       solarNote: 'En la vista grande, el cuerpo cian da una órbita completa durante el temporizador. Los cortos giran rápido; los largos, despacio.', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
-      arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
+      arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}',
       toneNames: { glass: 'Campanas de cristal', drift: 'Deriva', aurora: 'Aurora', musicbox: 'Caja de música', banjo: 'Banjo', hop: 'Saltitos', fiddle: 'Violín del porche', kalimba: 'Kalimba', tide: 'Marea', firefly: 'Luciérnaga' },
       min: 'min', hr: 'h', sec: 's', timer: 'Temporizador',
       tips: [
@@ -60,7 +60,7 @@
       solarNote: '在大字视图中，青色天体会在计时期间绕行一整圈。短计时转得快，长计时转得慢。', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
-      arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
+      arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}',
       toneNames: { glass: '玻璃钟', drift: '漂流', aurora: '极光', musicbox: '音乐盒', banjo: '班卓琴', hop: '蹦跳', fiddle: '门廊小提琴', kalimba: '拇指琴', tide: '潮汐', firefly: '萤火虫' },
       min: '分', hr: '时', sec: '秒', timer: '计时器',
       tips: [
@@ -127,6 +127,8 @@
     return parts.join(' ') || `0 ${T('sec')}`;
   }
   const clockFmt = new Intl.DateTimeFormat(document.documentElement.lang, { hour: 'numeric', minute: '2-digit' });
+  // Time since a timer went off, as a running count past zero: −0:00, −0:01, …
+  const overtime = (t, t0) => '−' + fmt(Math.max(0, t0 - t.rangAt), false);
   const labelOf = (t) => t.label || words(Math.round(t.dur / 1000));
 
   // ---------- alarm sounds (see tones.js) ----------
@@ -468,7 +470,7 @@
       const headOn = t.status === 'idle' || frac <= 0 ? '0' : '1';
       if (v.last.headOn !== headOn) { v.last.headOn = headOn; v.head.style.opacity = headOn; }
       const timeText = t.status === 'ring' ? fmt(t0 - t.rangAt, false) : fmt(ms);
-      setText(v, 'time', v.time, t.status === 'ring' ? '+' + timeText : timeText);
+      setText(v, 'time', v.time, t.status === 'ring' ? overtime(t, t0) : timeText);
       v.time.classList.toggle('long', timeText.length > 5);
       setText(v, 'label', v.label, labelOf(t));
       const sub = t.status === 'run' ? T('endsAt', clockFmt.format(t.end))
@@ -478,8 +480,11 @@
     tickFocus(t0);
     const r = firstRinging();
     if (r) {
-      const ago = T('over', fmt(t0 - r.rangAt, false));
-      $('#ring-over').textContent = r.muted ? `${T('silenced')} · ${ago}` : ago;
+      const over = $('#ring-over'), count = overtime(r, t0);
+      if (over.dataset.count !== count || over.dataset.muted !== String(!!r.muted)) {
+        over.dataset.count = count; over.dataset.muted = String(!!r.muted);
+        over.textContent = r.muted ? `${T('silenced')} · ${count}` : count;
+      }
     }
     if (force !== true && t0 - lastAlign > 30000) { lastAlign = t0; align(); }
   }
@@ -531,7 +536,7 @@
     const t = focusTimer();
     if (!t) return;
     const ms = left(t);
-    const text = t.status === 'ring' ? '+' + fmt(t0 - t.rangAt, false) : fmt(ms);
+    const text = t.status === 'ring' ? overtime(t, t0) : fmt(ms);
     if (focusTime.textContent !== text) {
       focusTime.textContent = text;
       if (focusTime.dataset.len !== String(text.length)) { focusTime.dataset.len = String(text.length); fitFocus(); }
