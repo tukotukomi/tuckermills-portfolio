@@ -248,7 +248,68 @@
     return { kind: at - now() > MAX_BAKE * 1000 ? 'hold' : 'alarm', at };
   }
 
+  /* ---------- the alarm on a computer ----------
+   * Phones need the audio track above: they freeze a web app in the background, so
+   * only already-playing audio can sound on time, and iPhone gives audio to one app
+   * at a time. A computer needs none of that. Its browser keeps the page running,
+   * and it mixes every app's audio, so music elsewhere is never interrupted. So
+   * there the timer is just a clock: one timeout for the soonest end (a single
+   * timeout fires within about a second even in a background tab), and at zero the
+   * chosen tone plays through Web Audio, fading in over its first loops like the
+   * track does, until it's answered (or for ten minutes). */
+  const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const pc = {
+    ctx: null, timeout: 0, sources: [], sound: null,
+    ready() {
+      // Browsers only let audio start after a click on the page; any click calls this.
+      try {
+        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+        // A context made during a click starts out running; one made earlier needs resuming.
+        if (this.ctx.state === 'running') setArmed(true);
+        else this.ctx.resume().then(() => setArmed(true)).catch(() => {});
+      } catch (e) { /* no Web Audio */ }
+      return this.ctx;
+    },
+    sync() {
+      clearTimeout(this.timeout);
+      const ends = S.timers.filter((t) => t.status === 'run').map((t) => t.end);
+      if (ends.length) {
+        const wait = Math.max(0, Math.min(...ends) - now()) + 25;
+        this.timeout = setTimeout(() => { tick(); this.sync(); }, Math.min(wait, 2 ** 31 - 1));
+      }
+      if (S.timers.some(loud)) this.ring(); else this.quiet();
+      const active = ends.length > 0 || S.timers.some(loud);
+      setArmed(!active || (this.ctx && this.ctx.state === 'running'));
+    },
+    ring() {
+      if (this.sources.length && this.sound === S.sound) return;   // already ringing with this tone
+      this.quiet();
+      const ctx = this.ready();
+      if (!ctx) return;
+      const f = window.OrbitTones.render(S.sound);
+      const loop = (gains) => {
+        const buf = ctx.createBuffer(1, f.length * gains.length, RATE), ch = buf.getChannelData(0);
+        gains.forEach((g, k) => { for (let i = 0; i < f.length; i++) ch[k * f.length + i] = f[i] * g; });
+        return buf;
+      };
+      const t0 = ctx.currentTime + 0.05;
+      const ramp = ctx.createBufferSource(), full = ctx.createBufferSource();
+      ramp.buffer = loop(RAMP); full.buffer = loop([1]); full.loop = true;
+      ramp.connect(ctx.destination); full.connect(ctx.destination);
+      ramp.start(t0);
+      full.start(t0 + ramp.buffer.duration);
+      full.stop(t0 + ramp.buffer.duration + ALARM_SEC);
+      this.sources = [ramp, full];
+      this.sound = S.sound;
+    },
+    quiet() {
+      for (const s of this.sources) { try { s.stop(); } catch (e) { /* already stopped */ } }
+      this.sources = [];
+    }
+  };
+
   function syncAudio() {
+    if (!PHONE) return pc.sync();
     const p = plan();
     if (p.kind === 'none') {
       audio.pause();
@@ -290,21 +351,23 @@
     }
   }
   audio.addEventListener('playing', () => align());
-  window.__orbit = { audio, get track() { return track; } }; // for debugging from the console
+  window.__orbit = { audio, pc, PHONE, get track() { return track; } }; // for debugging from the console
 
   function setArmed(v) {
     armed = v;
     $('#arm').hidden = v || plan().kind === 'none';
   }
-  // Any tap re-arms the sound if iOS stopped it (reopened app, phone call, another app's audio).
+  // Any tap re-arms the sound if iOS stopped it (reopened app, phone call, another app's
+  // audio), or on a computer, lets the browser start audio at all.
   document.addEventListener('pointerdown', () => {
+    if (!PHONE) { pc.ready(); return; }
     if (plan().kind !== 'none' && (audio.paused || !armed)) syncAudio();
   }, true);
 
   // ---------- lock screen (Now Playing) ----------
   const ms = navigator.mediaSession;
   function updateMedia() {
-    if (!ms) return;
+    if (!ms || !PHONE) return;   // nothing is playing on a computer
     const ringing = S.timers.filter((t) => t.status === 'ring');
     const running = S.timers.filter((t) => t.status === 'run').sort((a, b) => a.end - b.end);
     if (!ringing.length && !running.length) { ms.metadata = null; ms.playbackState = 'none'; return; }
@@ -925,6 +988,7 @@
       c.addEventListener('click', () => {
         S.sound = name; save(); renderSettings(); preview(name);
         if (track.kind === 'alarm') { track.kind = 'stale'; syncAudio(); }
+        if (!PHONE) pc.sync();   // a ringing alarm switches to the new tone
       });
       box.append(c);
     }
@@ -1072,17 +1136,18 @@
     // on screen, treat that press as "silence it", the way the Clock app does.
     // (iOS tells web apps nothing about the buttons themselves, and nothing at all
     // when the phone was already locked; the lock screen's pause button covers that.)
-    if (document.hidden && S.timers.some(loud)) act.silence();
+    // (Phones only: on a computer, switching tabs while it rings shouldn't silence it.)
+    if (PHONE && document.hidden && S.timers.some(loud)) act.silence();
     if (!document.hidden) {
       if (!raf) raf = requestAnimationFrame(frame);
       tick();
       align();
-      if (plan().kind !== 'none' && audio.paused) setArmed(false);
+      if (PHONE && plan().kind !== 'none' && audio.paused) setArmed(false);
       checkUpdate();
     }
     syncWake();
   });
-  audio.addEventListener('pause', () => { if (plan().kind !== 'none' && !document.hidden) setArmed(false); });
+  audio.addEventListener('pause', () => { if (PHONE && plan().kind !== 'none' && !document.hidden) setArmed(false); });
   let resizeT = 0;
   addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { drawSky(); layout(); if (focusId) { fsky?.size(); fitFocus(); } }, 80); });
 
@@ -1095,6 +1160,10 @@
   // Render the chosen tone ahead of time so starting a timer stays instant.
   setTimeout(() => window.OrbitTones.render(S.sound), 300);
   // After a reload, playback needs a fresh tap.
-  if (plan().kind !== 'none') setArmed(false);
+  if (!PHONE) syncAudio();   // a computer schedules its countdown right away
+  else if (plan().kind !== 'none') setArmed(false);
+  // The lock-screen tips are about phones.
+  const tipsBox = document.querySelector('details.tips');
+  if (tipsBox) tipsBox.hidden = !PHONE;
   raf = requestAnimationFrame(frame);
 })();
