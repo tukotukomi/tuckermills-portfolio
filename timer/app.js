@@ -258,22 +258,27 @@
     audio.loop = p.kind === 'hold';
     audio.src = url;
     const pr = audio.play();
-    if (pr && pr.then) pr.then(() => { setArmed(true); align(); }).catch(() => setArmed(false));
+    if (pr && pr.then) pr.then(() => { setArmed(true); align(true); }).catch(() => setArmed(false));
     if (old) setTimeout(() => URL.revokeObjectURL(old), 2000);
     updateMedia();
   }
 
-  // Keep the track's playhead on the wall clock (loading and seeking take a moment).
-  function align() {
-    if (track.kind !== 'alarm' || audio.paused) return;
+  // Keep the track's playhead on the wall clock (loading takes a moment, and a phone
+  // call can pause it). A seek is a small audible gap, and iPhone Safari's reported
+  // playhead lags when the page is busy, so: only during the silent lead-in (never
+  // once the alarm is sounding or about to), never mid-seek, and only for a real
+  // drift (a quarter second right after starting a track, a full second otherwise).
+  function align(fresh = false) {
+    if (track.kind !== 'alarm' || audio.paused || audio.seeking) return;
     const want = (now() - track.t0) / 1000;
-    if (isFinite(audio.duration) && want < audio.duration && Math.abs(audio.currentTime - want) > 0.25) {
+    const ringIn = (track.ringAt - now()) / 1000;
+    if (ringIn < 2 || !isFinite(audio.duration) || want >= audio.duration) return;
+    if (Math.abs(audio.currentTime - want) > (fresh ? 0.25 : 1)) {
       try { audio.currentTime = want; } catch (e) { /* not seekable yet */ }
     }
   }
-  audio.addEventListener('playing', align);
+  audio.addEventListener('playing', () => align());
   window.__orbit = { audio, get track() { return track; } }; // for debugging from the console
-  audio.addEventListener('loadedmetadata', align);
 
   function setArmed(v) {
     armed = v;
@@ -451,11 +456,17 @@
       if (!v) continue;
       const ms = left(t);
       const frac = t.status === 'idle' ? 1 : t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
-      v.prog.style.strokeDashoffset = String(C * (1 - frac));
-      const ang = -Math.PI / 2 + frac * 2 * Math.PI;
-      v.head.setAttribute('cx', (100 + 90 * Math.cos(ang)).toFixed(2));
-      v.head.setAttribute('cy', (100 + 90 * Math.sin(ang)).toFixed(2));
-      v.head.style.opacity = t.status === 'idle' || frac <= 0 ? '0' : '1';
+      // Only touch the SVG when it actually moves: every write repaints its glow filters.
+      const dash = (C * (1 - frac)).toFixed(1);
+      if (v.last.dash !== dash) {
+        v.last.dash = dash;
+        v.prog.style.strokeDashoffset = dash;
+        const ang = -Math.PI / 2 + frac * 2 * Math.PI;
+        v.head.setAttribute('cx', (100 + 90 * Math.cos(ang)).toFixed(1));
+        v.head.setAttribute('cy', (100 + 90 * Math.sin(ang)).toFixed(1));
+      }
+      const headOn = t.status === 'idle' || frac <= 0 ? '0' : '1';
+      if (v.last.headOn !== headOn) { v.last.headOn = headOn; v.head.style.opacity = headOn; }
       const timeText = t.status === 'ring' ? fmt(t0 - t.rangAt, false) : fmt(ms);
       setText(v, 'time', v.time, t.status === 'ring' ? '+' + timeText : timeText);
       v.time.classList.toggle('long', timeText.length > 5);
@@ -470,8 +481,9 @@
       const ago = T('over', fmt(t0 - r.rangAt, false));
       $('#ring-over').textContent = r.muted ? `${T('silenced')} · ${ago}` : ago;
     }
-    if (force !== true && t0 % 5000 < 300) align();
+    if (force !== true && t0 - lastAlign > 30000) { lastAlign = t0; align(); }
   }
+  let lastAlign = 0;
   let lastClock = '';
 
   // ---------- big view ----------
@@ -587,6 +599,7 @@
     const draw = (ts) => {
       if (!focusId) return;
       fskyRaf = requestAnimationFrame(draw);
+      if (document.body.classList.contains('ringing')) return;   // hidden under the ringing screen
       if (ts - fsky.last < 33) return;   // ~30 fps is plenty for drifting stars
       const dt = Math.min(0.1, (ts - (fsky.last || ts)) / 1000);
       fsky.last = ts;
@@ -637,6 +650,10 @@
   function renderRinger() {
     const ringing = S.timers.filter((t) => t.status === 'ring').sort((a, b) => a.rangAt - b.rangAt);
     const box = $('#ringer');
+    // While the ringing screen is up, everything under it is frozen (see .ringing in the CSS
+    // and the big view's draw loop): on iPhone the audio shares a process with the page's
+    // compositing, and a busy frame budget made the alarm cut in and out.
+    document.body.classList.toggle('ringing', ringing.length > 0);
     if (!ringing.length) { box.hidden = true; ringId = null; return; }
     const r = ringing[0];
     ringId = r.id;
