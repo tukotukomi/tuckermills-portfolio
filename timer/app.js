@@ -675,9 +675,19 @@
       g.clearRect(0, 0, w, h);
       const t = focusTimer();
       const flying = S.orrery.mode === 'flying';
-      // In Flying Orbit the distant stars pan as the camera turns through its lap.
-      let pan = 0;
-      if (flying && t) { const cam = window.Orrery.flyCamera(w, h, orbitProgress(t)); pan = (cam.heading * cam.focal) / w; }
+      // Flying Orbit: the ship eases to a stop when the timer is paused and back up
+      // to cruising when it runs; the distant stars pan as the camera turns and
+      // tilt with it as it banks.
+      const target = t && t.status === 'pause' ? 0 : 1;
+      fsky.speed = (fsky.speed ?? target) + (target - (fsky.speed ?? target)) * Math.min(1, dt * 1.6);
+      let pan = 0, roll = 0;
+      if (flying && t) {
+        const cam = window.Orrery.flyCamera(w, h, orbitProgress(t), reduce ? 0 : ts / 1000);
+        pan = (cam.heading * cam.focal) / w;
+        roll = cam.roll;
+      }
+      g.save();
+      if (roll) { g.translate(w / 2, h / 2); g.rotate(roll); g.scale(1.12, 1.12); g.translate(-w / 2, -h / 2); }
       for (const s of fsky.stars) {
         if (!reduce) s.x -= dt * [0.002, 0.005, 0.011][s.z];
         if (s.x < -0.01) s.x += 1.02;
@@ -690,6 +700,7 @@
           g.beginPath(); g.arc(sx, s.y * h, s.r * 4, 0, Math.PI * 2); g.fill();
         }
       }
+      g.restore();
       if (!reduce) {
         if (!fsky.shoot && ts > fsky.nextShoot) {
           fsky.shoot = { x: Math.random() * w * 0.8 + w * 0.2, y: Math.random() * h * 0.4, life: 0 };
@@ -712,7 +723,7 @@
         // timer sits inside the scene, with planets passing behind and in front.
         const box = focusTime.getBoundingClientRect();
         const cy = box.top + box.height / 2;
-        const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy };
+        const o = { alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000, speed: reduce ? 0 : fsky.speed };   // Reduce Motion: a still camera, no dust
         const p = orbitProgress(t);
         const scene = flying ? window.Orrery.drawFlying : window.Orrery.draw;
         scene(g, w, h, S.orrery, p, { ...o, layer: 'back' });
@@ -904,7 +915,7 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, r.width, r.height);
       const p = ((ts - t0) / 12000) % 1;
-      if (S.orrery.mode === 'flying') window.Orrery.drawFlying(g, r.width, r.height, S.orrery, p);
+      if (S.orrery.mode === 'flying') window.Orrery.drawFlying(g, r.width, r.height, S.orrery, p, { time: ts / 1000 });
       else window.Orrery.draw(g, r.width, r.height, S.orrery, p, { radius: Math.min(r.width * 0.46, (r.height * 0.42) / window.Orrery.TILT) });
     };
     previewSkyRaf = requestAnimationFrame(frame);

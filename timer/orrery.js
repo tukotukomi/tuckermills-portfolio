@@ -181,17 +181,50 @@
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-  function flyCamera(w, h, p) {
-    const yaw = w >= h ? 0.95 : 1.35;       // turned in toward the star (more so on a tall screen)
-    const pitch = 0.36, height = HEIGHT;     // above the plane, looking down so the orbits open out
+  // The camera is alive, like a pilot's head: over a slow ~50 s cycle it looks from
+  // nearly straight down the route out toward the star and back, it banks into the
+  // turn of the orbit (sways a little), and it bobs and nods gently. All of that runs
+  // on real time (seconds), while its place on the orbit follows the timer.
+  function flyCamera(w, h, p, time = 0) {
+    const land = w >= h;
+    const look = Math.sin((time * TAU) / 50);
+    const yaw = (land ? 0.62 : 1.1) + (land ? 0.32 : 0.22) * look;   // toward the star at the top of the swing
+    const pitch = 0.34 + 0.035 * Math.sin((time * TAU) / 13);
+    const height = HEIGHT + 0.014 * Math.sin((time * TAU) / 9);
+    const roll = 0.075 + 0.03 * Math.sin((time * TAU) / 7.5) - 0.025 * look;
     const a = Math.PI / 2 + TAU * p;
     const pos = [Math.cos(a), height, Math.sin(a)];
     const tangent = [-Math.sin(a), 0, Math.cos(a)], inward = [-Math.cos(a), 0, -Math.sin(a)];
     const fh = [tangent[0] * Math.cos(yaw) + inward[0] * Math.sin(yaw), 0, tangent[2] * Math.cos(yaw) + inward[2] * Math.sin(yaw)];
     const f = norm([fh[0] * Math.cos(pitch), -Math.sin(pitch), fh[2] * Math.cos(pitch)]);
-    const r = norm(cross([0, 1, 0], f)), u = cross(f, r);
+    const r0 = norm(cross([0, 1, 0], f)), u0 = cross(f, r0);
+    // Bank: roll the right and up axes about the view direction.
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const r = [r0[0] * cr + u0[0] * sr, r0[1] * cr + u0[1] * sr, r0[2] * cr + u0[2] * sr];
+    const u = [u0[0] * cr - r0[0] * sr, u0[1] * cr - r0[1] * sr, u0[2] * cr - r0[2] * sr];
     const focal = Math.max(w, h) / 2;        // 90 degrees across the longer side
-    return { a, pos, f, r, u, focal, heading: Math.atan2(fh[2], fh[0]) };
+    return { a, pos, f, r, u, focal, roll, tangent, inward, heading: Math.atan2(fh[2], fh[0]) };
+  }
+
+  // Space dust streaming past along the direction of flight: the thing that makes
+  // it feel like flying. Kept in the flight's own frame (ahead, sideways, up) round
+  // the camera; each grain drifts back toward you and is reborn far ahead.
+  const DUST = 150;
+  let dust = null, dustTime = null;
+  function stepDust(time, speed) {
+    if (!dust) {
+      dust = [];
+      for (let i = 0; i < DUST; i++) dust.push(newGrain(Math.random() * 2.2));
+    }
+    const dt = dustTime == null ? 0 : Math.max(0, Math.min(0.1, time - dustTime));
+    dustTime = time;
+    for (const d of dust) {
+      d.s -= dt * speed * 0.55;
+      if (d.s < 0.03) Object.assign(d, newGrain(2.2));
+    }
+  }
+  function newGrain(s) {
+    return { s, side: (Math.random() * 2 - 1) * 0.7, up: (Math.random() * 2 - 1) * 0.4 - 0.05, b: 0.4 + Math.random() * 0.6 };
   }
 
   function drawFlying(g, w, h, cfg, p, o = {}) {
@@ -200,8 +233,10 @@
     const n = clamp(cfg.bodies ?? 5, LIMITS.bodies);
     const back = o.layer !== 'front', front = o.layer !== 'back';
     const ringing = !!o.ringing;
-    const cam = flyCamera(w, h, p);
+    const time = o.time ?? 0, speed = o.speed ?? 1;
+    const cam = flyCamera(w, h, p, time);
     const cx = w / 2, cy = h / 2;
+    if (back) stepDust(time, speed);
     const raw = (P) => {
       const v = sub(P, cam.pos);
       const z = dot(v, cam.f);
@@ -248,6 +283,35 @@
         orbitPath(1, here, end); g.stroke();
       }
     }
+
+    // Dust: a short streak from where each grain was a moment ago to where it is,
+    // longer and brighter as it nears. Far grains behind the digits, near ones over.
+    const drawDust = (wantNear) => {
+      g.save();
+      g.lineCap = 'round';
+      const tint = ringing ? '255, 214, 190' : '200, 236, 255';
+      for (const d of dust) {
+        const near = d.s < NEAR;
+        if (near !== wantNear) continue;
+        const P = [
+          cam.pos[0] + cam.tangent[0] * d.s + cam.inward[0] * d.side,
+          cam.pos[1] + d.up,
+          cam.pos[2] + cam.tangent[2] * d.s + cam.inward[2] * d.side
+        ];
+        const tail = 0.004 + 0.11 * speed;   // points when stopped, streaks at speed
+        const Q = [P[0] + cam.tangent[0] * tail, P[1], P[2] + cam.tangent[2] * tail];
+        const a = proj(P), b = proj(Q);
+        if (!a || !b) continue;
+        const fade = Math.min(1, (2.2 - d.s) * 1.5) * Math.min(1, d.s * 6);   // fade in far away, out as it passes
+        const alpha = d.b * fade * Math.min(0.9, 0.18 + 0.5 / (a.z + 0.25));
+        if (alpha < 0.02) continue;
+        g.strokeStyle = `rgba(${tint}, ${alpha.toFixed(3)})`;
+        g.lineWidth = Math.max(0.6, Math.min(3.2, 2.2 / (a.z + 0.3)));
+        g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(a.x, a.y); g.stroke();
+      }
+      g.restore();
+    };
+    if (back) drawDust(false);
 
     // Everything round: other bodies, the star(s) and the gate, far to near.
     const items = [];
@@ -322,6 +386,7 @@
       }
       g.restore();
     }
+    if (front) drawDust(true);
     g.restore();
   }
 
