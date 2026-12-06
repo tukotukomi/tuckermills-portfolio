@@ -22,7 +22,7 @@
   // ---------- strings ----------
   const L = {
     en: {
-      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', restart: 'Restart',
+      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
       arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
@@ -38,7 +38,7 @@
       ]
     },
     es: {
-      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', restart: 'Reiniciar',
+      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
       arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
@@ -54,7 +54,7 @@
       ]
     },
     zh: {
-      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', restart: '重新开始',
+      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
       arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
@@ -614,6 +614,39 @@
     }
   }
 
+  // ---------- updates ----------
+  // A home-screen app reopened from the app switcher just resumes the old page, so
+  // it never sees a new deploy on its own. Every commit that touches timer/ stamps a
+  // version into index.html and version.json (.githooks/pre-commit); when the live
+  // version.json differs from the one this page was built with, we reload. With a
+  // timer running or ringing a reload would stop its alarm until the next tap, so
+  // then we only offer a refresh button instead.
+  const BUILD = document.querySelector('meta[name="orbit-version"]')?.content || '';
+  let pendingVersion = null;
+  async function checkUpdate() {
+    if (!BUILD || !/^https?:$/.test(location.protocol)) return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = String((await r.json()).version || '');
+      if (v && v !== BUILD) { pendingVersion = v; applyUpdate(false); }
+    } catch (e) { /* offline */ }
+  }
+  function applyUpdate(force) {
+    if (!pendingVersion || document.hidden) return;
+    const busy = S.timers.some((t) => t.status === 'run' || t.status === 'ring');
+    // If we already reloaded for this version and still got the old page (a CDN copy
+    // up to 10 minutes old), don't loop: leave it to the button.
+    const tried = sessionStorage.getItem('orbit-tried') === pendingVersion;
+    if (!force && (busy || tried)) { $('#update').hidden = false; return; }
+    sessionStorage.setItem('orbit-tried', pendingVersion);
+    // A fresh URL gets past the CDN's cached page; it then asks for assets by the new ?v=.
+    location.replace(location.pathname + '?v=' + encodeURIComponent(pendingVersion));
+  }
+  $('#update').addEventListener('click', () => applyUpdate(true));
+  setInterval(() => { if (!document.hidden) checkUpdate(); }, 15 * 60 * 1000);
+  setTimeout(checkUpdate, 1500);
+
   // ---------- loop & lifecycle ----------
   let raf = 0;
   function frame() { tick(); raf = document.hidden ? 0 : requestAnimationFrame(frame); }
@@ -629,6 +662,7 @@
       tick();
       align();
       if (plan().kind !== 'none' && audio.paused) setArmed(false);
+      checkUpdate();
     }
     syncWake();
   });

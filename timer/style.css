@@ -168,6 +168,15 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 }
 .arm svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
+/* ---------- update pill ---------- */
+.update {
+  position: fixed; z-index: 6; left: 50%; top: calc(var(--st) + 50px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  background: rgba(52, 190, 237, 0.16); box-shadow: inset 0 0 0 1px rgba(52, 190, 237, 0.6), 0 0 20px rgba(52, 190, 237, 0.35);
+  color: var(--cyan-hi); font-weight: 700; font-size: 13px;
+}
+.update svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 /* ---------- sheets ---------- */
 .sheet {
   position: fixed; z-index: 10; inset: 0; display: flex; align-items: center; justify-content: center;

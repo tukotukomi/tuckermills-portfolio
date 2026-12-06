@@ -1,0 +1,12 @@
+#!/bin/sh
+# Orbit Timer (timer/): when a commit changes anything in timer/, stamp a new
+# version into timer/index.html (the orbit-version meta and every ?v=) and
+# timer/version.json. Installed home-screen apps compare the two and refresh.
+# Enabled per clone with: git config core.hooksPath .githooks
+changed=$(git diff --cached --name-only -- timer/ | grep -v '^timer/version\.json$')
+[ -z "$changed" ] && exit 0
+
+v=$(date -u +%Y%m%d%H%M%S)
+printf '{ "version": "%s" }\n' "$v" > timer/version.json
+sed -i -E "s/\?v=[0-9A-Za-z]+/?v=$v/g; s/(name=\"orbit-version\" content=\")[^\"]*/\1$v/" timer/index.html
+git add timer/version.json timer/index.html
