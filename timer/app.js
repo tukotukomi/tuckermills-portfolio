@@ -691,7 +691,7 @@
       // Flying Orbit: the distant stars pan as the camera turns and tilt with it as it banks.
       let pan = 0, roll = 0;
       if (flying && t) {
-        const cam = window.Orrery.flyCamera(w, h, orbitProgress(t), reduce ? 0 : ts / 1000);
+        const cam = window.Orrery.flyCam(w, h, S.orrery, orbitProgress(t), { time: reduce ? 0 : ts / 1000, ride: t.ride });
         pan = (cam.heading * cam.focal) / w;
         roll = cam.roll;
       }
