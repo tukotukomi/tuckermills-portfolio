@@ -22,7 +22,7 @@
   // ---------- strings ----------
   const L = {
     en: {
-      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', update: 'Update ready · tap to refresh', restart: 'Restart',
+      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', bigView: 'Big view', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
       arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
@@ -38,7 +38,7 @@
       ]
     },
     es: {
-      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
+      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', bigView: 'Vista grande', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
       arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
@@ -54,7 +54,7 @@
       ]
     },
     zh: {
-      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', update: '有新版本 · 轻点更新', restart: '重新开始',
+      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', bigView: '大字视图', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
       arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
@@ -347,6 +347,7 @@
     stop(t) { t.status = 'idle'; delete t.rangAt; delete t.muted; changed(); },
     // Quiet every ringing timer but leave it on screen, so Restart is still one tap away.
     silence() { for (const t of S.timers) if (loud(t)) t.muted = true; changed(); },
+    focus(t) { openFocus(t); },
     remove(t) { S.timers = S.timers.filter((x) => x !== t); changed(); }
   };
 
@@ -354,6 +355,9 @@
   const C = 2 * Math.PI * 90;
   const ICON_RESTART = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
   const ICON_X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+  const ICON_EXPAND = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>';
+  const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
   let views = new Map();
   let shape = '';
 
@@ -380,6 +384,7 @@
           <button class="orb-hit" aria-label="${labelOf(t)}"></button>
           <div class="orb-face"><div class="orb-label"></div><div class="orb-time"></div><div class="orb-sub"></div></div>
           <div class="orb-actions">
+            ${t.status !== 'idle' ? `<button class="mini" data-a="focus" aria-label="${T('bigView')}">${ICON_EXPAND}</button>` : ''}
             ${t.status === 'run' || t.status === 'pause' ? `<button class="mini" data-a="restart" aria-label="${T('restart')}">${ICON_RESTART}</button>` : ''}
             <button class="mini" data-a="remove" aria-label="×">${ICON_X}</button>
           </div>`;
@@ -398,6 +403,7 @@
       layout();
     }
     renderRinger();
+    renderFocus();
     tick(true);
   }
 
@@ -454,6 +460,7 @@
         : t.status === 'pause' ? T('paused') : t.status === 'ring' ? T('tapRestart') : T('tapStart');
       setText(v, 'sub', v.sub, sub);
     }
+    tickFocus(t0);
     const r = firstRinging();
     if (r) {
       const ago = T('over', fmt(t0 - r.rangAt, false));
@@ -462,6 +469,150 @@
     if (force !== true && t0 % 5000 < 300) align();
   }
   let lastClock = '';
+
+  // ---------- big view ----------
+  // One timer, as large as the screen allows, over a slowly drifting starfield:
+  // for keeping an eye on it from across the room.
+  let focusId = null, fsky = null, fskyRaf = 0, controlsT = 0;
+  const focusBox = $('#focus'), focusTime = $('#focus-time');
+  const focusTimer = () => S.timers.find((t) => t.id === focusId);
+
+  function openFocus(t) {
+    focusId = t.id;
+    focusBox.hidden = false;
+    focusTime.dataset.len = '';
+    renderFocus();
+    tickFocus(now());
+    showControls();
+    startSky();
+    if (document.fonts) document.fonts.ready.then(fitFocus);
+    // Real full screen where the browser allows it (not iPhone Safari, where the home-screen
+    // app already is). The whole page, so the ringing screen can still appear on top.
+    const root = document.documentElement;
+    if (root.requestFullscreen && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) {
+      root.requestFullscreen().catch(() => {});
+    }
+  }
+  function closeFocus() {
+    if (!focusId) return;
+    focusId = null;
+    focusBox.hidden = true;
+    cancelAnimationFrame(fskyRaf); fskyRaf = 0;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  function renderFocus() {
+    if (!focusId) return;
+    const t = focusTimer();
+    if (!t || t.status === 'idle') { closeFocus(); return; }
+    focusBox.className = 'focus is-' + t.status + (focusBox.classList.contains('controls-off') ? ' controls-off' : '');
+    $('#focus-label').textContent = labelOf(t);
+    const tg = $('#focus-toggle');
+    tg.innerHTML = t.status === 'run' ? ICON_PAUSE : ICON_PLAY;
+    tg.setAttribute('aria-label', t.status === 'run' ? T('pause') : t.status === 'pause' ? T('resume') : T('restart'));
+  }
+  function tickFocus(t0) {
+    if (!focusId) return;
+    const t = focusTimer();
+    if (!t) return;
+    const ms = left(t);
+    const text = t.status === 'ring' ? '+' + fmt(t0 - t.rangAt, false) : fmt(ms);
+    if (focusTime.textContent !== text) {
+      focusTime.textContent = text;
+      if (focusTime.dataset.len !== String(text.length)) { focusTime.dataset.len = String(text.length); fitFocus(); }
+    }
+    const sub = t.status === 'run' ? T('endsAt', clockFmt.format(t.end))
+      : t.status === 'pause' ? T('paused') : t.muted ? T('silenced') : T('timesUp');
+    const subEl = $('#focus-sub');
+    if (subEl.textContent !== sub) subEl.textContent = sub;
+    const frac = t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
+    $('#focus-fill').style.transform = `scaleX(${frac})`;
+  }
+  // Size the digits to fill the screen: measure at 100px, then scale.
+  function fitFocus() {
+    if (!focusId) return;
+    focusTime.style.fontSize = '100px';
+    const w = focusTime.scrollWidth || 1;
+    const size = Math.min((innerWidth * 0.9) / w * 100, innerHeight * 0.62);
+    focusTime.style.fontSize = Math.max(40, Math.floor(size)) + 'px';
+  }
+  function showControls() {
+    focusBox.classList.remove('controls-off');
+    clearTimeout(controlsT);
+    controlsT = setTimeout(() => focusBox.classList.add('controls-off'), 4000);
+  }
+  focusBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]');
+    const hidden = focusBox.classList.contains('controls-off');
+    showControls();
+    if (!b || hidden) return;   // the first tap only wakes the controls
+    const t = focusTimer();
+    if (b.dataset.f === 'close') closeFocus();
+    else if (t && b.dataset.f === 'toggle') act.toggle(t);
+    else if (t && b.dataset.f === 'restart') act.restart(t);
+  });
+
+  // Three layers of stars drifting slowly sideways, each twinkling, with now and
+  // then a shooting star.
+  function startSky() {
+    const cv = $('#focus-sky'), g = cv.getContext('2d');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function size() {
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    size();
+    if (!fsky) {
+      let seed = 3;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      fsky = { stars: [], shoot: null, nextShoot: 0, last: 0, size };
+      for (let i = 0; i < 260; i++) {
+        const z = rnd() < 0.6 ? 0 : rnd() < 0.7 ? 1 : 2;
+        fsky.stars.push({ x: rnd(), y: rnd(), z, r: [0.6, 1, 1.6][z] * (0.7 + rnd() * 0.6), tw: rnd() * Math.PI * 2, sp: 0.6 + rnd() * 1.6, hue: rnd() });
+      }
+    }
+    fsky.size = size;
+    const draw = (ts) => {
+      if (!focusId) return;
+      fskyRaf = requestAnimationFrame(draw);
+      if (ts - fsky.last < 33) return;   // ~30 fps is plenty for drifting stars
+      const dt = Math.min(0.1, (ts - (fsky.last || ts)) / 1000);
+      fsky.last = ts;
+      const w = innerWidth, h = innerHeight;
+      g.clearRect(0, 0, w, h);
+      for (const s of fsky.stars) {
+        if (!reduce) s.x -= dt * [0.002, 0.005, 0.011][s.z];
+        if (s.x < -0.01) s.x += 1.02;
+        const a = (0.35 + 0.2 * s.z) * (0.65 + 0.35 * Math.sin(ts / 1000 * s.sp + s.tw));
+        g.fillStyle = s.hue < 0.15 ? `rgba(255, 214, 190, ${a})` : s.hue < 0.35 ? `rgba(190, 200, 255, ${a})` : `rgba(210, 236, 255, ${a})`;
+        g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2); g.fill();
+        if (s.z === 2) {   // a soft halo on the nearest stars
+          g.fillStyle = `rgba(140, 210, 255, ${a * 0.15})`;
+          g.beginPath(); g.arc(s.x * w, s.y * h, s.r * 4, 0, Math.PI * 2); g.fill();
+        }
+      }
+      if (!reduce) {
+        if (!fsky.shoot && ts > fsky.nextShoot) {
+          fsky.shoot = { x: Math.random() * w * 0.8 + w * 0.2, y: Math.random() * h * 0.4, life: 0 };
+          fsky.nextShoot = ts + 9000 + Math.random() * 16000;
+        }
+        const sh = fsky.shoot;
+        if (sh) {
+          sh.life += dt;
+          const p = sh.life / 0.9, x = sh.x - p * w * 0.35, y = sh.y + p * h * 0.18;
+          const grad = g.createLinearGradient(x, y, x + 90, y - 46);
+          grad.addColorStop(0, `rgba(220, 245, 255, ${0.8 * (1 - p)})`);
+          grad.addColorStop(1, 'rgba(220, 245, 255, 0)');
+          g.strokeStyle = grad; g.lineWidth = 1.6;
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + 90, y - 46); g.stroke();
+          if (p >= 1) sh_done();
+        }
+      }
+    };
+    const sh_done = () => { fsky.shoot = null; };
+    cancelAnimationFrame(fskyRaf);
+    fskyRaf = requestAnimationFrame(draw);
+  }
 
   // ---------- ringing overlay ----------
   let ringId = null;
@@ -586,7 +737,11 @@
   $('#awake').addEventListener('change', (e) => { S.awake = e.target.checked; save(); syncWake(); });
   $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; });
 
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!document.querySelectorAll('.sheet:not([hidden])').length) closeFocus();
+    closeSheets();
+  });
   function closeSheets() { stopPreview(); document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; }); }
   document.querySelectorAll('.sheet').forEach((s) => {
     s.addEventListener('click', (e) => { if (e.target === s || e.target.closest('[data-close]')) closeSheets(); });
@@ -668,7 +823,7 @@
   });
   audio.addEventListener('pause', () => { if (plan().kind !== 'none' && !document.hidden) setArmed(false); });
   let resizeT = 0;
-  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { drawSky(); layout(); }, 80); });
+  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { drawSky(); layout(); if (focusId) { fsky?.size(); fitFocus(); } }, 80); });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

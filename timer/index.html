@@ -7,7 +7,7 @@
   <meta name="description" content="A glowing, minimal multi-timer that rings even when your iPhone is locked.">
   <meta name="theme-color" content="#050b18">
   <!-- Stamped by .githooks/pre-commit on every commit that touches timer/; with version.json it lets installed apps notice a new deploy. -->
-  <meta name="orbit-version" content="20261206153843">
+  <meta name="orbit-version" content="20261206160710">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261206153843">
+  <link rel="stylesheet" href="style.css?v=20261206160710">
 </head>
 <body>
   <canvas id="sky" class="sky" aria-hidden="true"></canvas>
@@ -105,6 +105,25 @@
     </div>
   </section>
 
+  <!-- Big view: one timer, huge, for reading across the room -->
+  <section id="focus" class="focus" hidden>
+    <canvas id="focus-sky" class="focus-sky" aria-hidden="true"></canvas>
+    <div class="nebula nebula--a" aria-hidden="true"></div>
+    <div class="nebula nebula--b" aria-hidden="true"></div>
+    <div class="nebula nebula--c" aria-hidden="true"></div>
+    <div class="focus-body">
+      <div id="focus-label" class="focus-label"></div>
+      <div id="focus-time" class="focus-time"></div>
+      <div id="focus-sub" class="focus-sub"></div>
+    </div>
+    <div class="focus-bar" aria-hidden="true"><div id="focus-fill" class="focus-fill"></div></div>
+    <div id="focus-controls" class="focus-controls">
+      <button class="focus-btn" data-f="toggle" id="focus-toggle"></button>
+      <button class="focus-btn" data-f="restart" data-i18n-aria="restart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg></button>
+      <button class="focus-btn" data-f="close" data-i18n-aria="exitBig"><svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+    </div>
+  </section>
+
   <!-- Ringing -->
   <section id="ringer" class="ringer" hidden>
     <div class="ringer-pulse" aria-hidden="true"></div>
@@ -127,7 +146,7 @@
     </div>
   </section>
 
-  <script src="tones.js?v=20261206153843"></script>
-  <script src="app.js?v=20261206153843"></script>
+  <script src="tones.js?v=20261206160710"></script>
+  <script src="app.js?v=20261206160710"></script>
 </body>
 </html>
