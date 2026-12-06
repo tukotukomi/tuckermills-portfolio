@@ -43,7 +43,11 @@ function check(s, where) {
   }
   // Views must not leak other hands.
   const v = viewFor(s, 0);
-  if (s.winner === null && v.players[1].res !== null) fail("view leaks a hand");
+  const pd = s.pending[0];
+  const peeking = pd && pd.type === "masterMerchant" && pd.who[0] === 0 && pd.target === 1;
+  if (s.winner === null && v.players[1].res !== null && !peeking) fail("view leaks a hand");
+  if (s.winner === null && Array.isArray(v.players[1].progress) && !(pd && pd.type === "spy" && pd.who[0] === 0 && pd.target === 1))
+    fail("view leaks progress cards");
   if (v.rng !== undefined) fail("view leaks rng");
 }
 

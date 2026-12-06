@@ -47,7 +47,7 @@ names below (from the language files).
 | `sea` | Sea | — | — |
 
 ### Pieces
-Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Kern / Redshank / Galloglass (knights) · the Reiver · the Black Birlinn · Merchant (a trader at the tryst)
+Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Kern / Redshank / Galloglass (knights) · the Reiver · the Black Birlinn · the Chapman (the merchant: a travelling Scots pedlar)
 
 ### Awards
 Longest Drove (longest road/route, 2 VP) · Strongest Clan (largest army, 2 VP) · Shield of the Glens (beating off the longships, 1 VP each) · Seat of Learning / Merchant Burgh / Clan Seat (the three metropolis awards, +2 VP each)
@@ -61,12 +61,51 @@ Longest Drove (longest road/route, 2 VP) · Strongest Clan (largest army, 2 VP) 
 | `plenty` | Good Harvest | Take any 2 resources |
 | `monopoly` | Black Rent | Name a resource; everyone gives you all of theirs |
 
-### Progress cards (knights rules) — our own deck
-**Learning (Kirk & School)**: Printing Press (1 VP) · Drovers' Guide (2 free roads/birlinns) · Smithy (promote up to 2 knights free) · Master Mason (croft to tower for 1 Oats + 1 Stone) · Barmkin Builders (free barmkin) · Laird's Almanac (choose the red and yellow dice) · Rich Harvest (2 Oats per Oat Rigs you border) · Deep Seam (2 Stone per Crags you border)
+### Progress cards (knights rules)
+The same 54 cards and the same effects as the standard ruleset; only the names and
+wording are ours. Code key in brackets.
 
-**Trade (Market & Harbour)**: Merchant (place the merchant: 2:1 for that land's resource, +1 VP) · Market Day (everyone gives you up to 2 of a resource) · Tweed Monopoly (everyone gives you 1 of a commodity) · Harbour Master (all your resource trades with the bank are 2:1 this turn) · Pedlar (take 1 card from each player ahead of you)
+**Learning (Kirk & School), 18 cards**
+| Name | Key | × | Effect |
+|---|---|---|---|
+| Laird's Almanac | `chooseDice` | 2 | Play instead of rolling: choose both number dice, then roll the event die (resolved first) |
+| Master Wright | `cheapImprovement` | 2 | One improvement this turn costs 1 commodity less |
+| Barmkin Builders | `freeWall` | 1 | Build a barmkin free |
+| Weather Lore | `swapNumbers` | 2 | Swap two number tokens (never 2, 12, 6 or 8) |
+| Run-Rig Ploughing | `oatsBonus` | 2 | 2 Oats for each Oat Rigs touching your crofts/towers |
+| Lime Kiln | `cheapTower` | 2 | Croft to tower for 2 Stone + 1 Oats |
+| Quarrymen | `stoneBonus` | 2 | 2 Stone for each Crags touching your crofts/towers |
+| Printing Press | `vpLearning` | 1 | 1 VP, shown at once |
+| Drovers' Guide | `freeRoads` | 2 | 2 free drove roads/birlinns |
+| Smithy | `freePromotions` | 2 | Promote up to 2 knights free (normal rules) |
 
-**Clan (Council & Clan)**: The Covenant (1 VP) · Gathering of the Clans (activate all your knights) · Fiery Cross (a free, active Kern) · Blackmail (each player gives you 1 random card) · Reiver Raid (move the Reiver and rob) · Sapper (knock down an opponent's barmkin)
+**Trade (Market & Harbour), 18 cards**
+| Name | Key | × | Effect |
+|---|---|---|---|
+| Harbour Barter | `harbourTrade` | 2 | This turn, offer each opponent 1 resource; each must give you a commodity of their choice (none: your card comes back) |
+| Burgess | `masterMerchant` | 2 | Look at the hand of a player with more VP; take any 2 cards |
+| Chapman | `merchant` | 6 | Put the chapman by your croft/tower: 2:1 for that land's resource, +1 VP while you hold him |
+| Herring Fleet | `merchantFleet` | 2 | This turn, one resource or commodity of your choice trades 2:1 with the bank |
+| Market Day | `resourceMonopoly` | 4 | Name a resource; everyone gives you 2 (or their 1) |
+| Guild Levy | `commodityMonopoly` | 2 | Name a commodity; everyone gives you 1 |
+
+**Clan (Council & Clan), 18 cards**
+| Name | Key | × | Effect |
+|---|---|---|---|
+| Reiver Raid | `robberAll` | 2 | Move the Reiver (only after the longships first land); rob 1 card from each player there |
+| The Covenant | `vpClan` | 1 | 1 VP, shown at once |
+| Turncoat | `deserter` | 2 | An opponent removes a knight of their choice; you may place one of the same rank and state (a kern if you have none of that rank; a galloglass needs no Fortress here) |
+| Sheriff's Writ | `removeRoad` | 2 | Remove any open road/birlinn; if it was yours you may rebuild it elsewhere free |
+| Feud | `intrigue` | 2 | Push out an opponent's knight standing on your road/birlinn line, without a knight of your own |
+| Fire-Raising | `saboteur` | 2 | Each player with at least your VP discards half their cards |
+| Informer | `spy` | 3 | Look at a player's progress cards and take 1 |
+| Fiery Cross | `activateAll` | 2 | Activate all your knights free (they can't act this turn) |
+| Handfasting | `wedding` | 2 | Each player with more VP gives you 2 cards of their choice |
+
+Rules that go with them: hold at most 4 (VP cards are shown at once and don't count);
+a 5th drawn on someone else's turn is discarded at once, on your own turn before you end
+it; play any number, any time after rolling (Laird's Almanac before); used and discarded
+cards go under their deck.
 
 ### City improvements (knights rules)
 | Level | Learning (Paper) | Trade (Tweed) | Clan (Silver) |

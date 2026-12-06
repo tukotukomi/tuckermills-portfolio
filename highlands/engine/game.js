@@ -423,7 +423,7 @@ function setupBuild(s, p, what, at) {
 function startTurn(s, p, n) {
   s.turn = {
     n, player: p, rolled: false, devPlayed: false, shipMoved: false, builtShips: [],
-    harbourMaster: false, todo: [], dice: null,
+    todo: [], dice: null,
   };
   s.offer = null;
   ev({ t: "turn", p, n });
@@ -525,7 +525,11 @@ function barbarianAttack(s) {
     if (tops.length === 1) {
       s.players[tops[0]].defender++;
       result.defender = tops[0];
-    } else if (tops.length > 1) s.pending.push({ type: "defenderTie", who: tops });
+    } else if (tops.length > 1) {
+      const n = s.players.length;
+      tops.sort((a, b) => ((a - s.turn.player + n) % n) - ((b - s.turn.player + n) % n));
+      s.pending.push({ type: "defenderTie", who: tops });
+    }
   } else {
     const eligible = s.players
       .map((_, i) => i)
@@ -556,7 +560,7 @@ function giveProgress(s, p, track) {
   }
   pl.progress.push(card);
   ev({ t: "progressDraw", p, track });
-  if (pl.progress.length > PROGRESS_HAND) s.pending.push({ type: "progressDiscard", who: [p] });
+  if (pl.progress.length > PROGRESS_HAND && s.turn.player !== p) s.pending.push({ type: "progressDiscard", who: [p] });
 }
 
 function drawProgress(s, track, red) {
@@ -635,11 +639,11 @@ function harbourKinds(s, p) {
 }
 export function bankRate(s, p, k) {
   const kinds = harbourKinds(s, p);
+  if (s.turn && s.turn.player === p && s.turn.fleet === k) return 2;
   if (isComm(k)) {
     if (s.players[p].track.trade >= 3) return 2;
     return kinds.has("any") ? 3 : 4;
   }
-  if (s.turn && s.turn.player === p && s.turn.harbourMaster) return 2;
   if (s.merchant && s.merchant.owner === p && PRODUCES[hexOf(s, s.merchant.hex).t] === k) return 2;
   if (kinds.has(k)) return 2;
   return kinds.has("any") ? 3 : 4;
@@ -673,12 +677,14 @@ H.build = (s, p, { what, at }) => {
   if (fr && fr.type === "freeRoads") {
     need(fr.who[0] === p, "Not now");
     need(what === "road" || (what === "ship" && s.rules.sea), "Free roads or birlinns only");
+    need(!fr.only || fr.only === what, "Put back the same piece");
+    need(at !== fr.removed, "Pick a different place");
     need(piecesLeft(s, p)[what] > 0, "No pieces left");
     need(what === "road" ? roadOk(s, p, at) : shipOk(s, p, at), "Can't build there");
     placeEdge(s, p, at, what);
     fr.n--;
-    const more = (piecesLeft(s, p).road > 0 && legalSpots(s, p, "road").length) ||
-      (s.rules.sea && piecesLeft(s, p).ship > 0 && legalSpots(s, p, "ship").length);
+    const more = (fr.only !== "ship" && piecesLeft(s, p).road > 0 && legalSpots(s, p, "road").length) ||
+      (fr.only !== "road" && s.rules.sea && piecesLeft(s, p).ship > 0 && legalSpots(s, p, "ship").length);
     if (fr.n <= 0 || !more) s.pending.shift();
     return;
   }
@@ -736,6 +742,7 @@ H.roll = (s, p) => {
 H.endTurn = (s, p) => {
   mainGate(s, p);
   need(!s.turn.todo.length, "Not finished");
+  need(!s.rules.knights || s.players[p].progress.length <= PROGRESS_HAND, "Discard down to 4 progress cards first");
   const n = s.players.length;
   startTurn(s, (p + 1) % n, s.turn.n + 1);
 };
@@ -763,7 +770,8 @@ H.moveRobber = (s, p, { hex, pirate = false }) => {
   ev({ t: pirate ? "pirate" : "robber", p, hex });
   s.pending.shift();
   const victims = robberVictims(s, p, hex, pirate);
-  if (victims.length === 1) doSteal(s, p, victims[0]);
+  if (pd.all) victims.forEach((q) => doSteal(s, p, q));
+  else if (victims.length === 1) doSteal(s, p, victims[0]);
   else if (victims.length > 1) s.pending.unshift({ type: "steal", who: [p], from: victims });
 };
 
@@ -808,7 +816,6 @@ H.buyDev = (s, p) => {
 
 H.playDev = (s, p, a) => {
   need(!s.setup && !s.pending.length && s.turn.player === p, "Not now");
-  need(a.card === "knight" || s.turn.rolled, "Roll first");
   need(!s.turn.devPlayed, "One lore card a turn");
   need(a.card !== "vp", "Victory cards stay hidden");
   const pl = s.players[p];
@@ -941,7 +948,14 @@ H.improve = (s, p, { track }) => {
   need(count(s, p, "tower") > 0, "You need a tower first");
   const lvl = pl.track[track];
   need(lvl < 5, "Already at the top");
-  pay(s, p, { [TRACKS[track]]: lvl + 1 });
+  need(lvl < 3 || (s.metro[track] && s.metro[track].owner === p) || freeTowerFor(s, p).length,
+    "You need a tower that could hold the metropolis");
+  let cost = lvl + 1;
+  if (s.turn.crane) {
+    cost--;
+    s.turn.crane--;
+  }
+  if (cost) pay(s, p, { [TRACKS[track]]: cost });
   pl.track[track] = lvl + 1;
   ev({ t: "improve", p, track, level: lvl + 1 });
   checkMetro(s, p, track);
@@ -1034,6 +1048,7 @@ H.loseCity = (s, p, { v }) => {
 };
 H.chooseDeck = (s, p, { track }) => {
   const pd = top(s, "defenderTie", p);
+  need(pd.who[0] === p, "Wait for your turn to pick");
   const any = Object.values(s.progressDecks).some((d) => d.length);
   if (track == null) need(!any, "Pick a deck");
   else {
@@ -1044,16 +1059,30 @@ H.chooseDeck = (s, p, { track }) => {
   }
   doneWith(s, pd, p);
 };
+// A player holding more than 4 progress cards discards one (to the bottom of its deck):
+// at once when it happens on someone else's turn, or before ending their own turn.
 H.discardProgress = (s, p, { card }) => {
-  const pd = top(s, "progressDiscard", p);
+  const pd = s.pending[0];
   const pl = s.players[p];
+  if (pd && pd.type === "progressDiscard") need(pd.who.includes(p), "Not now");
+  else {
+    mainGate(s, p);
+    need(pl.progress.length > PROGRESS_HAND, "You may keep your cards");
+  }
   const i = pl.progress.indexOf(card);
   need(i >= 0, "You don't have that card");
   pl.progress.splice(i, 1);
-  const track = Object.keys(PROGRESS).find((t) => PROGRESS[t][card]);
-  s.progressDecks[track].unshift(card); // back under the deck
-  if (pl.progress.length <= PROGRESS_HAND) doneWith(s, pd, p);
+  s.progressDecks[trackOf(card)].unshift(card); // back under the deck
+  if (pd && pd.type === "progressDiscard" && pl.progress.length <= PROGRESS_HAND) doneWith(s, pd, p);
 };
+
+const trackOf = (card) => Object.keys(PROGRESS).find((t) => PROGRESS[t][card]);
+const othersOf = (s, p) => s.players.map((_, i) => i).filter((i) => i !== p);
+
+// Knight placement for a given rank (used by the "deserter" card).
+function canPlaceRank(s, p, level) {
+  return knightsOf(s, p, level) < LIMITS.knightPerLevel;
+}
 
 H.playProgress = (s, p, a) => {
   need(s.rules.knights, "No progress cards in this game");
@@ -1061,45 +1090,71 @@ H.playProgress = (s, p, a) => {
   const pl = s.players[p];
   const idx = pl.progress.indexOf(a.card);
   need(idx >= 0, "You don't have that card");
-  if (a.card === "almanac") need(!s.turn.rolled, "Play it instead of rolling");
+  if (a.card === "chooseDice") need(!s.turn.rolled, "Play it instead of rolling");
   else need(s.turn.rolled, "Roll first");
   pl.progress.splice(idx, 1);
-  s.progressDecks[Object.keys(PROGRESS).find((t) => PROGRESS[t][a.card])].unshift(a.card);
-  const others = s.players.map((_, i) => i).filter((i) => i !== p);
+  s.progressDecks[trackOf(a.card)].unshift(a.card);
+  const others = othersOf(s, p);
   const T = topo(s);
   const bordering = (terrain) =>
     s.board.hexes.filter((h) => h.t === terrain && T.hexVerts.get(hexKey(h.q, h.r)).some((v) => s.pieces.v[v] && s.pieces.v[v].owner === p)).length;
+  const myVP = vp(s, p);
   ev({ t: "playProgress", p, card: a.card });
   switch (a.card) {
-    case "almanac":
+    // ----- learning -----
+    case "chooseDice":
       need([a.red, a.yellow].every((d) => Number.isInteger(d) && d >= 1 && d <= 6), "Pick both dice");
       return doRoll(s, p, { red: a.red, yellow: a.yellow });
-    case "drovers": {
+    case "cheapImprovement":
+      s.turn.crane = (s.turn.crane || 0) + 1;
+      return;
+    case "freeWall":
+      need(wallOk(s, p, a.v), "Pick one of your towers without a barmkin");
+      s.pieces.v[a.v].wall = true;
+      return;
+    case "swapNumbers": {
+      // Numbers live only in s.board.hexes (the cached graph is shared and never changes).
+      const ha = s.board.hexes.find((h) => hexKey(h.q, h.r) === a.a);
+      const hb = s.board.hexes.find((h) => hexKey(h.q, h.r) === a.b);
+      const ok = (h) => h && h.n && ![2, 12, 6, 8].includes(h.n);
+      need(a.a !== a.b && ok(ha) && ok(hb), "Pick two numbers (not 2, 12, 6 or 8)");
+      [ha.n, hb.n] = [hb.n, ha.n];
+      return;
+    }
+    case "oatsBonus":
+      grant(s, p, "oats", 2 * bordering("rigs"));
+      return;
+    case "cheapTower":
+      need(towerOk(s, p, a.v) && piecesLeft(s, p).tower > 0, "Pick one of your crofts");
+      pay(s, p, { stone: 2, oats: 1 });
+      return makeTower(s, p, a.v);
+    case "stoneBonus":
+      grant(s, p, "stone", 2 * bordering("crags"));
+      return;
+    case "freeRoads": {
       const left = piecesLeft(s, p);
       need((left.road > 0 && legalSpots(s, p, "road").length) || (left.ship > 0 && legalSpots(s, p, "ship").length), "Nowhere to build");
       s.pending.unshift({ type: "freeRoads", who: [p], n: 2 });
       return;
     }
-    case "smithy": {
+    case "freePromotions": {
       const ks = a.knights || [];
       need(Array.isArray(ks) && ks.length >= 1 && ks.length <= 2 && new Set(ks).size === ks.length, "Pick one or two knights");
       ks.forEach((v) => promote(s, p, v, true));
       return;
     }
-    case "mason":
-      need(towerOk(s, p, a.v) && piecesLeft(s, p).tower > 0, "Pick one of your crofts");
-      pay(s, p, { oats: 1, stone: 1 });
-      return makeTower(s, p, a.v);
-    case "barmkin":
-      need(wallOk(s, p, a.v), "Pick one of your towers without a barmkin");
-      s.pieces.v[a.v].wall = true;
+    // ----- trade -----
+    case "harbourTrade":
+      s.turn.harbourTrade = others.filter((i) => !(s.turn.harbourTrade || []).includes(i)).concat(s.turn.harbourTrade || []);
+      s.turn.harbourTrade = [...new Set(s.turn.harbourTrade)];
       return;
-    case "harvest":
-      grant(s, p, "oats", 2 * bordering("rigs"));
+    case "masterMerchant": {
+      const q = a.target;
+      need(others.includes(q) && vp(s, q) > myVP, "Pick a player with more victory points");
+      const n = Math.min(2, hand(s, s.players[q]));
+      if (n) s.pending.unshift({ type: "masterMerchant", who: [p], target: q, n });
       return;
-    case "seam":
-      grant(s, p, "stone", 2 * bordering("crags"));
-      return;
+    }
     case "merchant": {
       const h = hexOf(s, a.hex);
       need(h && PRODUCES[h.t], "Pick a land hex that gives a resource");
@@ -1107,46 +1162,172 @@ H.playProgress = (s, p, a) => {
       s.merchant = { hex: a.hex, owner: p };
       return;
     }
-    case "market":
+    case "merchantFleet":
+      need(tradable(s, a.kind), "Name a resource or commodity");
+      s.turn.fleet = a.kind;
+      return;
+    case "resourceMonopoly":
       need(isRes(a.res), "Name a resource");
       others.forEach((i) => transfer(s.players[i], pl, a.res, Math.min(2, s.players[i].res[a.res])));
       return;
-    case "tweedMonopoly":
+    case "commodityMonopoly":
       need(isComm(a.comm), "Name a commodity");
       others.forEach((i) => transfer(s.players[i], pl, a.comm, Math.min(1, s.players[i].comm[a.comm])));
       return;
-    case "harbourMaster":
-      s.turn.harbourMaster = true;
+    // ----- clan -----
+    case "robberAll":
+      need(s.robberActive, "The Reiver isn't out until the longships first land");
+      s.pending.unshift({ type: "robber", who: [p], pirate: false, all: true });
       return;
-    case "pedlar": {
-      const mine = vp(s, p);
-      others.filter((i) => vp(s, i, { hidden: true }) > mine).forEach((i) => doSteal(s, p, i));
+    case "deserter": {
+      const q = a.target;
+      need(others.includes(q), "Pick another player");
+      if (knightsOf(s, q)) s.pending.unshift({ type: "deserter", who: [q], by: p });
       return;
     }
-    case "gathering":
-      for (const k of Object.values(s.pieces.k)) if (k.owner === p && !k.active) { k.active = true; k.actTurn = -1; }
+    case "removeRoad": {
+      const pc = s.pieces.e[a.e];
+      need(pc && openEdge(s, a.e), "Pick an open road (nothing attached at one end)");
+      delete s.pieces.e[a.e];
+      ev({ t: "roadRemoved", p, owner: pc.owner, at: a.e });
+      if (pc.owner === p) s.pending.unshift({ type: "freeRoads", who: [p], n: 1, only: pc.kind, removed: a.e });
       return;
-    case "fieryCross":
-      need(knightOk(s, p, a.v), "Can't raise a knight there");
-      need(knightsOf(s, p, 1) < LIMITS.knightPerLevel, "No kerns left");
-      s.pieces.k[a.v] = { id: s.nextId++, owner: p, level: 1, active: true, actTurn: s.turn.n, promTurn: -1 };
+    }
+    case "intrigue": {
+      const foe = s.pieces.k[a.v];
+      need(foe && foe.owner !== p, "Pick another player's knight");
+      need(ownEdgeAt(s, p, a.v), "It must stand on one of your roads or birlinn lines");
+      delete s.pieces.k[a.v];
+      const options = knightReach(s, foe.owner, a.v).empty;
+      ev({ t: "displace", p, to: a.v, victim: foe.owner });
+      if (options.length) s.pending.unshift({ type: "displaced", who: [foe.owner], knight: foe, options });
+      else ev({ t: "knightLost", p: foe.owner });
       return;
-    case "blackmail":
-      others.forEach((i) => doSteal(s, p, i));
+    }
+    case "saboteur": {
+      const who = [], amounts = {};
+      for (const i of others) {
+        const n = Math.floor(hand(s, s.players[i]) / 2);
+        if (vp(s, i) >= myVP && n > 0) {
+          who.push(i);
+          amounts[i] = n;
+        }
+      }
+      if (who.length) s.pending.unshift({ type: "discard", who, amounts });
       return;
-    case "raid":
-      need(s.board.hexes.some((h) => h.t !== "sea"), "No land");
-      s.pending.unshift({ type: "robber", who: [p], pirate: false });
+    }
+    case "spy": {
+      const q = a.target;
+      need(others.includes(q), "Pick another player");
+      if (s.players[q].progress.length) s.pending.unshift({ type: "spy", who: [p], target: q });
       return;
-    case "sapper": {
-      const b = s.pieces.v[a.v];
-      need(b && b.owner !== p && b.wall, "Pick another player's barmkin");
-      delete b.wall;
+    }
+    case "activateAll":
+      for (const k of Object.values(s.pieces.k)) {
+        if (k.owner === p && !k.active) {
+          k.active = true;
+          k.actTurn = s.turn.n;
+        }
+      }
+      return;
+    case "wedding": {
+      const who = [], amounts = {};
+      for (const i of others) {
+        const n = Math.min(2, hand(s, s.players[i]));
+        if (vp(s, i) > myVP && n > 0) {
+          who.push(i);
+          amounts[i] = n;
+        }
+      }
+      if (who.length) s.pending.unshift({ type: "giveCards", who, amounts, to: p });
       return;
     }
     default:
       need(false, "Unknown card");
   }
+};
+
+// An open road/birlinn: at one end, none of the owner's buildings, knights or other
+// roads/birlinns.
+export function openEdge(s, e) {
+  const pc = s.pieces.e[e];
+  if (!pc) return false;
+  const T = topo(s);
+  return T.edges.get(e).v.some((v) => {
+    const b = s.pieces.v[v], k = s.pieces.k[v];
+    if ((b && b.owner === pc.owner) || (k && k.owner === pc.owner)) return false;
+    return !T.vertices.get(v).edges.some((x) => x !== e && s.pieces.e[x] && s.pieces.e[x].owner === pc.owner);
+  });
+}
+
+H.harbourOffer = (s, p, { to, res }) => {
+  mainGate(s, p);
+  need((s.turn.harbourTrade || []).includes(to), "No harbour barter with that player");
+  need(isRes(res) && s.players[p].res[res] > 0, "Offer a resource you have");
+  s.turn.harbourTrade = s.turn.harbourTrade.filter((i) => i !== to);
+  if (sum(s.players[to].comm)) s.pending.unshift({ type: "harbourGive", who: [to], from: p, res });
+  else ev({ t: "harbourVoid", p, to });
+};
+H.giveCommodity = (s, p, { comm }) => {
+  const pd = top(s, "harbourGive", p);
+  need(isComm(comm) && s.players[p].comm[comm] > 0, "Give a commodity you have");
+  need(s.players[pd.from].res[pd.res] > 0, "Offer withdrawn");
+  transfer(s.players[pd.from], s.players[p], pd.res, 1);
+  transfer(s.players[p], s.players[pd.from], comm, 1);
+  ev({ t: "trade", p: pd.from, with: p, give: { [pd.res]: 1 }, get: { [comm]: 1 } });
+  s.pending.shift();
+};
+H.takeCards = (s, p, { cards }) => {
+  const pd = top(s, "masterMerchant", p);
+  const tgt = s.players[pd.target];
+  need(checkBag(s, cards) === Math.min(pd.n, hand(s, tgt)), `Take ${pd.n} cards`);
+  need(has(tgt, cards), "They don't have those");
+  for (const [k, n] of Object.entries(cards)) transfer(tgt, s.players[p], k, n);
+  s.pending.shift();
+  ev({ t: "tookCards", p, from: pd.target, n: pd.n });
+};
+H.giveCards = (s, p, { cards }) => {
+  const pd = top(s, "giveCards", p);
+  const n = Math.min(pd.amounts[p], hand(s, s.players[p]));
+  need(checkBag(s, cards) === n, `Give ${n} cards`);
+  need(has(s.players[p], cards), "You don't have those");
+  for (const [k, m] of Object.entries(cards)) transfer(s.players[p], s.players[pd.to], k, m);
+  ev({ t: "gift", p, to: pd.to, n });
+  doneWith(s, pd, p);
+};
+H.spyTake = (s, p, { card }) => {
+  const pd = top(s, "spy", p);
+  const tgt = s.players[pd.target];
+  if (card != null) {
+    const i = tgt.progress.indexOf(card);
+    need(i >= 0, "They don't have that card");
+    tgt.progress.splice(i, 1);
+    s.players[p].progress.push(card);
+  }
+  s.pending.shift();
+  ev({ t: "spy", p, from: pd.target, took: card != null });
+};
+H.surrenderKnight = (s, p, { v }) => {
+  const pd = top(s, "deserter", p);
+  const k = s.pieces.k[v];
+  need(k && k.owner === p, "Pick one of your knights");
+  delete s.pieces.k[v];
+  s.pending.shift();
+  ev({ t: "deserted", p, at: v, to: pd.by });
+  // Same rank if the taker has one spare, otherwise a kern.
+  const level = canPlaceRank(s, pd.by, k.level) ? k.level : canPlaceRank(s, pd.by, 1) ? 1 : 0;
+  if (level && legalSpots(s, pd.by, "knight").length) {
+    s.pending.unshift({ type: "deserterPlace", who: [pd.by], level, active: k.active });
+  }
+};
+H.placeDeserter = (s, p, { v }) => {
+  const pd = top(s, "deserterPlace", p);
+  if (v != null) {
+    need(knightOk(s, p, v), "Can't place a knight there");
+    s.pieces.k[v] = { id: s.nextId++, owner: p, level: pd.level, active: pd.active, actTurn: s.turn.n, promTurn: -1 };
+    ev({ t: "build", p, what: "knight", at: v, level: pd.level, free: true });
+  }
+  s.pending.shift();
 };
 
 // ---------- the one entry point ----------
@@ -1175,14 +1356,21 @@ export function viewFor(s, p) {
   delete v.seed;
   v.devDeck = s.devDeck.length;
   if (s.progressDecks) v.progressDecks = Object.fromEntries(Object.entries(s.progressDecks).map(([t, d]) => [t, d.length]));
+  // The burgess card shows you a hand of cards; the informer card, a hand of progress cards.
+  const pd = s.pending[0];
+  const peek = pd && pd.who[0] === p && (pd.type === "masterMerchant" || pd.type === "spy") ? pd : null;
   v.players.forEach((pl, i) => {
     pl.vp = vp(s, i, { hidden: i !== p && s.winner === null });
     pl.cards = hand(s, s.players[i]);
     if (i !== p && s.winner === null) {
-      pl.res = null;
-      pl.comm = null;
+      const seeHand = peek && peek.type === "masterMerchant" && peek.target === i;
+      const seeProgress = peek && peek.type === "spy" && peek.target === i;
+      if (!seeHand) {
+        pl.res = null;
+        pl.comm = null;
+      }
       pl.dev = s.players[i].dev.length;
-      pl.progress = s.players[i].progress.length;
+      if (!seeProgress) pl.progress = s.players[i].progress.length;
     }
   });
   v.me = p;

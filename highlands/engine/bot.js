@@ -6,7 +6,7 @@
 // Rejected tries are reported to onReject (handy for spotting rule bugs).
 
 import {
-  apply, RuleError, legalSpots, piecesLeft, bankRate, topo, knightReach, freeTowerFor, vp,
+  apply, RuleError, legalSpots, piecesLeft, bankRate, topo, knightReach, freeTowerFor, vp, openEdge,
 } from "./game.js";
 import { RES, COMM, COST, TRACKS } from "./data.js";
 import { hexKey } from "./hex.js";
@@ -39,6 +39,17 @@ function cardsOf(s, pl) {
   const out = [];
   for (const k of [...RES, ...(s.rules.knights ? COMM : [])]) for (let i = 0; i < store(pl, k)[k]; i++) out.push(k);
   return out;
+}
+
+
+function randomBag(s, pl, n, rnd) {
+  const cards = cardsOf(s, pl);
+  const bag = {};
+  for (let i = 0; i < n && cards.length; i++) {
+    const k = cards.splice(Math.floor(rnd() * cards.length), 1)[0];
+    bag[k] = (bag[k] || 0) + 1;
+  }
+  return bag;
 }
 
 function pendingActions(s, p, pd, rnd) {
@@ -89,8 +100,8 @@ function pendingActions(s, p, pd, rnd) {
     case "freeRoads": {
       const left = piecesLeft(s, p);
       const out = [];
-      if (left.road > 0) for (const e of legalSpots(s, p, "road")) out.push({ type: "build", what: "road", at: e });
-      if (left.ship > 0) for (const e of legalSpots(s, p, "ship")) out.push({ type: "build", what: "ship", at: e });
+      if (left.road > 0 && pd.only !== "ship") for (const e of legalSpots(s, p, "road")) out.push({ type: "build", what: "road", at: e });
+      if (left.ship > 0 && pd.only !== "road") for (const e of legalSpots(s, p, "ship")) out.push({ type: "build", what: "ship", at: e });
       return [...shuffle(rnd, out).slice(0, 4), { type: "skipFree" }];
     }
     case "cityLoss":
@@ -107,6 +118,22 @@ function pendingActions(s, p, pd, rnd) {
       return freeTowerFor(s, p).map((v) => ({ type: "placeMetro", v }));
     case "displaced":
       return [{ type: "relocateKnight", v: pick(rnd, pd.options) }];
+    case "deserter":
+      return Object.keys(s.pieces.k).filter((v) => s.pieces.k[v].owner === p).map((v) => ({ type: "surrenderKnight", v }));
+    case "deserterPlace": {
+      const spots = legalSpots(s, p, "knight");
+      return [...shuffle(rnd, spots).slice(0, 3).map((v) => ({ type: "placeDeserter", v })), { type: "placeDeserter", v: null }];
+    }
+    case "spy": {
+      const cards = s.players[pd.target].progress;
+      return [{ type: "spyTake", card: cards.length ? pick(rnd, cards) : null }];
+    }
+    case "masterMerchant":
+      return [{ type: "takeCards", cards: randomBag(s, s.players[pd.target], pd.n, rnd) }];
+    case "giveCards":
+      return [{ type: "giveCards", cards: randomBag(s, pl, pd.amounts[p], rnd) }];
+    case "harbourGive":
+      return [{ type: "giveCommodity", comm: pick(rnd, COMM.filter((c) => pl.comm[c] > 0)) }];
   }
   return [];
 }
@@ -127,6 +154,11 @@ function mainCandidates(s, p, rnd, turnSteps) {
   const addAll = (w, list, max = 3) => shuffle(rnd, list).slice(0, max).forEach((a) => c.push([w, a]));
   const left = piecesLeft(s, p);
 
+  if (K && pl.progress.length > 4) return [[100, { type: "discardProgress", card: pick(rnd, pl.progress) }]];
+  for (const q of (s.turn.harbourTrade || [])) {
+    const r = RES.filter((k) => pl.res[k] > 0);
+    if (r.length) c.push([5, { type: "harbourOffer", to: q, res: pick(rnd, r) }]);
+  }
   if (s.offer && s.offer.from === p) {
     for (const [q, r] of Object.entries(s.offer.resp)) if (r !== "no") c.push([8, { type: "confirmTrade", with: +q }]);
     c.push([1, { type: "cancelOffer" }]);
@@ -199,38 +231,50 @@ function mainCandidates(s, p, rnd, turnSteps) {
 }
 
 function progressArgs(s, p, card, rnd) {
-  const pl = s.players[p];
+  const others = s.players.map((_, i) => i).filter((i) => i !== p);
+  const T = topo(s);
+  const spot = (what) => {
+    const sp = legalSpots(s, p, what);
+    return sp.length ? pick(rnd, sp) : null;
+  };
+  const P = (extra) => ({ type: "playProgress", card, ...extra });
   switch (card) {
-    case "almanac": return null; // played before rolling
-    case "smithy": {
+    case "chooseDice": return null; // played before rolling
+    case "freePromotions": {
       const ks = Object.keys(s.pieces.k).filter((v) => s.pieces.k[v].owner === p && s.pieces.k[v].level < 3);
-      return ks.length ? { type: "playProgress", card, knights: ks.slice(0, 1) } : null;
+      return ks.length ? P({ knights: shuffle(rnd, ks).slice(0, 2) }) : null;
     }
-    case "mason": {
-      const sp = legalSpots(s, p, "tower");
-      return sp.length ? { type: "playProgress", card, v: pick(rnd, sp) } : null;
-    }
-    case "barmkin": {
-      const sp = legalSpots(s, p, "wall");
-      return sp.length ? { type: "playProgress", card, v: pick(rnd, sp) } : null;
+    case "cheapTower": { const v = spot("tower"); return v ? P({ v }) : null; }
+    case "freeWall": { const v = spot("wall"); return v ? P({ v }) : null; }
+    case "swapNumbers": {
+      const hs = s.board.hexes.filter((h) => h.n && ![2, 12, 6, 8].includes(h.n)).map((h) => hexKey(h.q, h.r));
+      return hs.length >= 2 ? P({ a: hs[0], b: pick(rnd, hs.slice(1)) }) : null;
     }
     case "merchant": {
-      const T = topo(s);
       const hexes = s.board.hexes.map((h) => hexKey(h.q, h.r)).filter((k) =>
         T.hexVerts.get(k).some((v) => s.pieces.v[v] && s.pieces.v[v].owner === p));
-      return hexes.length ? { type: "playProgress", card, hex: pick(rnd, hexes) } : null;
+      return hexes.length ? P({ hex: pick(rnd, hexes) }) : null;
     }
-    case "market": return { type: "playProgress", card, res: pick(rnd, RES) };
-    case "tweedMonopoly": return { type: "playProgress", card, comm: pick(rnd, COMM) };
-    case "fieryCross": {
-      const sp = legalSpots(s, p, "knight");
-      return sp.length ? { type: "playProgress", card, v: pick(rnd, sp) } : null;
+    case "merchantFleet": return P({ kind: pick(rnd, [...RES, ...COMM]) });
+    case "resourceMonopoly": return P({ res: pick(rnd, RES) });
+    case "commodityMonopoly": return P({ comm: pick(rnd, COMM) });
+    case "masterMerchant": {
+      const t = others.filter((i) => vp(s, i) > vp(s, p));
+      return t.length ? P({ target: pick(rnd, t) }) : null;
     }
-    case "sapper": {
-      const walls = Object.keys(s.pieces.v).filter((v) => s.pieces.v[v].owner !== p && s.pieces.v[v].wall);
-      return walls.length ? { type: "playProgress", card, v: pick(rnd, walls) } : null;
+    case "deserter":
+    case "spy":
+      return P({ target: pick(rnd, others) });
+    case "removeRoad": {
+      const open = Object.keys(s.pieces.e).filter((e) => openEdge(s, e));
+      return open.length ? P({ e: pick(rnd, open) }) : null;
     }
-    default: return { type: "playProgress", card };
+    case "intrigue": {
+      const ks = Object.keys(s.pieces.k).filter((v) => s.pieces.k[v].owner !== p &&
+        T.vertices.get(v).edges.some((e) => s.pieces.e[e] && s.pieces.e[e].owner === p));
+      return ks.length ? P({ v: pick(rnd, ks) }) : null;
+    }
+    default: return P({});
   }
 }
 
@@ -254,9 +298,12 @@ export function candidates(s, p, rnd, turnSteps = 0) {
   if (!s.turn.rolled) {
     const out = [];
     const pl = s.players[p];
-    if (!s.rules.knights && pl.dev.some((d) => d.k === "knight" && d.t < s.turn.n) && rnd() < 0.3) out.push({ type: "playDev", card: "knight" });
-    if (s.rules.knights && pl.progress.includes("almanac") && rnd() < 0.3)
-      out.push({ type: "playProgress", card: "almanac", red: 1 + Math.floor(rnd() * 6), yellow: 1 + Math.floor(rnd() * 6) });
+    if (!s.rules.knights && !s.turn.devPlayed && rnd() < 0.3) {
+      const d = pl.dev.find((x) => x.k !== "vp" && x.t < s.turn.n);
+      if (d) out.push({ type: "playDev", card: d.k, take: [pick(rnd, RES), pick(rnd, RES)], res: pick(rnd, RES) });
+    }
+    if (s.rules.knights && pl.progress.includes("chooseDice") && rnd() < 0.3)
+      out.push({ type: "playProgress", card: "chooseDice", red: 1 + Math.floor(rnd() * 6), yellow: 1 + Math.floor(rnd() * 6) });
     out.push({ type: "roll" });
     return out;
   }

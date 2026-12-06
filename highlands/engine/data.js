@@ -25,12 +25,19 @@ export const TRACKS = { learning: "paper", trade: "tweed", clan: "silver" };
 
 export const DEV_DECK = { knight: 14, vp: 5, roads: 2, plenty: 2, monopoly: 2 };
 
+// The 54 progress cards: same effects and counts as the standard ruleset, under our own
+// names (see LORE.md).
 export const PROGRESS = {
-  learning: { press: 1, drovers: 2, smithy: 2, mason: 2, barmkin: 1, almanac: 2, harvest: 2, seam: 2 },
-  trade: { merchant: 4, market: 2, tweedMonopoly: 2, harbourMaster: 2, pedlar: 2 },
-  clan: { covenant: 1, gathering: 2, fieryCross: 2, blackmail: 2, raid: 2, sapper: 1 },
+  learning: {
+    chooseDice: 2, cheapImprovement: 2, freeWall: 1, swapNumbers: 2, oatsBonus: 2,
+    cheapTower: 2, stoneBonus: 2, vpLearning: 1, freeRoads: 2, freePromotions: 2,
+  },
+  trade: { harbourTrade: 2, masterMerchant: 2, merchant: 6, merchantFleet: 2, resourceMonopoly: 4, commodityMonopoly: 2 },
+  clan: {
+    robberAll: 2, vpClan: 1, deserter: 2, removeRoad: 2, intrigue: 2, saboteur: 2, spy: 3, activateAll: 2, wedding: 2,
+  },
 };
-export const PROGRESS_VP = new Set(["press", "covenant"]);
+export const PROGRESS_VP = new Set(["vpLearning", "vpClan"]);
 export const PROGRESS_HAND = 4;
 
 // Event die: three longship faces, one gate for each improvement track.
