@@ -696,9 +696,12 @@ export function createWorld() {
     hover = null;
     if (!sel) return;
     const picked = sel.picked || new Set();
-    for (const id of sel.ids) {
+    for (const fullId of sel.ids) {
       let mark, hit;
-      if (sel.kind === "vertex") {
+      // "mixed" picks hold corners ("v:<id>") and edges ("e:<id>") together.
+      const kind = sel.kind === "mixed" ? (fullId[0] === "v" ? "vertex" : "edge") : sel.kind;
+      const id = sel.kind === "mixed" ? fullId.slice(2) : fullId;
+      if (kind === "vertex") {
         const p = cornerToPixel(id), y = surfaceY(view, [id]) + 0.03;
         mark = new THREE.Mesh(prim("mring", () => new THREE.TorusGeometry(0.15, 0.035, 8, 24)), markMat());
         mark.rotation.x = -Math.PI / 2;
@@ -708,7 +711,7 @@ export function createWorld() {
         mark.add(dot);
         hit = new THREE.Mesh(prim("hitV", () => new THREE.SphereGeometry(0.26, 8, 6)), pickMat);
         hit.position.set(p.x, y + 0.1, p.y);
-      } else if (sel.kind === "edge") {
+      } else if (kind === "edge") {
         const [ka, kb] = id.split("|");
         const a = cornerToPixel(ka), b = cornerToPixel(kb), y = surfaceY(view, [ka, kb]) + 0.05;
         const ang = -Math.atan2(b.y - a.y, b.x - a.x);
@@ -728,11 +731,15 @@ export function createWorld() {
         hit = new THREE.Mesh(prim("hitH", () => new THREE.CylinderGeometry(0.95, 0.95, 0.3, 6)), pickMat);
         hit.position.set(c.x, y, c.y);
       }
-      if (picked.has(id)) mark.material.color.setHex(MARK_PICKED);
+      if (picked.has(fullId)) mark.material.color.setHex(MARK_PICKED);
+      else if (sel.subtle) { // quiet hints: small, faint and still, until you hover or tap
+        mark.scale.multiplyScalar(0.7);
+        mark.userData.subtle = true;
+      }
       mark.layers.set(GLOW_LAYER);
       mark.traverse((o) => o.layers.set(GLOW_LAYER));
-      mark.userData.id = id;
-      hit.userData.id = id;
+      mark.userData.id = fullId;
+      hit.userData.id = fullId;
       hit.userData.mark = mark;
       hit.layers.set(PICK_LAYER);
       markers.add(mark);
@@ -879,13 +886,48 @@ export function createWorld() {
   new ResizeObserver(resize).observe(el);
 
   // ----- drawing -----
+  // A short glide of the camera's ground point (to bring a tapped spot into view).
+  let glide = null;
+  function glideTo(x, z) {
+    glide = { fx: cam.x, fz: cam.z, tx: x, tz: z, t0: performance.now() };
+    dirty = true;
+  }
+  function stepGlide(now) {
+    if (!glide) return;
+    const k = Math.min(1, (now - glide.t0) / 350), e = 1 - (1 - k) * (1 - k);
+    cam.x = glide.fx + (glide.tx - glide.fx) * e;
+    cam.z = glide.fz + (glide.tz - glide.fz) * e;
+    placeCamera();
+    if (k >= 1) glide = null;
+  }
+  // Put a corner or edge ("v:<id>" / "e:<id>") in the upper part of the screen, above
+  // whatever sheet is about to slide up over the bottom.
+  function focusSpot(fullId) {
+    let x, z;
+    if (fullId[0] === "e") {
+      const [ka, kb] = fullId.slice(2).split("|").map((k) => cornerToPixel(k));
+      x = (ka.x + kb.x) / 2;
+      z = (ka.y + kb.y) / 2;
+    } else {
+      const p = cornerToPixel(fullId.slice(2));
+      x = p.x;
+      z = p.y;
+    }
+    // Points nearer the camera sit lower on screen, so aim a little toward the camera.
+    const k = cam.dist * 0.22 * Math.cos(cam.tilt) + cam.dist * 0.12;
+    userMoved = true;
+    glideTo(x + Math.sin(cam.yaw) * k, z + Math.cos(cam.yaw) * k);
+  }
+
   function render(time) {
+    stepGlide(time);
     const tt = time / 1000;
     if (foam) foam.position.y = Math.sin(tt * 0.8) * 0.006;
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
-      m.material.opacity = m.material.color.getHex() === MARK_HOVER ? 1 : pulse;
+      m.material.opacity = m.material.color.getHex() === MARK_HOVER ? 1 : m.userData.subtle ? 0.4 : pulse;
     }
+    if (ghost) ghost.position.y = 0.04 + Math.sin(tt * 3) * 0.02;
     // Colour pass (with the glowing layer), then normals and depth for the ink.
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(rtColor);
@@ -910,7 +952,7 @@ export function createWorld() {
     requestAnimationFrame(loop);
     if (document.hidden || !el.isConnected) return;
     // Full speed while something moves; a calm 15 fps otherwise (the foam still bobs).
-    const busy = dirty || markers.children.length || pointers.size;
+    const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
     resize();
@@ -920,8 +962,33 @@ export function createWorld() {
 
   window.addEventListener("highlands-theme", (e) => setMood(e.detail));
   setMood(document.documentElement.dataset.theme || "dark");
-  function publicUpdate(view, sel) {
+  // A see-through piece hovering where you're about to build.
+  let ghost = null;
+  const ghostMat = toon({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
+  function buildGhost(view, pv) {
+    if (ghost) { scene.remove(ghost); ghost.geometry.dispose(); ghost = null; }
+    if (!pv) return;
+    const vb = new VB(0.7);
+    if (pv.what === "road" || pv.what === "ship") {
+      const [ka, kb] = pv.at.split("|");
+      const a = cornerToPixel(ka), b = cornerToPixel(kb);
+      const ang = -Math.atan2(b.y - a.y, b.x - a.x);
+      vb.merge(pv.what === "road" ? roadModel(pv.owner) : shipModel(pv.owner), (a.x + b.x) / 2, pv.what === "road" ? TOP : SEA_Y, (a.y + b.y) / 2, ang);
+    } else {
+      const p = cornerToPixel(pv.at);
+      const m = pv.what === "croft" ? croftModel(pv.owner)
+        : pv.what === "tower" || pv.what === "wall" ? towerModel(pv.owner, pv.what === "wall" || pv.wall, pv.metro)
+        : knightModel(pv.owner, pv.level || 1, false);
+      vb.merge(m, p.x, TOP, p.y, pv.what === "knight" ? 0.6 : 0.3);
+    }
+    ghost = vb.mesh(ghostMat, false);
+    ghost.layers.set(GLOW_LAYER);
+    scene.add(ghost);
+  }
+
+  function publicUpdate(view, sel, preview) {
     lastView = view;
+    buildGhost(view, preview || null);
     if (builtSig !== view.board.sig) {
       builtSig = view.board.sig;
       buildLand(view);
@@ -935,6 +1002,7 @@ export function createWorld() {
   return {
     el,
     setMood,
+    focusSpot,
     // Where each pickable spot is on the screen (client pixels), for tests and tools.
     targetsOnScreen() {
       camera.updateMatrixWorld();

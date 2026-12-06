@@ -427,3 +427,19 @@ button.primary { --sett-band: 8px; }
 .game .tile.empty b { opacity: 0.6; }
 :root[data-theme="dark"] .game .tile { background: #2a2236; }
 :root[data-theme="dark"] .game .tile .ticon { background: #efe6d6; border-radius: 8px; padding: 2px; }
+/* Card icons inside costs, pickers, offers and choices */
+.ricon { display: inline-block; width: 22px; height: 22px; vertical-align: middle; flex: 0 0 auto; }
+.ricon svg { width: 100%; height: 100%; display: block; }
+.chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 2px; }
+.chip .ricon { width: 18px; height: 18px; }
+.chip b { font-size: 0.85rem; }
+.counter .ricon { width: 26px; height: 26px; }
+.choice .row button:has(.ricon) { min-width: 52px; min-height: 48px; display: grid; place-items: center; }
+.choice .row button .ricon { width: 30px; height: 30px; }
+.trade-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+:root[data-theme="dark"] .ricon { background: #efe6d6; border-radius: 6px; padding: 1px; }
+.chip.c-timber, .chip.c-turf, .chip.c-wool, .chip.c-oats, .chip.c-stone, .chip.c-paper, .chip.c-tweed, .chip.c-silver { border-left: none; }
+/* "Build here?" buttons: the piece and its cost */
+.confirm-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 120px; min-height: 56px; }
+.confirm-btn .chips { justify-content: center; }
+.confirm-btn .chip { background: rgba(255, 248, 230, 0.92); color: #231c1a; }

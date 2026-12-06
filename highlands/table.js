@@ -31,9 +31,22 @@ function h(tag, attrs = {}, ...kids) {
 }
 
 const cardName = (k) => t(RES.includes(k) ? "res." + k : "comm." + k);
+// A card's icon; its name is the hover title and what screen readers say.
+function ricon(k) {
+  const el = h("span", { class: "ricon", role: "img", "aria-label": cardName(k), title: cardName(k) });
+  el.innerHTML = ICONS[k] || "";
+  return el;
+}
 function chips(bag) {
   return h("span", { class: "chips" }, Object.entries(bag || {}).filter(([, n]) => n > 0).map(([k, n]) =>
-    h("span", { class: "chip c-" + k }, `${n} ${cardName(k)}`)));
+    h("span", { class: "chip c-" + k, title: `${n} ${cardName(k)}` }, ricon(k), h("b", {}, String(n)))));
+}
+// A translated sentence with cards (or anything else) dropped in as nodes:
+// tNodes("offerFrom", { name: "Ann", give: chips(...) }).
+function tNodes(key, vars) {
+  // Each value is swapped for a marker ("@@name@@") that no translation contains.
+  const text = t(key, Object.fromEntries(Object.keys(vars).map((k) => [k, "@@" + k + "@@"])));
+  return text.split(/@@(\w+)@@/).map((part, i) => (i % 2 ? vars[part] : part));
 }
 function bagText(bag) {
   return Object.entries(bag || {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${cardName(k)}`).join(", ");
@@ -73,6 +86,7 @@ export function createTable(root, { send, role }) {
     ui.knight = null;
     ui.bankGive = null;
     ui.sheet = null;
+    ui.confirm = null;
     send({ t: "act", action });
     draw();
   };
@@ -155,7 +169,7 @@ export function createTable(root, { send, role }) {
       }
       case "aqueduct": {
         const avail = RES.filter((r) => view.bank.res[r] > 0);
-        return { panel: choice(t("p.aqueduct"), avail.length ? avail.map((r) => [cardName(r), () => act({ type: "aqueduct", res: r })]) : [[t("ok"), () => act({ type: "aqueduct", res: null })]]) };
+        return { panel: choice(t("p.aqueduct"), avail.length ? avail.map((r) => [ricon(r), () => act({ type: "aqueduct", res: r })]) : [[t("ok"), () => act({ type: "aqueduct", res: null })]]) };
       }
       case "freeRoads": {
         const left = piecesLeft(view, me);
@@ -202,8 +216,8 @@ export function createTable(root, { send, role }) {
         return { panel: bagPicker({ title: t("p.giveCards", { n, name: view.players[pd.to].name }), need: n, from: pl, onDone: (bag) => act({ type: "giveCards", cards: bag }) }) };
       }
       case "harbourGive":
-        return { panel: choice(t("p.harbourGive", { name: view.players[pd.from].name, res: cardName(pd.res) }),
-          COMM.filter((c) => pl.comm[c] > 0).map((c) => [cardName(c), () => act({ type: "giveCommodity", comm: c })])) };
+        return { panel: choice(tNodes("p.harbourGive", { name: view.players[pd.from].name, res: ricon(pd.res) }),
+          COMM.filter((c) => pl.comm[c] > 0).map((c) => [ricon(c), () => act({ type: "giveCommodity", comm: c })])) };
       default:
         return { panel: h("p", {}, others(pd.who)) };
     }
@@ -211,7 +225,7 @@ export function createTable(root, { send, role }) {
 
   // ---------- small panels ----------
   function choice(title, options) {
-    return h("div", { class: "choice" }, title && h("p", { class: "ask" }, title),
+    return h("div", { class: "choice" }, title && (Array.isArray(title) ? title.length > 0 : true) && h("p", { class: "ask" }, title),
       h("div", { class: "row" }, options.map(([label, fn, disabled]) => h("button", { onclick: fn, disabled }, label))));
   }
 
@@ -224,7 +238,7 @@ export function createTable(root, { send, role }) {
     return h("div", { class: "picker" }, title && h("p", { class: "ask" }, title),
       h("div", { class: "row" }, ks.filter((k) => limit(k) > 0 || bag[k]).map((k) =>
         h("div", { class: "counter c-" + k },
-          h("span", {}, cardName(k)),
+          ricon(k),
           h("button", { class: "small", "aria-label": "−", disabled: !bag[k], onclick: () => setUI({ [key]: { ...bag, [k]: bag[k] - 1 } }) }, "−"),
           h("b", {}, String(bag[k] || 0)),
           h("button", { class: "small", "aria-label": "+", disabled: (bag[k] || 0) >= limit(k) || (need != null && total >= need), onclick: () => setUI({ [key]: { ...bag, [k]: (bag[k] || 0) + 1 } }) }, "+"),
@@ -285,23 +299,30 @@ export function createTable(root, { send, role }) {
     ]);
   }
 
-  function shipMoveMode(view, me) {
+  // Your birlinns at the open end of a line (the only ones that may sail this turn).
+  function movableShips(view, me) {
     const T = topo(view);
-    const mine = Object.keys(view.pieces.e).filter((e) => {
+    if (!view.rules.sea || view.turn.shipMoved) return [];
+    return Object.keys(view.pieces.e).filter((e) => {
       const pc = view.pieces.e[e];
       if (pc.owner !== me || pc.kind !== "ship" || view.turn.builtShips.includes(e)) return false;
+      if (view.board.pirate && T.edges.get(e).hexes.includes(view.board.pirate)) return false;
       return T.edges.get(e).v.some((v) => {
         const b = view.pieces.v[v];
         if (b && b.owner === me) return false;
         return !T.vertices.get(v).edges.some((x) => x !== e && view.pieces.e[x] && view.pieces.e[x].owner === me && view.pieces.e[x].kind === "ship");
       });
     });
-    return pick("edge", mine, (from) => {
-      const probe = structuredClone(view);
-      delete probe.pieces.e[from];
-      const targets = [...T.edges.keys()].filter((e) => e !== from && shipOk(probe, me, e));
-      setUI({ mode: pick("edge", targets, (to) => act({ type: "moveShip", from, to }), t("moveShip")) });
-    }, t("moveShip"));
+  }
+  function sailFrom(view, me, from) {
+    const T = topo(view);
+    const probe = structuredClone(view);
+    delete probe.pieces.e[from];
+    const targets = [...T.edges.keys()].filter((e) => e !== from && shipOk(probe, me, e));
+    setUI({ confirm: null, mode: pick("edge", targets, (to) => act({ type: "moveShip", from, to }), t("moveShip")) });
+  }
+  function shipMoveMode(view, me) {
+    return pick("edge", movableShips(view, me), (from) => sailFrom(view, me, from), t("moveShip"));
   }
 
   function devCards(view, me) {
@@ -320,7 +341,7 @@ export function createTable(root, { send, role }) {
       setUI({ panel: () => bagPicker({ title: t("dev.plenty"), need: 2, kinds: RES, max: view.bank.res,
         onDone: (bag) => act({ type: "playDev", card, take: Object.entries(bag).flatMap(([k, n]) => Array(n).fill(k)) }) }) });
     } else if (card === "monopoly") {
-      setUI({ panel: () => choice(t("p.pickRes"), RES.map((r) => [cardName(r), () => act({ type: "playDev", card, res: r })]).concat([[t("cancel"), () => setUI({ panel: null })]])) });
+      setUI({ panel: () => choice(t("p.pickRes"), RES.map((r) => [ricon(r), () => act({ type: "playDev", card, res: r })]).concat([[t("cancel"), () => setUI({ panel: null })]])) });
     } else act({ type: "playDev", card });
   }
 
@@ -376,11 +397,11 @@ export function createTable(root, { send, role }) {
         return setUI({ mode: pick("hex", ids, (hex) => P({ hex }), t("pc.merchant")) });
       }
       case "merchantFleet":
-        return setUI({ panel: () => choice(t("p.pickKind"), [...RES, ...COMM].map((k) => [cardName(k), () => P({ kind: k })])) });
+        return setUI({ panel: () => choice(t("p.pickKind"), [...RES, ...COMM].map((k) => [ricon(k), () => P({ kind: k })])) });
       case "resourceMonopoly":
-        return setUI({ panel: () => choice(t("p.pickRes"), RES.map((k) => [cardName(k), () => P({ res: k })])) });
+        return setUI({ panel: () => choice(t("p.pickRes"), RES.map((k) => [ricon(k), () => P({ res: k })])) });
       case "commodityMonopoly":
-        return setUI({ panel: () => choice(t("p.pickComm"), COMM.map((k) => [cardName(k), () => P({ comm: k })])) });
+        return setUI({ panel: () => choice(t("p.pickComm"), COMM.map((k) => [ricon(k), () => P({ comm: k })])) });
       case "masterMerchant":
         return playerChoice(others.filter((i) => view.players[i].vp > view.players[me].vp));
       case "deserter":
@@ -407,9 +428,9 @@ export function createTable(root, { send, role }) {
     const have = (k) => (RES.includes(k) ? pl.res[k] : pl.comm[k]);
     const bank = h("div", { class: "picker" }, h("p", { class: "ask" }, t("bank")),
       h("div", { class: "row" }, kinds.map((k) => h("button", { class: "small c-" + k + (give === k ? " on" : ""), disabled: have(k) < bankRate(view, me, k),
-        onclick: () => setUI({ bankGive: k }) }, `${cardName(k)} ${t("rate", { n: bankRate(view, me, k) })}`))),
+        onclick: () => setUI({ bankGive: k }) }, ricon(k), " " + t("rate", { n: bankRate(view, me, k) })))),
       give && h("div", { class: "row" }, h("span", {}, t("get") + ":"), kinds.filter((k) => k !== give && (RES.includes(k) ? view.bank.res[k] : view.bank.comm[k]) > 0).map((k) =>
-        h("button", { class: "small c-" + k, onclick: () => act({ type: "bankTrade", give: { [give]: rate }, get: { [k]: 1 } }) }, cardName(k)))));
+        h("button", { class: "small c-" + k, onclick: () => act({ type: "bankTrade", give: { [give]: rate }, get: { [k]: 1 } }) }, ricon(k)))));
     // Players: build an offer.
     const o = view.offer;
     let players;
@@ -426,11 +447,11 @@ export function createTable(root, { send, role }) {
 
   function offerStatus(view, me) {
     const o = view.offer;
-    return h("div", { class: "picker" }, h("p", { class: "ask" }, `${bagText(o.give)} → ${bagText(o.get)}`),
+    return h("div", { class: "picker" }, h("p", { class: "ask trade-line" }, chips(o.give), " → ", chips(o.get)),
         h("ul", { class: "replies" }, view.players.map((p, i) => i === me ? null : h("li", {}, p.name + ": ",
           o.resp[i] === "yes" ? h("button", { class: "small primary", onclick: () => act({ type: "confirmTrade", with: i }) }, t("tradeWith", { name: p.name }))
             : o.resp[i] && o.resp[i] !== "no" ? h("button", { class: "small primary", onclick: () => act({ type: "confirmTrade", with: i }) },
-              `${bagText(o.resp[i].give)} → ${bagText(o.resp[i].get)}`)
+              chips(o.resp[i].give), " → ", chips(o.resp[i].get))
               : o.resp[i] === "no" ? t("declined") : "…"))),
         h("button", { class: "small", onclick: () => act({ type: "cancelOffer" }) }, t("withdraw")));
   }
@@ -443,7 +464,7 @@ export function createTable(root, { send, role }) {
     const mine = o.resp[me];
     const can = Object.entries(o.get).every(([k, n]) => (RES.includes(k) ? pl.res[k] : pl.comm[k]) >= n);
     return h("div", { class: "offer-box" },
-      h("p", {}, t("offerFrom", { name: view.players[o.from].name, give: bagText(o.give), get: bagText(o.get) })),
+      h("p", { class: "trade-line" }, tNodes("offerFrom", { name: view.players[o.from].name, give: chips(o.give), get: chips(o.get) })),
       mine ? h("p", { class: "hint" }, mine === "no" ? t("declined") : t("accepted"))
         : h("div", { class: "row" },
           h("button", { class: "primary", disabled: !can, onclick: () => act({ type: "respond", accept: true }) }, t("accept")),
@@ -525,12 +546,51 @@ export function createTable(root, { send, role }) {
     if (view.rules.sea && !view.turn.shipMoved) extra.push(h("button", { onclick: () => setUI({ sheet: null, mode: shipMoveMode(view, me) }) }, t("moveShip")));
     for (const q of view.turn.harbourTrade || []) {
       extra.push(h("button", { onclick: () => setUI({ sheet: null, panel: () => choice(t("pc.harbourTrade") + " · " + view.players[q].name,
-        RES.filter((r) => pl.res[r] > 0).map((r) => [cardName(r), () => act({ type: "harbourOffer", to: q, res: r })])) }) }, t("pc.harbourTrade") + ": " + view.players[q].name));
+        RES.filter((r) => pl.res[r] > 0).map((r) => [ricon(r), () => act({ type: "harbourOffer", to: q, res: r })])) }) }, t("pc.harbourTrade") + ": " + view.players[q].name));
     }
     return h("div", { class: "stack" },
       h("div", { class: "grid-btns" }, buildButtons(view, me)),
       view.rules.knights && h("div", { class: "grid-btns" }, improveButtons(view, me)),
       extra.length > 0 && h("div", { class: "row wrap" }, extra));
+  }
+
+  // ---------- building by tapping the island ----------
+  // Everything you could do at each corner ("v:<id>") and edge ("e:<id>") right now.
+  function tapOptions(view, me) {
+    const pl = view.players[me], left = piecesLeft(view, me), out = new Map();
+    const add = (id, opt) => (out.get(id) || out.set(id, []).get(id)).push(opt);
+    const can = (cost) => canAfford(pl, cost);
+    if (left.croft > 0 && can(COST.croft)) for (const v of legalSpots(view, me, "croft")) add("v:" + v, { what: "croft", at: v });
+    if (left.tower > 0 && can(COST.tower)) for (const v of legalSpots(view, me, "tower")) add("v:" + v, { what: "tower", at: v });
+    if (view.rules.knights) {
+      if (can(COST.wall)) for (const v of legalSpots(view, me, "wall")) add("v:" + v, { what: "wall", at: v });
+      const kerns = Object.values(view.pieces.k).filter((k) => k.owner === me && k.level === 1).length;
+      if (can(COST.knight) && kerns < LIMITS.knightPerLevel) for (const v of legalSpots(view, me, "knight")) add("v:" + v, { what: "knight", at: v });
+      for (const [v, k] of Object.entries(view.pieces.k)) if (k.owner === me) add("v:" + v, { what: "knightMenu", at: v });
+    }
+    if (left.road > 0 && can(COST.road)) for (const e of legalSpots(view, me, "road")) add("e:" + e, { what: "road", at: e });
+    if (view.rules.sea) {
+      if (left.ship > 0 && can(COST.ship)) for (const e of legalSpots(view, me, "ship")) add("e:" + e, { what: "ship", at: e });
+      for (const e of movableShips(view, me)) add("e:" + e, { what: "sail", at: e });
+    }
+    return out;
+  }
+
+  // "Build here?" — one tap on the island, one more on a button to confirm.
+  function confirmSheet(view, me, options) {
+    const label = { croft: t("piece.croft"), tower: t("confirm.tower"), wall: t("piece.wall"), knight: t("knight.1"), road: t("piece.road"), ship: t("piece.ship") };
+    return h("div", { class: "confirm" }, h("div", { class: "row wrap" }, options.map((o) => {
+      if (o.what === "knightMenu") return h("button", { onclick: () => setUI({ confirm: null, knight: o.at }) }, t("knightActions"));
+      if (o.what === "sail") return h("button", { onclick: () => sailFrom(view, me, o.at) }, t("moveShip"));
+      return h("button", { class: "primary confirm-btn", onclick: () => act({ type: "build", what: o.what, at: o.at }) },
+        h("span", {}, label[o.what]), chips(COST[o.what]));
+    })));
+  }
+  function previewOf(view, me, options) {
+    const o = options.find((x) => !["knightMenu", "sail"].includes(x.what));
+    if (!o) return null;
+    const b = view.pieces.v[o.at];
+    return { what: o.what, at: o.at, owner: me, wall: !!(b && b.wall), metro: !!(b && b.metro) };
   }
 
   // ---------- the whole screen ----------
@@ -552,15 +612,36 @@ export function createTable(root, { send, role }) {
     else if (myTurn) headline = t("you.turn");
     else headline = t("p.waitOthers", { names: waiting.map((i) => view.players[i].name).join(", ") });
 
+    // On your turn, with nothing else open, any spot where you can build is tappable.
+    let boardSel = mode, preview = null, confirmOpts = null;
+    if (!mode && myTurn && view.turn.rolled && !ui.sheet && !ui.panel && !ui.knight) {
+      const taps = tapOptions(view, me);
+      confirmOpts = ui.confirm ? taps.get(ui.confirm) || null : null;
+      if (!confirmOpts) ui.confirm = null;
+      boardSel = {
+        kind: "mixed", subtle: true, ids: new Set(taps.keys()),
+        picked: new Set(ui.confirm ? [ui.confirm] : []),
+        onPick: (id) => {
+          if (world) world.focusSpot(id); // keep the spot in view above the sheet
+          setUI({ confirm: id });
+        },
+      };
+      if (confirmOpts) preview = previewOf(view, me, confirmOpts);
+    }
+
     // The island fills the screen (the flat board stands in until 3D is ready).
     const w3 = board3d();
-    if (w3) w3.update(view, mode);
+    if (w3) w3.update(view, boardSel, preview);
+    const flatSel = boardSel && boardSel.kind === "mixed" ? null : boardSel; // the flat board picks one kind at a time
     const stage = w3 ? h("div", { class: "stage" }, w3.el) : h("div", { class: "stage flat" },
-      h("div", { class: "board-scroll" }, h("div", { class: "board-zoom", style: "width:" + ui.zoom * 100 + "%" }, renderBoard(view, { select: mode }))));
+      h("div", { class: "board-scroll" }, h("div", { class: "board-zoom", style: "width:" + ui.zoom * 100 + "%" }, renderBoard(view, { select: flatSel }))));
 
     // What slides up from the bottom: a question from the rules first, then whatever you opened.
     let sheet = null, sheetTitle = null, closable = true;
-    if (!mode) {
+    if (confirmOpts) {
+      sheet = confirmSheet(view, me, confirmOpts);
+      sheetTitle = confirmOpts.some((o) => !["knightMenu", "sail"].includes(o.what)) ? t("confirm.title") : t("confirm.here");
+    } else if (!mode) {
       if (p && p.panel) { sheet = p.panel; closable = false; }
       else if (ui.panel) sheet = typeof ui.panel === "function" ? ui.panel() : ui.panel;
       else if (ui.knight && myTurn) sheet = knightPanel(view, me);
@@ -572,7 +653,7 @@ export function createTable(root, { send, role }) {
       sheet = p.panel; // e.g. "Skip" under a free-road pick
       closable = false;
     }
-    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, bag: {}, bag2: {}, bankGive: null });
+    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, bag: {}, bag2: {}, bankGive: null });
 
     // Offers: yours waiting for replies, or someone's offer to you.
     const offerBits = [];
@@ -587,7 +668,7 @@ export function createTable(root, { send, role }) {
       const hasCards = view.rules.knights ? (pl.progress || []).length : (pl.dev || []).length;
       const tab = (key, label, extraCls = "", disabled = false) => h("button", {
         class: "dock-btn " + extraCls + (ui.sheet === key ? " on" : ""), disabled,
-        onclick: () => setUI({ sheet: ui.sheet === key ? null : key, panel: null, knight: null, mode: null }),
+        onclick: () => setUI({ sheet: ui.sheet === key ? null : key, panel: null, knight: null, mode: null, confirm: null }),
       }, label);
       if (myTurn && !view.turn.rolled) {
         dockBtns = h("div", { class: "dock-btns" },
@@ -646,7 +727,7 @@ export function createTable(root, { send, role }) {
       while (toasts.length > 6) toasts.shift();
       while (log.length > LOG_MAX) log.shift();
       // A new turn or a new question: drop any half-made choice.
-      if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: null, bag: {}, bag2: {} };
+      if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: null, confirm: null, bag: {}, bag2: {} };
       draw();
     },
   };
