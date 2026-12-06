@@ -22,8 +22,9 @@
   // ---------- strings ----------
   const L = {
     en: {
-      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', bigView: 'Big view', solar: 'Solar system', oStars: 'Stars', oSize: 'Star size', oBodies: 'Bodies',
+      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: 'Orbit complete', silenced: 'Silenced', bigView: 'Big view', solar: 'Solar system', oStars: 'Stars', oSize: 'Star size', oBodies: 'Bodies',
       solarNote: 'In the big view, the cyan body makes one full orbit over the timer. Short timers spin fast; long ones drift.',
+      timerVis: 'Transparent Timer', timerVisNote: 'At 100% the big view always shows the time. Lower it and the time fades into the sky over the first 10 seconds, down to this level, and comes back for the last 10. Tap to peek.',
       flyNote: 'In the big view, you ride one of the planets, first person: a different one each time you start a timer. It makes one full orbit as the timer runs, back through the start gate at zero.',
       vClassic: 'Classic Orbit', vFlying: 'Flying Orbit', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
@@ -41,8 +42,9 @@
       ]
     },
     es: {
-      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', bigView: 'Vista grande', solar: 'Sistema solar', oStars: 'Estrellas', oSize: 'Tamaño de estrella', oBodies: 'Cuerpos',
+      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Órbita completa', silenced: 'Silenciado', bigView: 'Vista grande', solar: 'Sistema solar', oStars: 'Estrellas', oSize: 'Tamaño de estrella', oBodies: 'Cuerpos',
       solarNote: 'En la vista grande, el cuerpo cian da una órbita completa durante el temporizador. Los cortos giran rápido; los largos, despacio.',
+      timerVis: 'Temporizador transparente', timerVisNote: 'Al 100 % la vista grande siempre muestra la hora. Si lo bajas, el tiempo se funde con el cielo durante los primeros 10 segundos, hasta este nivel, y vuelve en los últimos 10. Toca para verlo.',
       flyNote: 'En la vista grande, viajas en primera persona sobre uno de los planetas: uno distinto cada vez que inicias un temporizador. Da una órbita completa mientras corre el tiempo y vuelve a cruzar la puerta de salida en cero.',
       vClassic: 'Órbita clásica', vFlying: 'Órbita en vuelo', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
@@ -60,8 +62,9 @@
       ]
     },
     zh: {
-      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', bigView: '大字视图', solar: '太阳系', oStars: '恒星', oSize: '恒星大小', oBodies: '天体',
+      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '轨道完成', silenced: '已静音', bigView: '大字视图', solar: '太阳系', oStars: '恒星', oSize: '恒星大小', oBodies: '天体',
       solarNote: '在大字视图中，青色天体会在计时期间绕行一整圈。短计时转得快，长计时转得慢。',
+      timerVis: '透明计时器', timerVisNote: '设为 100% 时，大字视图始终显示时间。调低后，时间会在开始的 10 秒内淡入星空、降到这个程度，并在最后 10 秒重新出现。轻点即可查看。',
       flyNote: '在大字视图中，你以第一人称乘着其中一颗行星飞行：每次开始计时都会换一颗。计时期间它绕行一整圈，归零时重新穿过起点之门。',
       vClassic: '经典轨道', vFlying: '飞行轨道', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
@@ -89,7 +92,7 @@
   };
 
   // ---------- state ----------
-  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { mode: 'classic', stars: 1, size: 3, bodies: 5 } });
+  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { mode: 'classic', stars: 1, size: 3, bodies: 5 }, timerVis: 1 });
   let S = (() => {
     try {
       const o = JSON.parse(localStorage.getItem(KEY));
@@ -100,6 +103,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
   S.orrery = Object.assign({ mode: 'classic', stars: 1, size: 3, bodies: 5 }, S.orrery);
+  if (typeof S.timerVis !== 'number') S.timerVis = 1;
   if (!window.OrbitTones.names.includes(S.sound)) S.sound = 'glass';   // the first three tones were retired
 
   // Timers that finished while the app was closed: ring if recent, otherwise just reset.
@@ -572,7 +576,7 @@
   // to its own canvas only when the text, size or state changes (once a second),
   // then stamped each frame; the glow blur is too costly to redraw 30 times a second.
   const glyph = { key: '', cv: document.createElement('canvas'), w: 0, h: 0, ox: 0, oy: 0 };
-  function drawDigits(g, t, box, ts) {
+  function drawDigits(g, t, box, ts, vis = 1) {
     const text = focusTime.textContent;
     if (!text) return;
     const size = parseFloat(focusTime.style.fontSize) || 100;
@@ -620,7 +624,8 @@
     }
     const blink = state === 'pause' ? 0.8 + 0.2 * Math.cos(ts / 255) : state === 'ring' ? 0.75 + 0.25 * Math.cos(ts / 160) : 1;
     g.save();
-    g.globalAlpha = blink * 0.75;   // a quarter more see-through, so they sit back in the sky
+    if (vis < 0.01) { g.restore(); return; }
+    g.globalAlpha = blink * 0.75 * vis;   // a quarter more see-through, so they sit back in the sky
     g.drawImage(glyph.cv, box.left + box.width / 2 - glyph.ox, box.top + box.height / 2 - glyph.oy, glyph.w, glyph.h);
     g.restore();
   }
@@ -643,7 +648,21 @@
   function showControls() {
     focusBox.classList.remove('controls-off');
     clearTimeout(controlsT);
-    controlsT = setTimeout(() => focusBox.classList.add('controls-off'), 4000);
+    controlsT = setTimeout(() => { focusBox.classList.add('controls-off'); peekEnd = now(); }, 4000);
+  }
+  let peekEnd = 0;
+  // Transparent Timer: how visible the big view's time should be right now. At
+  // 100% always fully. Lower, it fades over 10 s (from the timer's start, or the
+  // last time you tapped to peek) down to the chosen level, and comes back over the
+  // timer's last 10 s. While paused, ringing or with the controls up it shows in full.
+  function timerVisibility(t) {
+    const v = Math.max(0, Math.min(1, S.timerVis ?? 1));
+    if (v >= 1 || t.status !== 'run' || !focusBox.classList.contains('controls-off')) return 1;
+    const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    const t0 = now(), since = (t0 - Math.max(t.end - t.dur, peekEnd)) / 1000, left = (t.end - t0) / 1000;
+    const out = 1 - (1 - v) * ease(since / 10);    // fading out over the first 10 s
+    const back = 1 - (1 - v) * ease(left / 10);    // and back in over the last 10 s
+    return Math.max(out, back);   // short timers never fade far
   }
   focusBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]');
@@ -734,7 +753,15 @@
         const cy = box.top + box.height / 2;
         const o = { alpha: 1, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160), cy, time: reduce ? 0 : ts / 1000, ride: t.ride };   // Reduce Motion: a still camera
         const scene = flying ? window.Orrery.drawFlying : window.Orrery.draw;
-        drawDigits(g, t, box, ts);
+        // Ease toward the Transparent Timer level, so peeks and pauses glide too.
+        const vis = timerVisibility(t);
+        // Timed from the clock, not the frame count, so a slow frame rate can't make it lag.
+        const visDt = fsky.visTs == null ? 1 : Math.min(1, (ts - fsky.visTs) / 1000);
+        fsky.visTs = ts;
+        fsky.vis = fsky.vis == null ? vis : fsky.vis + (vis - fsky.vis) * (1 - Math.exp(-visDt * 4));
+        const head = fsky.vis.toFixed(2);
+        if (focusBox.style.getPropertyValue('--timer-vis') !== head) focusBox.style.setProperty('--timer-vis', head);
+        drawDigits(g, t, box, ts, fsky.vis);
         scene(g, w, h, S.orrery, orbitProgress(t), o);
       }
     };
@@ -902,6 +929,7 @@
       box.append(c);
     }
     renderOrreryControls();
+    renderTimerVis();
     $('#awake').checked = !!S.awake;
     const ul = $('#tips');
     ul.textContent = '';
@@ -910,6 +938,13 @@
   $('#awake').addEventListener('change', (e) => { S.awake = e.target.checked; save(); syncWake(); });
   $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; startPreviewSky(); });
 
+  function renderTimerVis() {
+    const pct = Math.round((S.timerVis ?? 1) * 100), el = $('#timer-vis');
+    el.value = pct;
+    el.style.setProperty('--fill', pct + '%');
+    $('#timer-vis-val').textContent = pct + '%';
+  }
+  $('#timer-vis').addEventListener('input', (e) => { S.timerVis = +e.target.value / 100; save(); renderTimerVis(); });
   function renderOrreryControls() {
     const modes = $('#orrery-modes');
     modes.textContent = '';

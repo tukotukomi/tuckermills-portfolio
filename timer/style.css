@@ -249,6 +249,14 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .stepper-btn:active { background: rgba(52, 190, 237, 0.28); box-shadow: inset 0 0 0 1px var(--cyan), 0 0 12px rgba(52, 190, 237, 0.5); }
 .stepper-btn:disabled { opacity: 0.3; }
 .stepper-value { min-width: 1.6em; text-align: center; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 8px var(--cyan); }
+.slider-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; cursor: pointer; }
+.slider-row .stepper-value { min-width: 3.2em; text-align: right; }
+.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: -4px 0 0; background: transparent; cursor: pointer; --fill: 100%; }
+.slider::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--cyan) var(--fill), rgba(20, 52, 96, 0.6) var(--fill)); box-shadow: inset 0 0 0 1px var(--edge), 0 0 10px rgba(52, 190, 237, 0.25); }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(52, 190, 237, 0.35), 0 0 12px var(--cyan); }
+.slider::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(20, 52, 96, 0.6); box-shadow: inset 0 0 0 1px var(--edge); }
+.slider::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--cyan); }
+.slider::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(52, 190, 237, 0.35), 0 0 12px var(--cyan); }
 .field-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--soft); }
 .toggle { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 4px; }
 .toggle input { position: absolute; opacity: 0; pointer-events: none; }
@@ -284,10 +292,11 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
   animation: wander 90s ease-in-out infinite alternate;
 }
 @keyframes wander { 25% { transform: translate(6px, -4px); } 50% { transform: translate(-5px, 5px); } 75% { transform: translate(4px, 6px); } 100% { transform: translate(-6px, -5px); } }
+.focus-label, .focus-sub { opacity: var(--timer-vis, 1); }
 .focus-label {
   max-width: 80vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: clamp(13px, 4.2vmin, 30px); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase;
-  color: var(--c-hi); opacity: 0.8; text-shadow: 0 0 14px var(--c);
+  color: var(--c-hi); opacity: calc(0.8 * var(--timer-vis, 1)); text-shadow: 0 0 14px var(--c);
 }
 .focus-time {
   font-size: 100px; /* fitted by app.js */
