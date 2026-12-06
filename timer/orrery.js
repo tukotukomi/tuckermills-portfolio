@@ -206,9 +206,12 @@
     return { a, pos, f, r, u, focal, roll, tangent, inward, heading: Math.atan2(fh[2], fh[0]) };
   }
 
-  // Space dust streaming past along the direction of flight: the thing that makes
-  // it feel like flying. Kept in the flight's own frame (ahead, sideways, up) round
-  // the camera; each grain drifts back toward you and is reborn far ahead.
+  // Space dust streaming past: the thing that makes it feel like flying. Each grain
+  // rides its own circle round the star, parallel to the timer's orbit (s: how far
+  // ahead of you round that circle, in radians; side: how far inside or outside your
+  // orbit; up: above or below the plane), so the warp streaks curve into the
+  // distance with the route instead of rushing at a straight-line vanishing point
+  // the orbit never goes to. Grains drift back toward you and are reborn far ahead.
   const DUST = 150;
   let dust = null, dustTime = null;
   function stepDust(time, speed) {
@@ -224,7 +227,7 @@
     }
   }
   function newGrain(s) {
-    return { s, side: (Math.random() * 2 - 1) * 0.7, up: (Math.random() * 2 - 1) * 0.4 - 0.05, b: 0.4 + Math.random() * 0.6 };
+    return { s, side: (Math.random() * 2 - 1) * 0.6, up: (Math.random() * 2 - 1) * 0.38, b: 0.4 + Math.random() * 0.6 };
   }
 
   function drawFlying(g, w, h, cfg, p, o = {}) {
@@ -291,17 +294,14 @@
       g.lineCap = 'round';
       const tint = ringing ? '255, 214, 190' : '200, 236, 255';
       for (const d of dust) {
-        const near = d.s < NEAR;
-        if (near !== wantNear) continue;
-        const P = [
-          cam.pos[0] + cam.tangent[0] * d.s + cam.inward[0] * d.side,
-          cam.pos[1] + d.up,
-          cam.pos[2] + cam.tangent[2] * d.s + cam.inward[2] * d.side
-        ];
-        const tail = 0.004 + 0.11 * speed;   // points when stopped, streaks at speed
-        const Q = [P[0] + cam.tangent[0] * tail, P[1], P[2] + cam.tangent[2] * tail];
-        const a = proj(P), b = proj(Q);
-        if (!a || !b) continue;
+        const ring = 1 + d.side, ang = cam.a + d.s, y = HEIGHT + d.up;
+        const P = [ring * Math.cos(ang), y, ring * Math.sin(ang)];
+        const a = proj(P);
+        if (!a || (a.z < NEAR) !== wantNear) continue;
+        // The streak trails back along the grain's own circle, so it bends with the orbit.
+        const tail = (0.004 + 0.11 * speed) / ring;   // points when stopped, streaks at speed
+        const b = proj([ring * Math.cos(ang + tail), y, ring * Math.sin(ang + tail)]);
+        if (!b) continue;
         const fade = Math.min(1, (2.2 - d.s) * 1.5) * Math.min(1, d.s * 6);   // fade in far away, out as it passes
         const alpha = d.b * fade * Math.min(0.9, 0.18 + 0.5 / (a.z + 0.25));
         if (alpha < 0.02) continue;
