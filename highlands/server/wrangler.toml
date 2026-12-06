@@ -1,0 +1,12 @@
+name = "highlands-server"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "TABLE"
+class_name = "Table"
+
+# SQLite-backed Durable Objects (available on the Workers Free plan too).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Table"]

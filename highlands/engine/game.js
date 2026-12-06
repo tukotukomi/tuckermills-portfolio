@@ -168,7 +168,10 @@ export function createGame({ players, seed, sea = false, knights = false, scenar
 // ---------- who may act ----------
 export function waitingOn(s) {
   if (s.winner !== null) return [];
-  if (s.pending.length) return [...s.pending[0].who];
+  if (s.pending.length) {
+    const pd = s.pending[0];
+    return pd.type === "defenderTie" ? [pd.who[0]] : [...pd.who]; // tied defenders pick in turn order
+  }
   if (s.setup) return [s.setup.order[s.setup.i]];
   return [s.turn.player];
 }
@@ -276,7 +279,7 @@ export function vp(s, p, { hidden = false } = {}) {
   if (s.awards.army === p) v += 2;
   v += pl.defender + pl.progressVP + pl.islands.length * s.rules.islandBonus;
   if (s.merchant && s.merchant.owner === p) v += 1;
-  if (!hidden) v += pl.dev.filter((d) => d.k === "vp").length;
+  if (!hidden && Array.isArray(pl.dev)) v += pl.dev.filter((d) => d.k === "vp").length; // views hide other hands
   return v;
 }
 

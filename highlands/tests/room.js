@@ -1,0 +1,96 @@
+// Drives RoomCore through lobby -> full game -> back to lobby, with two "humans"
+// (played by the bot through {t:"act"} messages, as a phone would send them) and
+// two server bots.   node highlands/tests/room.js
+import { RoomCore } from "../server/room.js";
+import { waitingOn, RuleError } from "../engine/game.js";
+import { candidates, respondToOffer, makeRandom } from "../engine/bot.js";
+
+const fail = (m) => {
+  console.log("FAIL", m);
+  process.exit(1);
+};
+const expectError = (fn, why) => {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof RuleError) return;
+    throw e;
+  }
+  fail("expected refusal: " + why);
+};
+
+for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: true, knights: true, scenario: "westerocean" }]) {
+  const room = new RoomCore();
+  const ann = { pid: "ann-device-01", role: "player" };
+  const bea = { pid: "bea-device-02", role: "player" };
+  const tv = { pid: "board-x", role: "board" };
+  room.hello(ann, "Ann");
+  room.hello(bea, "Bea");
+  room.hello(tv);
+  if (room.d.seats.length !== 2 || room.d.host !== ann.pid) fail("seating");
+  expectError(() => room.message(bea, { t: "addBot" }), "only host adds bots");
+  expectError(() => room.message(ann, { t: "start" }) && room.message(ann, { t: "setRules", rules }), "rules after start");
+  room.d.game = null; // undo the start above; set rules first
+  room.message(ann, { t: "setRules", rules });
+  room.message(ann, { t: "addBot" });
+  room.message(ann, { t: "addBot" });
+  expectError(() => room.message(ann, { t: "addBot" }), "table full");
+  room.message(ann, { t: "start" });
+  if (!room.d.game) fail("no game");
+  const seatOf = (c) => room.seatOf(c.pid);
+
+  const rnd = makeRandom(42);
+  const online = new Set([ann.pid, bea.pid]);
+  let steps = 0, turnSteps = 0, lastTurn = 0;
+  while (room.d.game.winner === null && steps < 40000) {
+    steps++;
+    const g = room.d.game;
+    // Humans answer trade offers.
+    if (g.offer && !g.pending.length) {
+      for (const c of [ann, bea]) {
+        const a = respondToOffer(g, seatOf(c), rnd);
+        if (a) room.message(c, { t: "act", action: a });
+      }
+    }
+    if (room.botsPending()) {
+      if (!room.botWork()) fail("bot stuck " + JSON.stringify({ p: room.d.game.pending[0], offer: room.d.game.offer, turn: room.d.game.turn, seats: room.d.seats.map((s) => s.bot) }));
+      continue;
+    }
+    const who = waitingOn(room.d.game)[0];
+    const c = [ann, bea].find((x) => seatOf(x) === who);
+    if (room.d.game.turn && room.d.game.turn.n !== lastTurn) {
+      lastTurn = room.d.game.turn.n;
+      turnSteps = 0;
+    }
+    let done = false;
+    for (const action of candidates(room.d.game, who, rnd, turnSteps++)) {
+      try {
+        room.message(c, { t: "act", action });
+        done = true;
+        break;
+      } catch (e) {
+        if (!(e instanceof RuleError)) throw e;
+      }
+    }
+    if (!done) fail("human stuck");
+    // Privacy: the board and the other human never see a hand.
+    const other = c === ann ? bea : ann;
+    const sTv = room.snapshotFor(tv, [], online), sOther = room.snapshotFor(other, [], online);
+    if (room.d.game.winner === null) {
+      if (sTv.view.players.some((p) => p.res !== null)) fail("board sees a hand");
+      const peek = room.d.game.pending[0];
+      const peekOk = peek && peek.who[0] === seatOf(other) && peek.type === "masterMerchant" && peek.target === who;
+      if (sOther.view.players[who].res !== null && !peekOk) fail("player sees another hand");
+    }
+  }
+  if (room.d.game.winner === null) fail("no winner in " + steps + " steps");
+  // Watching players can't act.
+  expectError(() => room.message(tv, { t: "act", action: { type: "endTurn" } }), "board can't act");
+  room.message(ann, { t: "newGame" });
+  if (room.d.game !== null || room.d.seats.length !== 4) fail("back to lobby");
+  // Room data must survive a save/load round trip (Durable Object storage).
+  const copy = new RoomCore(structuredClone(room.d));
+  if (JSON.stringify(copy.d) !== JSON.stringify(room.d)) fail("storage round trip");
+  console.log(`${rules.scenario}${rules.knights ? "+knights" : ""}: game finished in ${steps} steps`);
+}
+console.log("OK");

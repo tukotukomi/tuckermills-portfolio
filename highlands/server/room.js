@@ -1,0 +1,183 @@
+// One Hearth & Highlands table: seats, rules, the game itself and the bots.
+//
+// Plain JavaScript with no Cloudflare APIs, so it runs the same inside the Durable
+// Object (worker.js) and in Node tests. Everything it keeps is in `this.d`, a JSON
+// object the worker saves after every change.
+//
+// A connection is { pid, role } where role is "player" (a seat, or a would-be seat)
+// or "board" (a shared screen: sees the table, never a hand).
+
+import { createGame, apply, viewFor, eventsFor, waitingOn, RuleError } from "../engine/game.js";
+import { botStep, respondToOffer, makeRandom } from "../engine/bot.js";
+import { SCENARIOS } from "../engine/boards.js";
+
+export const MAX_SEATS = 4;
+const NAME_MAX = 24;
+const BOT_NAMES = ["Morag", "Eòghann", "Sorcha", "Tormod", "Ailsa", "Ruairidh"];
+
+const cleanName = (n, fallback) => {
+  const s = String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, NAME_MAX);
+  return s || fallback;
+};
+
+export class RoomCore {
+  constructor(data) {
+    this.d = data || {
+      seats: [], // { pid, name, bot }
+      host: null, // pid
+      rules: { sea: false, knights: false, scenario: "base" },
+      game: null,
+      botSeed: Math.floor(Math.random() * 2 ** 31),
+      botSteps: 0,
+      botTurn: 0,
+      botTurnSteps: 0,
+      created: Date.now(),
+      active: Date.now(),
+    };
+  }
+
+  seatOf(pid) {
+    return this.d.seats.findIndex((s) => !s.bot && s.pid === pid);
+  }
+
+  // A connection arrived. Takes a free seat while in the lobby.
+  hello(conn, name) {
+    this.d.active = Date.now();
+    if (conn.role !== "player") return;
+    const i = this.seatOf(conn.pid);
+    if (i >= 0) {
+      if (!this.d.game && name) this.d.seats[i].name = cleanName(name, this.d.seats[i].name);
+    } else if (!this.d.game && this.d.seats.length < MAX_SEATS) {
+      this.d.seats.push({ pid: conn.pid, name: cleanName(name, "Player " + (this.d.seats.length + 1)), bot: false });
+    }
+    if (!this.d.host || this.seatOf(this.d.host) < 0) {
+      const first = this.d.seats.find((s) => !s.bot);
+      this.d.host = first ? first.pid : null;
+    }
+  }
+
+  // Handles one message from a connection. Returns { events } (possibly empty) when
+  // something changed, or throws RuleError with a message for that player.
+  message(conn, msg) {
+    this.d.active = Date.now();
+    const d = this.d;
+    const isHost = conn.pid === d.host;
+    const seat = this.seatOf(conn.pid);
+    const lobby = !d.game;
+    const need = (c, m) => {
+      if (!c) throw new RuleError(m);
+    };
+    switch (msg.t) {
+      case "rename":
+        need(seat >= 0 && lobby, "Not now");
+        d.seats[seat].name = cleanName(msg.name, d.seats[seat].name);
+        return { events: [] };
+      case "sit":
+        need(conn.role === "player" && lobby && seat < 0, "Can't sit down now");
+        need(d.seats.length < MAX_SEATS, "The table is full");
+        d.seats.push({ pid: conn.pid, name: cleanName(msg.name, "Player " + (d.seats.length + 1)), bot: false });
+        if (!d.host) d.host = conn.pid;
+        return { events: [] };
+      case "setRules": {
+        need(isHost && lobby, "Only the host can change the rules");
+        const r = msg.rules || {};
+        const sea = !!r.sea, knights = !!r.knights;
+        let scenario = String(r.scenario || (sea ? "ulster" : "base"));
+        need(SCENARIOS[scenario] && !!SCENARIOS[scenario].sea === sea, "That map doesn't fit those rules");
+        d.rules = { sea, knights, scenario };
+        return { events: [] };
+      }
+      case "addBot": {
+        need(isHost && lobby, "Only the host can add bots");
+        need(d.seats.length < MAX_SEATS, "The table is full");
+        const used = new Set(d.seats.map((s) => s.name));
+        const name = BOT_NAMES.find((n) => !used.has(n + " (bot)")) || "Bot";
+        d.seats.push({ pid: "bot" + d.seats.length + "-" + Date.now(), name: name + " (bot)", bot: true });
+        return { events: [] };
+      }
+      case "removeSeat": {
+        const i = msg.seat;
+        need(lobby && Number.isInteger(i) && i >= 0 && i < d.seats.length, "No such seat");
+        need(isHost || i === seat, "Only the host can do that");
+        d.seats.splice(i, 1);
+        if (d.host && this.seatOf(d.host) < 0) {
+          const first = d.seats.find((s) => !s.bot);
+          d.host = first ? first.pid : null;
+        }
+        return { events: [] };
+      }
+      case "start": {
+        need(isHost && lobby, "Only the host can start");
+        need(d.seats.length >= 2, "You need at least two players");
+        // Random seating order, so the host isn't always first.
+        const seed = Math.floor(Math.random() * 2 ** 32);
+        const order = d.seats.map((s, i) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+        d.seats = order;
+        d.game = createGame({ players: d.seats.map((s) => ({ name: s.name })), seed, ...d.rules });
+        d.botTurn = 0;
+        d.botTurnSteps = 0;
+        return { events: [{ t: "start" }] };
+      }
+      case "act": {
+        need(!lobby, "The game hasn't started");
+        need(seat >= 0, "You're watching this game");
+        need(msg.action && typeof msg.action === "object", "Bad action");
+        const r = apply(d.game, seat, msg.action);
+        d.game = r.state;
+        return { events: r.events };
+      }
+      case "newGame":
+        need(isHost && d.game && d.game.winner !== null, "Only after a game ends");
+        d.game = null;
+        return { events: [] };
+      default:
+        need(false, "Unknown message");
+    }
+  }
+
+  // Bots still to move? (The worker paces them with an alarm.)
+  botsPending() {
+    const g = this.d.game;
+    if (!g || g.winner !== null) return false;
+    if (g.offer && !g.pending.length && this.d.seats.some((s, i) => s.bot && i !== g.offer.from && g.offer.resp[i] === undefined)) return true;
+    return waitingOn(g).some((i) => this.d.seats[i].bot);
+  }
+
+  // One bot move. Returns its events, or null if no bot had anything to do.
+  botWork() {
+    const d = this.d, g = d.game;
+    if (!this.botsPending()) return null;
+    const rnd = makeRandom(d.botSeed + d.botSteps++);
+    if (g.offer && !g.pending.length) {
+      for (let i = 0; i < d.seats.length; i++) {
+        if (!d.seats[i].bot) continue;
+        const a = respondToOffer(g, i, rnd);
+        if (a) {
+          const r = apply(g, i, a);
+          d.game = r.state;
+          return r.events;
+        }
+      }
+    }
+    const who = waitingOn(g).find((i) => d.seats[i].bot);
+    if (who === undefined) return null;
+    if (g.turn && g.turn.n !== d.botTurn) {
+      d.botTurn = g.turn.n;
+      d.botTurnSteps = 0;
+    }
+    const r = botStep(g, who, rnd, d.botTurnSteps++);
+    if (!r) return null;
+    d.game = r.state;
+    return r.events;
+  }
+
+  // What one connection should receive now.
+  snapshotFor(conn, events, online) {
+    const d = this.d;
+    const seat = conn.role === "player" ? this.seatOf(conn.pid) : -1;
+    const seats = d.seats.map((s) => ({ name: s.name, bot: s.bot, online: s.bot || online.has(s.pid) }));
+    const base = { seats, host: this.seatOf(d.host), you: seat, rules: d.rules };
+    if (!d.game) return { t: "lobby", ...base };
+    return { t: "game", ...base, view: viewFor(d.game, seat), events: eventsFor(events || [], seat) };
+  }
+}
