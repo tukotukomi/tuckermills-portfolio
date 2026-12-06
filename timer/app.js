@@ -35,7 +35,7 @@
         'The alarm plays through your media volume, even with the ringer switch on silent. Keep the volume up.',
         'Music or video from another app takes over the audio and silences the alarm. Starting a timer pauses other audio.',
         'Your lock screen shows Orbit as “Now Playing”. Its ⏭ button restarts a ringing timer; ⏸ silences it.',
-        'If Orbit is on screen when a timer rings, pressing the side button silences it, just like the Clock app. If the phone was already locked, use ⏸ on the lock screen.'
+        'If Orbit is on screen when a timer rings, tap anywhere or press the side button to silence it. (The volume buttons can’t: iPhone doesn’t tell web apps about them.) If the phone was already locked, use ⏸ on the lock screen.'
       ]
     },
     es: {
@@ -52,7 +52,7 @@
         'La alarma usa el volumen multimedia, incluso en modo silencio. Mantén el volumen alto.',
         'La música o el vídeo de otra app toma el audio y silencia la alarma. Iniciar un temporizador pausa otro audio.',
         'La pantalla bloqueada muestra Orbit en «Reproduciendo». ⏭ reinicia el temporizador que suena; ⏸ lo silencia.',
-        'Si Orbit está en pantalla cuando suena un temporizador, el botón lateral lo silencia, como en la app Reloj. Si el teléfono ya estaba bloqueado, usa ⏸ en la pantalla bloqueada.'
+        'Si Orbit está en pantalla cuando suena un temporizador, toca en cualquier parte o pulsa el botón lateral para silenciarlo. (Los botones de volumen no pueden: el iPhone no se los comunica a las apps web.) Si el teléfono ya estaba bloqueado, usa ⏸ en la pantalla bloqueada.'
       ]
     },
     zh: {
@@ -69,7 +69,7 @@
         '提示音使用媒体音量，静音模式下也会响。请保持音量。',
         '其他应用的音乐或视频会占用音频并使提示音静音。开始计时会暂停其他音频。',
         '锁屏会将 Orbit 显示为“正在播放”。⏭ 重新开始正在响的计时器，⏸ 将其静音。',
-        '计时器响起时如果 Orbit 正在屏幕上，按侧边按钮即可静音，和“时钟”应用一样。如果手机已经锁屏，请使用锁屏上的 ⏸。'
+        '计时器响起时如果 Orbit 正在屏幕上，轻点任意位置或按侧边按钮即可静音。（音量键不行：iPhone 不会把它们告诉网页应用。）如果手机已经锁屏，请使用锁屏上的 ⏸。'
       ]
     }
   };
@@ -673,6 +673,11 @@
   $('#ring-restart').addEventListener('click', () => { const t = ringTimer(); if (t) act.restart(t); });
   $('#ring-snooze').addEventListener('click', () => { const t = ringTimer(); if (t) act.snooze(t); });
   $('#ring-stop').addEventListener('click', () => { const t = ringTimer(); if (t) act.stop(t); });
+  // A tap anywhere else on the ringing screen silences it; the timer stays up, so
+  // Restart is still one tap away. (iPhone gives web apps no volume-button events.)
+  $('#ringer').addEventListener('click', (e) => {
+    if (!e.target.closest('button') && S.timers.some(loud)) act.silence();
+  });
 
   // ---------- chips ----------
   function chipSecs() {
