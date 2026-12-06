@@ -253,11 +253,16 @@
   // either side, it banks into the turn of the orbit with a gentle sway, and it bobs
   // and nods slightly. All of that runs on real time (seconds), while its place on
   // the orbit follows the timer.
-  function flyCamera(w, h, p, time = 0) {
+  // Riding a planet bound to one star of a binary or triple (bound = true), the
+  // camera sits higher and turns toward that star: its orbit is tiny beside the rest
+  // of the system, so from down low everything else would flatten onto the horizon.
+  // This way your star looms beside the route and the wider system opens out beyond.
+  function flyCamera(w, h, p, time = 0, bound = false) {
     const look = Math.sin((time * TAU) / 50);
-    const yaw = 0.13 + 0.13 * look + 0.04 * Math.sin((time * TAU) / 17);   // the route drifts either side of centre
-    const pitch = 0.13 + 0.025 * Math.sin((time * TAU) / 13);
-    const height = HEIGHT + 0.006 * Math.sin((time * TAU) / 9);
+    const yaw = bound ? 0.92 + 0.12 * look + 0.04 * Math.sin((time * TAU) / 17)
+      : 0.13 + 0.13 * look + 0.04 * Math.sin((time * TAU) / 17);   // the route drifts either side of centre
+    const pitch = (bound ? 0.3 : 0.13) + 0.025 * Math.sin((time * TAU) / 13);
+    const height = (bound ? 0.3 : HEIGHT) + 0.006 * Math.sin((time * TAU) / 9);
     const roll = 0.06 + 0.025 * Math.sin((time * TAU) / 7.5);
     const a = Math.PI / 2 + TAU * p;
     const pos = [Math.cos(a), height, Math.sin(a)];
@@ -280,7 +285,9 @@
     const back = o.layer !== 'front', front = o.layer !== 'back';
     const ringing = !!o.ringing;
     const time = o.time ?? 0;
-    const cam = flyCamera(w, h, p, time);
+    const L = layout(stars, n);
+    const ridden = L.B[Math.max(0, Math.round(o.ride ?? n - 1)) % L.B.length];
+    const cam = flyCamera(w, h, p, time, ridden.host >= 0);
     const cx = w / 2, cy = h / 2;
     const raw = (P) => {
       const v = sub(P, cam.pos);
@@ -305,13 +312,21 @@
         if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
       }
     };
-    // You can ride any planet that circles the system's centre (one bound to a
-    // single star of a binary or triple would drag the whole view round with it).
-    const L = layout(stars, n);
-    const rideable = L.B.filter((b) => b.host < 0);
-    const ridden = rideable[Math.max(0, Math.round(o.ride ?? n - 1)) % rideable.length];
+    // Any planet can be ridden. The view is drawn in that planet's own frame: centred
+    // on what it circles (the system's centre, or its own star in a binary or
+    // triple) and scaled so its orbit has radius 1. Ride a planet bound to one star
+    // and the rest of the system (the partner star, the centre of mass, the other
+    // planets) swings round you as your star waltzes. The system's clock runs so the
+    // ridden planet makes exactly one lap per timer, everything else keeping pace.
     const ride = ridden.i;
-    const W = positions(L, p, 1 / ridden.a);   // the ridden orbit becomes radius 1
+    const raw0 = positions(L, p / ridden.speed);
+    const hx = ridden.host < 0 ? 0 : raw0.stars[ridden.host].x, hz = ridden.host < 0 ? 0 : raw0.stars[ridden.host].z;
+    const fx = (x) => (x - hx) / ridden.a, fz = (z) => (z - hz) / ridden.a;
+    const W = {
+      centre: [fx(0), fz(0)],   // the system's centre of mass, which the stars circle
+      stars: raw0.stars.map((st) => ({ ...st, x: fx(st.x), z: fz(st.z), orbit: st.orbit / ridden.a })),
+      bodies: raw0.bodies.map((b) => ({ ...b, x: fx(b.x), z: fz(b.z), ox: fx(b.ox), oz: fz(b.oz), a: b.a / ridden.a }))
+    };
     const lookOf = (i) => (i === n - 1 ? { c: '#34beed', r: 5.4 } : BODY[i]);
     const rgb = (hex) => { const v = parseInt(hex.slice(1), 16); return `${v >> 16}, ${(v >> 8) & 255}, ${v & 255}`; };
     const mine = rgb(lookOf(ride).c);   // the route glows in the colour of the planet you're riding
@@ -319,7 +334,7 @@
       g.lineWidth = 1;
       g.setLineDash([2, 6]);
       g.strokeStyle = 'rgba(255, 220, 170, 0.18)';   // the stars' own paths
-      for (const st of W.stars) if (st.orbit) { orbitPath(st.orbit, 0, TAU); g.stroke(); }
+      for (const st of W.stars) if (st.orbit) { orbitPath(st.orbit, 0, TAU, W.centre[0], W.centre[1]); g.stroke(); }
       g.setLineDash([]);
       for (const b of W.bodies) {
         if (b.i === ride) continue;
@@ -357,7 +372,8 @@
       const q = proj([st.x, 0, st.z]);
       if (q) items.push({ kind: 'star', j: st.j, q });
     }
-    const GATE_Y = HEIGHT * 0.55, GATE_R = HEIGHT * 0.72;   // an arch standing on the orbit line, tall enough to fly through
+    const camH = ridden.host >= 0 ? 0.3 : HEIGHT;   // matches flyCamera's height for this ride
+    const GATE_Y = camH * 0.55, GATE_R = camH * 0.72;   // an arch standing on the orbit line, tall enough to fly through
     const gq = proj([0, GATE_Y, 1]);
     if (gq) items.push({ kind: 'gate', q: gq });
     items.sort((A, B) => B.q.z - A.q.z);
@@ -445,7 +461,8 @@
       }
     }
 
-    const origin = raw([W.stars[0].x, 0, W.stars[0].z]);   // the main star
+    const sun = W.stars[Math.max(0, ridden.host)];   // the star you circle (or the main one)
+    const origin = raw([sun.x, 0, sun.z]);
     // When the star is out of frame to the side, its light still spills in from that edge.
     if (back && origin.z > 0 && (origin.x < 0 || origin.x > w)) {
       const ex = Math.max(0, Math.min(w, origin.x)), ey = Math.max(0, Math.min(h, origin.y));
