@@ -3,7 +3,7 @@
 // past the browser's HTTP cache (GitHub Pages says max-age=600); the cache here is
 // only the offline fallback. Updates themselves are noticed by app.js (version.json).
 const CACHE = 'orbit-4';
-const FILES = ['./', 'index.html', 'style.css', 'tones.js', 'app.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'style.css', 'orrery.js', 'tones.js', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

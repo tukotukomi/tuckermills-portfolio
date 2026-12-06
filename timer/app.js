@@ -22,7 +22,8 @@
   // ---------- strings ----------
   const L = {
     en: {
-      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', bigView: 'Big view', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
+      newTimer: 'New timer', settings: 'Settings', start: 'Start', timesUp: "Time's up", silenced: 'Silenced', bigView: 'Big view', solar: 'Solar system', oStars: 'Stars', oSize: 'Star size', oBodies: 'Bodies',
+      solarNote: 'In the big view, the cyan body makes one full orbit over the timer. Short timers spin fast; long ones drift.', exitBig: 'Exit big view', pause: 'Pause', resume: 'Resume', update: 'Update ready · tap to refresh', restart: 'Restart',
       plusMin: '+1 min', stop: 'Stop', paused: 'Paused', tapStart: 'Tap to start', tapRestart: 'Tap to restart',
       endsAt: 'ends {0}', labelPh: 'Label (optional)', sound: 'Alarm sound', awake: 'Keep screen on while timing',
       arm: 'Tap to arm the alarm sound', tipsTitle: 'Ringing on the lock screen', of: '{0} of {1}', over: '{0} ago',
@@ -38,7 +39,8 @@
       ]
     },
     es: {
-      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', bigView: 'Vista grande', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
+      newTimer: 'Nuevo temporizador', settings: 'Ajustes', start: 'Iniciar', timesUp: 'Se acabó el tiempo', silenced: 'Silenciado', bigView: 'Vista grande', solar: 'Sistema solar', oStars: 'Estrellas', oSize: 'Tamaño de estrella', oBodies: 'Cuerpos',
+      solarNote: 'En la vista grande, el cuerpo cian da una órbita completa durante el temporizador. Los cortos giran rápido; los largos, despacio.', exitBig: 'Salir de la vista grande', pause: 'Pausar', resume: 'Reanudar', update: 'Nueva versión · toca para actualizar', restart: 'Reiniciar',
       plusMin: '+1 min', stop: 'Detener', paused: 'En pausa', tapStart: 'Toca para iniciar', tapRestart: 'Toca para reiniciar',
       endsAt: 'termina {0}', labelPh: 'Etiqueta (opcional)', sound: 'Sonido de alarma', awake: 'Pantalla encendida mientras cuenta',
       arm: 'Toca para activar el sonido', tipsTitle: 'Sonar con la pantalla bloqueada', of: '{0} de {1}', over: 'hace {0}',
@@ -54,7 +56,8 @@
       ]
     },
     zh: {
-      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', bigView: '大字视图', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
+      newTimer: '新计时器', settings: '设置', start: '开始', timesUp: '时间到', silenced: '已静音', bigView: '大字视图', solar: '太阳系', oStars: '恒星', oSize: '恒星大小', oBodies: '天体',
+      solarNote: '在大字视图中，青色天体会在计时期间绕行一整圈。短计时转得快，长计时转得慢。', exitBig: '退出大字视图', pause: '暂停', resume: '继续', update: '有新版本 · 轻点更新', restart: '重新开始',
       plusMin: '+1 分钟', stop: '停止', paused: '已暂停', tapStart: '轻点开始', tapRestart: '轻点重新开始',
       endsAt: '{0} 结束', labelPh: '标签（可选）', sound: '提示音', awake: '计时时保持屏幕常亮',
       arm: '轻点以启用提示音', tipsTitle: '锁屏时响铃', of: '{0} / {1}', over: '{0} 前',
@@ -80,7 +83,7 @@
   };
 
   // ---------- state ----------
-  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [] });
+  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { stars: 1, size: 3, bodies: 5 } });
   let S = (() => {
     try {
       const o = JSON.parse(localStorage.getItem(KEY));
@@ -90,6 +93,7 @@
   })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
+  S.orrery = Object.assign({ stars: 1, size: 3, bodies: 5 }, S.orrery);
   if (!window.OrbitTones.names.includes(S.sound)) S.sound = 'glass';   // the first three tones were retired
 
   // Timers that finished while the app was closed: ring if recent, otherwise just reset.
@@ -527,6 +531,14 @@
     const frac = t.status === 'ring' ? 0 : Math.max(0, Math.min(1, ms / t.dur));
     $('#focus-fill').style.transform = `scaleX(${frac})`;
   }
+  // How far round its one orbit the timer is: 0 at the start, 1 at the end, on past 1 while ringing.
+  function orbitProgress(t) {
+    const t0 = now();
+    if (t.status === 'run') return 1 - Math.max(0, t.end - t0) / t.dur;
+    if (t.status === 'pause') return 1 - t.left / t.dur;
+    if (t.status === 'ring') return 1 + (t0 - t.rangAt) / t.dur;
+    return 0;
+  }
   // Size the digits to fill the screen: measure at 100px, then scale.
   function fitFocus() {
     if (!focusId) return;
@@ -607,6 +619,12 @@
           g.beginPath(); g.moveTo(x, y); g.lineTo(x + 90, y - 46); g.stroke();
           if (p >= 1) sh_done();
         }
+      }
+      const t = focusTimer();
+      if (t) {
+        window.Orrery.draw(g, w, h, S.orrery, orbitProgress(t), {
+          alpha: 0.9, ringing: t.status === 'ring', pulse: 0.5 + 0.5 * Math.sin(ts / 160)
+        });
       }
     };
     const sh_done = () => { fsky.shoot = null; };
@@ -729,13 +747,55 @@
       });
       box.append(c);
     }
+    renderOrreryControls();
     $('#awake').checked = !!S.awake;
     const ul = $('#tips');
     ul.textContent = '';
     for (const tip of T('tips')) { const li = el('li'); li.textContent = tip; ul.append(li); }
   }
   $('#awake').addEventListener('change', (e) => { S.awake = e.target.checked; save(); syncWake(); });
-  $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; });
+  $('#btn-settings').addEventListener('click', () => { renderSettings(); $('#sheet-settings').hidden = false; startPreviewSky(); });
+
+  function renderOrreryControls() {
+    const box = $('#orrery-controls');
+    box.textContent = '';
+    for (const [key, label] of [['stars', 'oStars'], ['size', 'oSize'], ['bodies', 'oBodies']]) {
+      const [lo, hi] = window.Orrery.LIMITS[key];
+      const row = el('div', 'stepper');
+      row.innerHTML = `<span class="stepper-label"></span>
+        <button class="stepper-btn" data-d="-1" aria-label="−"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+        <output class="stepper-value"></output>
+        <button class="stepper-btn" data-d="1" aria-label="+"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>`;
+      row.querySelector('.stepper-label').textContent = T(label);
+      row.querySelector('.stepper-value').textContent = S.orrery[key];
+      row.querySelectorAll('[data-d]').forEach((b) => {
+        const v = S.orrery[key] + +b.dataset.d;
+        b.disabled = v < lo || v > hi;
+        b.addEventListener('click', () => {
+          S.orrery[key] = Math.max(lo, Math.min(hi, S.orrery[key] + +b.dataset.d));
+          save(); renderOrreryControls();
+        });
+      });
+      box.append(row);
+    }
+  }
+  // A small live preview in Settings: one orbit every 12 seconds.
+  let previewSkyRaf = 0;
+  function startPreviewSky() {
+    const cv = $('#orrery-preview'), g = cv.getContext('2d');
+    cancelAnimationFrame(previewSkyRaf);
+    const t0 = performance.now();
+    const frame = (ts) => {
+      if ($('#sheet-settings').hidden) return;
+      previewSkyRaf = requestAnimationFrame(frame);
+      const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+      if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, r.width, r.height);
+      window.Orrery.draw(g, r.width, r.height, S.orrery, ((ts - t0) / 12000) % 1, { radius: Math.min(r.width * 0.46, (r.height * 0.42) / window.Orrery.TILT) });
+    };
+    previewSkyRaf = requestAnimationFrame(frame);
+  }
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

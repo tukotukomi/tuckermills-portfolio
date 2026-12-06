@@ -1,0 +1,152 @@
+/* Orbit Timer: the solar system behind the big view.
+ *
+ * One orbit plays out over the timer: the outermost body (the cyan one, "your"
+ * timer) leaves the bright marker at the front of its path when the timer starts
+ * and arrives back at it when the timer ends. Inner bodies follow Kepler's third
+ * law (period ~ radius^1.5, capped so the innermost never gets frantic), and
+ * a binary or triple star circles its centre three times per timer. So every
+ * motion scales with the timer: a 1-minute timer spins, an hour-long one drifts.
+ *
+ * Kept deliberately simple: flat circular orbits seen from slightly above
+ * (a tilted ellipse), with depth only in draw order, a little scale and shading
+ * that faces the star(s). Pure function of progress, so pausing freezes it.
+ */
+(() => {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const TILT = 0.36;                 // how flat the orbits look (1 = seen from directly above)
+  const LIMITS = { stars: [1, 3], size: [1, 5], bodies: [1, 8] };
+  // Planet looks, inner to outer, in the kit's palette. The last one drawn is
+  // always the timer's own body (cyan); index 4 wears a ring when it isn't.
+  const BODY = [
+    { c: '#c9b6a2', r: 2.6 }, { c: '#ffd166', r: 3.6 }, { c: '#7fe0a0', r: 4.4 }, { c: '#f2622e', r: 3.6 },
+    { c: '#e8c48f', r: 7.2, ring: true }, { c: '#9ae6ff', r: 5.6 }, { c: '#845cff', r: 5 }, { c: '#ff8cc8', r: 3.4 }
+  ];
+  const STAR = [['#fffaf0', '#ffd98a', 'rgba(255, 200, 110,'], ['#f4fbff', '#9ae6ff', 'rgba(110, 200, 255,'], ['#fff4fa', '#ffb3d9', 'rgba(255, 140, 200,']];
+  const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+  function shade(hex, k) {   // lighten (k > 0) or darken (k < 0) a #rrggbb colour
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)));
+    return `rgb(${ch[0]}, ${ch[1]}, ${ch[2]})`;
+  }
+
+  /**
+   * g: 2D context; w, h: CSS pixels; cfg: { stars, size, bodies };
+   * p: timer progress in orbits (0 at start, 1 at the end, beyond while ringing);
+   * o: { alpha, ringing, pulse (0..1), cx, cy, radius }
+   */
+  function draw(g, w, h, cfg, p, o = {}) {
+    const stars = clamp(cfg.stars ?? 1, LIMITS.stars);
+    const size = clamp(cfg.size ?? 3, LIMITS.size);
+    const n = clamp(cfg.bodies ?? 5, LIMITS.bodies);
+    const cx = o.cx ?? w / 2, cy = o.cy ?? h / 2;
+    const R = o.radius ?? Math.min(w * 0.46, (h * 0.44) / TILT);
+    const scale = Math.max(0.55, R / 320);
+    const ringing = !!o.ringing;
+    g.save();
+    g.globalAlpha = o.alpha ?? 1;
+
+    // Radii spread from 30% to 100% of R; inner speeds by Kepler, capped at 10x.
+    const bodies = [];
+    for (let i = 0; i < n; i++) {
+      const outer = i === n - 1;
+      const look = outer ? { c: '#34beed', r: 5.4 } : BODY[i];
+      const r = R * (n === 1 ? 1 : 0.3 + 0.7 * (i / (n - 1)));
+      const speed = Math.min(10, (R / r) ** 1.5);
+      const a0 = outer ? Math.PI / 2 : i * 2.39996;   // the timer's body starts at the front
+      const a = a0 + TAU * p * speed;
+      bodies.push({ i, outer, look, r, a, x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) * TILT, depth: Math.sin(a) });
+    }
+
+    // Orbit paths: faint, with the timer's own path lit up to where it has travelled.
+    g.lineWidth = 1;
+    for (const b of bodies) {
+      g.strokeStyle = b.outer ? 'rgba(52, 190, 237, 0.16)' : 'rgba(150, 200, 255, 0.09)';
+      g.beginPath(); g.ellipse(cx, cy, b.r, b.r * TILT, 0, 0, TAU); g.stroke();
+    }
+    const timer = bodies[n - 1];
+    const travelled = Math.min(1, Math.max(0, p));
+    if (travelled > 0) {
+      g.save();
+      g.strokeStyle = ringing ? 'rgba(255, 154, 107, 0.85)' : 'rgba(110, 215, 255, 0.75)';
+      g.lineWidth = 2;
+      g.shadowColor = ringing ? '#ff9a6b' : '#34beed';
+      g.shadowBlur = 10;
+      g.beginPath(); g.ellipse(cx, cy, timer.r, timer.r * TILT, 0, Math.PI / 2, Math.PI / 2 + TAU * travelled); g.stroke();
+      g.restore();
+    }
+    // The start-and-finish marker at the front of the timer's orbit.
+    const mx = cx, my = cy + timer.r * TILT;
+    g.save();
+    g.strokeStyle = ringing ? '#ffd2b8' : '#9ae6ff';
+    g.shadowColor = ringing ? '#ff9a6b' : '#34beed'; g.shadowBlur = 8; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(mx, my - 7 * scale); g.lineTo(mx, my + 7 * scale); g.stroke();
+    g.restore();
+
+    const drawBody = (b) => {
+      const k = 1 + 0.12 * b.depth;                 // a touch bigger in front
+      const rad = b.look.r * scale * k;
+      const dim = b.depth < 0 ? 0.75 + 0.25 * (1 + b.depth) : 1;
+      // Light comes from the centre: put the highlight on the star-facing side.
+      const dx = cx - b.x, dy = cy - b.y, d = Math.hypot(dx, dy) || 1;
+      const hx = b.x + (dx / d) * rad * 0.45, hy = b.y + (dy / d) * rad * 0.45;
+      g.save();
+      g.globalAlpha *= dim;
+      if (b.outer) {
+        const halo = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, rad * 4);
+        halo.addColorStop(0, ringing ? 'rgba(255, 154, 107, 0.45)' : 'rgba(52, 190, 237, 0.45)');
+        halo.addColorStop(1, 'rgba(52, 190, 237, 0)');
+        g.fillStyle = halo; g.beginPath(); g.arc(b.x, b.y, rad * 4, 0, TAU); g.fill();
+      }
+      if (b.look.ring) {   // the back half of the ring goes behind the planet
+        g.strokeStyle = 'rgba(232, 196, 143, 0.55)'; g.lineWidth = Math.max(1, rad * 0.28);
+        g.beginPath(); g.ellipse(b.x, b.y, rad * 2, rad * 0.55, -0.25, Math.PI, TAU); g.stroke();
+      }
+      const col = b.outer && ringing ? '#ff9a6b' : b.look.c;
+      const body = g.createRadialGradient(hx, hy, rad * 0.1, b.x, b.y, rad * 1.05);
+      body.addColorStop(0, shade(col, 0.55));
+      body.addColorStop(0.5, col);
+      body.addColorStop(1, shade(col, -0.7));
+      g.fillStyle = body; g.beginPath(); g.arc(b.x, b.y, rad, 0, TAU); g.fill();
+      if (b.look.ring) {
+        g.beginPath(); g.ellipse(b.x, b.y, rad * 2, rad * 0.55, -0.25, 0, Math.PI); g.stroke();
+      }
+      g.restore();
+    };
+
+    // Behind the star(s) first, then the stars, then the bodies in front.
+    const back = bodies.filter((b) => b.depth < 0).sort((a, b) => a.depth - b.depth);
+    const front = bodies.filter((b) => b.depth >= 0).sort((a, b) => a.depth - b.depth);
+    back.forEach(drawBody);
+
+    const starR = (4 + size * 3.2) * scale;
+    const spin = TAU * p * 3;
+    const sep = stars === 1 ? 0 : starR * (stars === 2 ? 1.9 : 2.2);
+    const pulse = ringing ? 1 + 0.18 * (o.pulse ?? 0) : 1;
+    const sList = [];
+    for (let j = 0; j < stars; j++) {
+      const a = spin + (j * TAU) / stars;
+      sList.push({ j, x: cx + sep * Math.cos(a), y: cy + sep * Math.sin(a) * TILT, depth: Math.sin(a) });
+    }
+    sList.sort((a, b) => a.depth - b.depth);
+    for (const s of sList) {
+      const [core, mid, glow] = ringing ? ['#fff4ec', '#ffb48a', 'rgba(255, 140, 90,'] : STAR[s.j];
+      const rr = starR * (stars > 1 ? 0.8 : 1) * pulse * (1 + 0.06 * s.depth);
+      const corona = g.createRadialGradient(s.x, s.y, rr * 0.4, s.x, s.y, rr * 4.2);
+      corona.addColorStop(0, glow + ' 0.5)');
+      corona.addColorStop(0.35, glow + ' 0.14)');
+      corona.addColorStop(1, glow + ' 0)');
+      g.fillStyle = corona; g.beginPath(); g.arc(s.x, s.y, rr * 4.2, 0, TAU); g.fill();
+      const face = g.createRadialGradient(s.x - rr * 0.25, s.y - rr * 0.25, 0, s.x, s.y, rr);
+      face.addColorStop(0, '#ffffff');
+      face.addColorStop(0.45, core);
+      face.addColorStop(1, mid);
+      g.fillStyle = face; g.beginPath(); g.arc(s.x, s.y, rr, 0, TAU); g.fill();
+    }
+    front.forEach(drawBody);
+    g.restore();
+  }
+
+  window.Orrery = { draw, LIMITS, TILT };
+})();

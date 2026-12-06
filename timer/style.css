@@ -194,6 +194,7 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 }
 @keyframes rise { from { transform: translateY(16px) scale(0.98); } }
 .sheet-close { position: absolute; top: 10px; right: 10px; z-index: 1; }
+.settings-card .settings-col:last-child { padding-right: 40px; }
 .sheet h2 { font-size: 13px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--cyan-hi); text-shadow: 0 0 10px rgba(52, 190, 237, 0.6); }
 .sheet h3 { font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); }
 
@@ -232,9 +233,23 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 
 .settings-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .field-label { font-size: 12px; font-weight: 700; color: var(--soft); letter-spacing: 0.08em; margin-bottom: -6px; }
-.tips { padding: 14px 16px; border-radius: 18px; background: rgba(4, 14, 32, 0.45); box-shadow: inset 0 0 0 1px rgba(120, 200, 255, 0.1); margin-right: 34px; }
-.tips ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; color: rgba(220, 238, 255, 0.82); }
+.tips { padding: 12px 16px; border-radius: 18px; background: rgba(4, 14, 32, 0.45); box-shadow: inset 0 0 0 1px rgba(120, 200, 255, 0.1); }
+.tips summary { cursor: pointer; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); list-style: none; }
+.tips summary::-webkit-details-marker { display: none; }
+.tips summary::after { content: ' +'; color: var(--cyan); }
+.tips[open] summary::after { content: ' −'; }
+.tips ul { margin: 10px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; color: rgba(220, 238, 255, 0.82); }
 .tips li::marker { color: var(--cyan); }
+.orrery-preview { width: 100%; height: 120px; display: block; border-radius: 16px; background: radial-gradient(ellipse at 50% 50%, rgba(14, 34, 70, 0.8), rgba(2, 6, 16, 0.9)); box-shadow: inset 0 0 0 1px rgba(120, 200, 255, 0.1); }
+.orrery-controls { display: flex; flex-direction: column; gap: 6px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper-label { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
+.stepper-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(20, 52, 96, 0.45); box-shadow: inset 0 0 0 1px var(--edge); }
+.stepper-btn svg { width: 16px; height: 16px; fill: none; stroke: var(--cyan-hi); stroke-width: 2; stroke-linecap: round; }
+.stepper-btn:active { background: rgba(52, 190, 237, 0.28); box-shadow: inset 0 0 0 1px var(--cyan), 0 0 12px rgba(52, 190, 237, 0.5); }
+.stepper-btn:disabled { opacity: 0.3; }
+.stepper-value { min-width: 1.6em; text-align: center; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 8px var(--cyan); }
+.field-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--soft); }
 .toggle { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 4px; }
 .toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .toggle-track { flex: none; position: relative; width: 50px; height: 30px; border-radius: 999px; background: rgba(20, 52, 96, 0.6); box-shadow: inset 0 0 0 1px var(--edge); transition: background 0.2s, box-shadow 0.2s; }
@@ -279,10 +294,16 @@ button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
   font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; white-space: nowrap;
   color: #fff; margin: 0.04em 0 0.06em;
   text-shadow: 0 0 0.05em var(--c), 0 0 0.16em var(--c), 0 0 0.45em rgba(52, 190, 237, 0.35);
+  position: relative;
+}
+/* A soft dark backing so the solar system's bright stars never fight the digits. */
+.focus-time::before {
+  content: ''; position: absolute; inset: 8% -4%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(2, 6, 18, 0.55), rgba(2, 6, 18, 0));
 }
 .focus.is-ring .focus-time { text-shadow: 0 0 0.05em var(--hot), 0 0 0.16em var(--hot), 0 0 0.45em rgba(255, 154, 107, 0.4); animation: blink 1s ease-in-out infinite; }
 .focus.is-pause .focus-time { text-shadow: 0 0 0.12em rgba(111, 156, 196, 0.5); animation: blink 1.6s ease-in-out infinite; }
-.focus-sub { font-size: clamp(12px, 3.6vmin, 24px); color: var(--soft); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.focus-sub { margin-top: 2px; font-size: clamp(12px, 3.6vmin, 24px); color: var(--soft); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
 .focus-bar { position: absolute; left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + 6px); height: 3px; border-radius: 3px; background: rgba(150, 200, 255, 0.1); }
 .focus-fill { height: 100%; border-radius: 3px; background: var(--c); box-shadow: 0 0 8px var(--c), 0 0 18px var(--c); transform-origin: left center; }
 .focus-controls {
