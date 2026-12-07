@@ -142,6 +142,7 @@ const STRINGS = {
     "sound": "Sound", "sound.music": "Music", "sound.sfx": "Sounds", "sound.volume": "Music volume",
     "chooseAvatar": "Choose your character", "outfit.highland": "Highland dress (kilt, sash and sporran in your own tartan)", "ready.yes": "Ready", "ready.no": "Not ready",
     "readyUp": "I'm ready", "unready": "Not ready yet", "needReady": "Waiting for everyone to be ready",
+    "fullscreen.enter": "Full screen", "fullscreen.exit": "Leave full screen",
     "theme": "Look", "theme.dark": "Gloaming", "theme.light": "Daylight",
     "vpGoal": "First to {n} points",
   },

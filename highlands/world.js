@@ -113,8 +113,11 @@ function seeded(str) {
 // ---------- the land ----------
 const TOP = 0.3; // height of the land's surface
 const SEA_Y = -0.14;
+// Each terrain its own clear colour, so you can tell what land gives what at a glance:
+// deep pine green, peat brown, bright glen green, amber oats, blue-grey crags,
+// heather purple, and lemon-gold for the gold burns.
 const GROUND = {
-  pine: 0x6cb84a, moss: 0x8a6a48, glen: 0x9bd85a, rigs: 0xd9b75a, crags: 0xa9a4b6, moor: 0xa77fb8, gold: 0x9bd85a,
+  pine: 0x2e8b3e, moss: 0x76482a, glen: 0xaee35e, rigs: 0xeaa83a, crags: 0x8f96a6, moor: 0xb27ad2, gold: 0xffe466,
 };
 const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
 const SEA = 0x4fb4dc;
@@ -479,6 +482,7 @@ export function createWorld() {
     SUN_OFF.y = mood.sunY;
     post.uniforms.grade.value.setHex(mood.grade);
     pieceMat.emissive.setHex(name === "dark" ? 0x464046 : 0x2a2a2a); // pieces stay bright in the gloaming
+    redrawMat.emissive.copy(pieceMat.emissive);
     if (lastView) { builtSig = null; publicUpdate(lastView, select); } // rebuild the sea in the new colours
     placeCamera();
   }
@@ -493,7 +497,11 @@ export function createWorld() {
   const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post);
 
   const land = new THREE.Group(), pieces = new THREE.Group(), signs = new THREE.Group(), markers = new THREE.Group(), picks = new THREE.Group();
-  scene.add(land, pieces, signs, markers, picks);
+  scene.add(land, pieces, markers, picks);
+  // Number chits and harbour signs are drawn last, over the finished (inked) picture, so
+  // no outline or scenery is ever drawn across them.
+  const overlay = new THREE.Scene();
+  overlay.add(signs);
   let sea = null, foam = null;
 
   // ----- camera rig: a point on the ground, a distance, a turn and a tilt -----
@@ -542,8 +550,8 @@ export function createWorld() {
     camera.near = Math.max(0.05, cam.dist * 0.02);
     camera.far = cam.dist * 4 + 30;
     camera.updateProjectionMatrix();
-    scene.fog.near = cam.dist * 1.2 + 4;
-    scene.fog.far = cam.dist * 2.6 + 14;
+    scene.fog.near = cam.dist * 1.6 + 8;
+    scene.fog.far = cam.dist * 3.2 + 24;
     post.uniforms.cnear.value = camera.near;
     post.uniforms.cfar.value = camera.far;
     post.uniforms.fadeNear.value = scene.fog.near;
@@ -593,7 +601,9 @@ export function createWorld() {
       if (h.t === "sea") continue;
       vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
       vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? ROCK : SOIL);
-      vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, GROUND[h.t]);
+      // A darker bevelled rim round a slightly raised face: every hex clearly outlined.
+      vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, shade(GROUND[h.t], 0.6));
+      vb.hex(0.9, 0.06, c.x, TOP - 0.024, c.y, GROUND[h.t]);
       decorate(vb, h, c.x, c.y);
     }
     // Harbours: a wooden jetty out from the coast, and a sign.
@@ -607,7 +617,7 @@ export function createWorld() {
       const dx = sc.x - mx, dz = sc.y - mz, ang = Math.atan2(dz, dx);
       vb.rbox(0.6, 0.04, 0.16, mx + dx * 0.32, 0.02, mz + dz * 0.32, 0x9c6b3c, 0.015, 0, -ang, 0);
       for (const s of [-1, 1]) for (const f of [0.15, 0.5]) vb.cyl(0.02, 0.02, 0.26, mx + dx * f + Math.sin(ang) * s * 0.08, -0.06, mz + dz * f - Math.cos(ang) * s * 0.08, 0x6b4a2a);
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: harbourSign(hb.kind), depthWrite: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: harbourSign(hb.kind), depthWrite: false, fog: false, alphaTest: 0.5, transparent: false }));
       sp.userData.base = 0.42;
       sp.userData.aspect = 0.34 / 0.42;
       sp.material.depthTest = false;
@@ -665,7 +675,7 @@ export function createWorld() {
       if (!h.n) continue;
       const c = hexToPixel(h.q, h.r), robbed = hexKey(h.q, h.r) === view.board.robber;
       // Always drawn over the scenery, so trees and crags never hide a number.
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false, depthTest: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false, depthTest: false, fog: false, alphaTest: 0.5, transparent: false }));
       sp.renderOrder = 20;
       sp.userData.base = 0.36;
       sp.position.set(c.x, TOP + 0.3, c.y);
@@ -678,8 +688,11 @@ export function createWorld() {
 
   // Pieces glow a little against the land, and wherever scenery stands in front of one,
   // its silhouette shows through (drawn only where it is hidden), as in Farm Hop.
-  const pieceMat = toon({ vertexColors: true, emissive: 0x2a2a2a });
-  const xrayMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
+  const pieceMat = toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false });
+  // Hidden parts are drawn solid (never see-through); then the piece's visible pixels are
+  // drawn again on top (equal depth), wiping the silhouette off its own front.
+  const xrayMat = new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
+  const redrawMat = toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false, depthWrite: false, depthFunc: THREE.EqualDepth });
   function buildPieces(view) {
     for (const c of [...pieces.children]) { pieces.remove(c); c.geometry.dispose(); }
     const vb = new VB(0.7);
@@ -725,7 +738,10 @@ export function createWorld() {
       const xray = new THREE.Mesh(solid.geometry, xrayMat);
       xray.renderOrder = 30;
       xray.layers.set(GLOW_LAYER);
-      pieces.add(solid, xray);
+      const redraw = new THREE.Mesh(solid.geometry, redrawMat);
+      redraw.renderOrder = 31;
+      redraw.layers.set(GLOW_LAYER);
+      pieces.add(solid, xray, redraw);
     }
   }
   const splitKey = (k) => {
@@ -999,6 +1015,12 @@ export function createWorld() {
     scene.fog = fog;
     renderer.setRenderTarget(null);
     renderer.render(postQuad, postCam);
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    camera.layers.enable(GLOW_LAYER);
+    renderer.render(overlay, camera);
+    camera.layers.disable(GLOW_LAYER);
+    renderer.autoClear = true;
     dirty = false;
   }
   let lastFrame = 0;

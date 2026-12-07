@@ -8,6 +8,7 @@ import { renderBoard, PLAYER_COLORS, setPlayerColors } from "./board.js";
 import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
 import { ICONS } from "./icons.js";
+import { fullscreenButton } from "./fullscreen.js";
 import { hexKey, hexCorners } from "./engine/hex.js";
 import { PRODUCES, COMMODITY } from "./engine/boards.js";
 import { RES, COMM, COST, TRACKS, LIMITS, PROGRESS } from "./engine/data.js";
@@ -64,6 +65,7 @@ const worldReady = import("./world.js").then((m) => (worldMod = m)).catch((e) =>
 export function createTable(root, { send, role, audio = null }) {
   let snap = null;
   let world = null;
+  const fsBtn = fullscreenButton(); // one button, moved into each redraw (null where unsupported)
   worldReady.then(() => draw());
   function board3d() {
     if (world || worldFailed || !worldMod) return world;
@@ -765,6 +767,7 @@ export function createTable(root, { send, role, audio = null }) {
       h("div", { class: "hud-top" },
         playerStrip(view, s),
         h("div", { class: "hud-top-right" },
+          fsBtn,
           h("button", { class: "icon-btn", "aria-label": t("log"), title: t("log"), onclick: () => setUI({ sheet: ui.sheet === "menu" ? null : "menu", panel: null }) }, "☰"))),
       longshipBar(view),
       h("div", { class: "banner" + (myTurn || (mode && isPlayer) || (p && isPlayer) ? " mine" : "") },
