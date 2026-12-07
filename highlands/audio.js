@@ -155,8 +155,9 @@ export function createAudio() {
     return {
       note(m, at) { for (const o of [o1, o2]) o.frequency.setValueAtTime(hz(m), at); },
       // A gracenote: a flick up to high G (or high A over G) just before the note.
-      grace(m, at) {
-        const g = m >= 79 ? 81 : 79;
+      // oct: a phrase played octaves away (-12: one lower) takes its flicks with it.
+      grace(m, at, oct = 0) {
+        const g = (m - oct >= 79 ? 81 : 79) + oct;
         for (const o of [o1, o2]) { o.frequency.setValueAtTime(hz(g), at - 0.045); o.frequency.setValueAtTime(hz(m), at); }
       },
       level(v, at, tc = 0.08) { amp.gain.setTargetAtTime(v * level, at, tc); },
@@ -409,7 +410,7 @@ export function createAudio() {
       const t = ctx.currentTime;
       thump(t, d, { vol: 0.12, from: 230, to: 170, dur: 0.14 });
     },
-    // The Reiver rides: a snare roll and a short battle phrase on the pipes.
+    // The Reiver rides: a snare roll and a short battle phrase on the pipes, pitched low.
     reiver() {
       const d = fx(); if (!d) return;
       const t = ctx.currentTime;
@@ -417,7 +418,8 @@ export function createAudio() {
       for (let i = 0; i < 14; i++) burst(t + i * 0.04 * (1 - i / 30), d, { vol: 0.07 + i * 0.006, dur: 0.05, freq: 1800, q: 0.7 });
       const c = makeChanter(d, 0.13), dr = makeDrones(d, 0.05);
       dr.level(1, t, 0.05);
-      [[81, 0.5], [79, 0.72], [76, 0.86], [81, 1.0], [69, 1.25]].forEach(([m, k]) => (k === 0.5 ? c.note(m, t + k) : c.grace(m, t + k)));
+      // An octave below the chanter's own range, so a run of sevens doesn't shrill.
+      [[69, 0.5], [67, 0.72], [64, 0.86], [69, 1.0], [57, 1.25]].forEach(([m, k]) => (k === 0.5 ? c.note(m, t + k) : c.grace(m, t + k, -12)));
       c.level(1, t + 0.48, 0.02);
       c.stop(t + 1.9);
       dr.stop(t + 1.9);
