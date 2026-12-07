@@ -118,7 +118,7 @@ function seeded(str) {
 
 // ---------- the land ----------
 const TOP = 0.3; // height of the land's surface
-const SEA_Y = -0.14;
+const SEA_Y = -0.07; // the water: high enough that a birlinn's sail stands well above the land
 // Each terrain its own clear colour, so you can tell what land gives what at a glance:
 // deep pine green, peat brown, bright glen green, amber oats, blue-grey crags,
 // heather purple. Gold burns are dark burnside slate in a bright gold rim, strewn with
@@ -342,13 +342,16 @@ function shipModel(owner, black = false) {
   return model("ship" + owner + (black ? "b" : ""), (v) => {
     const sail = black ? 0x1d1a22 : pc(owner);
     const hull = black ? 0x2b2233 : 0x8a5a33;
-    v.ball(0.3, 0.07, 0.09, 0, 0.04, 0, hull);
-    v.rbox(0.5, 0.03, 0.15, 0, 0.09, 0, shade(hull, 1.15), 0.015);
-    for (const s of [-1, 1]) v.cyl(0.015, 0.02, 0.2, s * 0.27, 0.13, 0, hull, 0, 0, s * 0.5); // high stem and stern posts
-    v.cyl(0.012, 0.012, 0.42, 0, 0.3, 0, 0x6b4a2a);
-    v.rbox(0.02, 0.26, 0.26, 0.02, 0.33, 0, sail, 0.02); // the square sail
-    v.rbox(0.025, 0.04, 0.27, 0.03, 0.33, 0, black ? 0xeeeeee : 0xfbf7ee, 0.01);
-    for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.015, 0.012, 0.14, i * 0.08, 0.06, s * 0.12, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
+    // Drawn tall, with a big sail and a pennant at the masthead, so ships stand out over the land.
+    v.ball(0.35, 0.08, 0.1, 0, 0.045, 0, hull);
+    v.rbox(0.58, 0.035, 0.17, 0, 0.1, 0, shade(hull, 1.15), 0.015);
+    for (const s of [-1, 1]) v.cyl(0.017, 0.022, 0.24, s * 0.31, 0.15, 0, hull, 0, 0, s * 0.5); // high stem and stern posts
+    v.cyl(0.015, 0.015, 0.72, 0, 0.46, 0, 0x6b4a2a); // the mast
+    v.rbox(0.022, 0.4, 0.34, 0.022, 0.44, 0, sail, 0.025); // the square sail
+    v.rbox(0.027, 0.05, 0.35, 0.03, 0.44, 0, black ? 0xeeeeee : 0xfbf7ee, 0.012); // a band across it
+    v.rbox(0.02, 0.02, 0.38, 0.0, 0.645, 0, 0x6b4a2a, 0.008); // the yard
+    v.cone(0.045, 0.16, 0.0, 0.79, 0.07, sail, Math.PI / 2, 0, 0); // a pennant streaming from the masthead
+    for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.017, 0.014, 0.16, i * 0.095, 0.065, s * 0.135, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
   });
 }
 function knightModel(owner, level, active) {
@@ -1446,8 +1449,8 @@ export function createWorld() {
         let sx = mx, sz = mz;
         if (seaHex) {
           const c = hexToPixel(seaHex.q, seaHex.r);
-          sx += (c.x - mx) * 0.22;
-          sz += (c.y - mz) * 0.22;
+          sx += (c.x - mx) * 0.3; // clear of the cliffs, out on the water
+          sz += (c.y - mz) * 0.3;
         }
         put("e" + id + "ship", shipModel(e.owner), sx, SEA_Y, sz, ang);
       }

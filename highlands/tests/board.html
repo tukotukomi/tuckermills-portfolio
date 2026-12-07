@@ -16,7 +16,7 @@
 <body>
   <!-- A freshly dealt board with no game around it, for checking how the land looks.
        ?map=ulster|innsegall|westerocean|base  &seed=7  &pieces (some crofts and towers)
-       &turn=N (where the day/night clock stands). In the console: show(turn), build(). -->
+       &turn=N (where the day/night clock stands), &ships (birlinns along the coasts). In the console: show(turn), build(). -->
   <div id="w"></div>
   <script type="module">
     import { createWorld } from "../world.js";
@@ -33,6 +33,12 @@
       ids.filter((_, i) => i % 9 === 0).forEach((id, i) => {
         s.pieces.v[id] = { owner: i % 3, kind: i % 3 === 2 ? "tower" : "croft", wall: i % 6 === 5, metro: i === 8 };
       });
+    }
+    // &ships: a few birlinns on coast edges (where land meets sea), for checking them.
+    if (q.has("ships")) {
+      const kind = new Map(s.board.hexes.map((h) => [h.q + "," + h.r, h.t]));
+      const coast = [...topo(s).edges.values()].filter((e) => e.hexes.some((k) => kind.get(k) === "sea") && e.hexes.some((k) => kind.get(k) && kind.get(k) !== "sea" && kind.get(k) !== "fog"));
+      coast.filter((_, i) => i % 5 === 0).forEach((e, i) => { s.pieces.e[e.id] = { owner: i % 3, kind: "ship" }; });
     }
     let turn = Number(q.get("turn") || 0);
     const show = (n = turn) => {
