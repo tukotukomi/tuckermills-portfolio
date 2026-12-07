@@ -109,7 +109,8 @@ function pendingActions(s, p, pd, rnd) {
         .filter((v) => s.pieces.v[v].owner === p && s.pieces.v[v].kind === "tower" && !s.pieces.v[v].metro)
         .map((v) => ({ type: "loseCity", v }));
     case "defenderTie": {
-      const t = Object.keys(TRACKS).filter((k) => s.progressDecks[k].length);
+      const left = (d) => (typeof d === "number" ? d : d.length); // whole decks, or counts in a player's view
+      const t = Object.keys(TRACKS).filter((k) => left(s.progressDecks[k]));
       return [{ type: "chooseDeck", track: t.length ? pick(rnd, t) : null }];
     }
     case "progressDiscard":

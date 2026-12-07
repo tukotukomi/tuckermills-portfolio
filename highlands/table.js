@@ -62,7 +62,7 @@ const worldReady = import("./world.js").then((m) => (worldMod = m)).catch((e) =>
   console.warn("3D board unavailable", e);
 });
 
-export function createTable(root, { send, role, audio = null, onLeave = null, myName = () => "" }) {
+export function createTable(root, { send, role, audio = null, onLeave = null, myName = () => "", code = null }) {
   let snap = null;
   let world = null;
   const fsBtn = fullscreenButton(); // one button, moved into each redraw (null where unsupported)
@@ -562,6 +562,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           onclick: () => { audio.setSong(name); draw(); },
         }, t("song." + name)))),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
+      code && h("p", { class: "code-show" }, h("small", {}, t("code.table")), h("b", {}, code)),
       // Leaving: a bot takes over your seat and the game goes on without you.
       pl && onLeave && view.winner === null && (ui.leaving
         ? h("div", { class: "leave-confirm" },

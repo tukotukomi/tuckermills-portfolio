@@ -94,6 +94,14 @@ export class Table {
         if (c.pid === pid) try { c.ws.close(4000, "replaced"); } catch (e) {}
       }
     }
+    // Joining by a typed code: if nobody has opened this table, say so instead of quietly
+    // starting a new one under a mistyped code.
+    if (url.searchParams.get("join") === "1" && !this.core.d.seats.length && !this.core.d.game && !this.conns().length) {
+      server.accept();
+      server.send(JSON.stringify({ t: "nocode" }));
+      server.close(4004, "no such table");
+      return new Response(null, { status: 101, webSocket: client });
+    }
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ pid, role });
     this.core.hello({ pid, role }, url.searchParams.get("name"), url.searchParams.get("avatar"), url.searchParams.get("outfit"));

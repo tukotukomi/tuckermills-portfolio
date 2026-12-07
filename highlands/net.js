@@ -22,12 +22,13 @@ export function randomId(n = 16) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function connect({ server, room, role, name, avatar, outfit, onMessage, onStatus }) {
+export function connect({ server, room, role, name, avatar, outfit, join = false, onMessage, onStatus }) {
   let ws = null, timer = null, ping = null, tries = 0, closed = false;
   const queue = [];
 
   function url() {
     const q = new URLSearchParams({ role });
+    if (join) q.set("join", "1"); // join only: the server says so if there's no such table
     if (role === "player") {
       q.set("pid", playerId());
       if (name) q.set("name", name);

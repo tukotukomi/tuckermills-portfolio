@@ -58,6 +58,11 @@ button.small { padding: 4px 10px; font-size: 0.85rem; }
 .qr { width: min(240px, 70vw); margin: 10px auto; background: #fff; border-radius: 8px; }
 .lobby.board .qr { width: min(360px, 40vw); }
 .qr svg { display: block; width: 100%; height: auto; }
+.code-row { gap: 8px; flex-wrap: nowrap; }
+.code-input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 0.18em; font-size: 1.25rem; text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.code-show { margin: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.code-show small { color: var(--muted); }
+.code-show b { font-size: 1.9rem; letter-spacing: 0.16em; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; user-select: all; }
 .link { overflow-wrap: anywhere; font-size: 0.8rem; color: var(--muted); }
 .seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .seats li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #fff; }

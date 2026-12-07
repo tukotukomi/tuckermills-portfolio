@@ -1,7 +1,8 @@
 // Hearth & Highlands: home screen, lobby (seats, rules, QR join) and, for now, a
 // simple live scoreboard while the game runs. The table screens come next.
 
-import { connect, randomId } from "./net.js";
+import { connect } from "./net.js";
+import { codeRoom, roomCode, showCode, newCode, readCode } from "./codes.js";
 import { SERVER } from "./config.js";
 import { t } from "./lang.js";
 import { createTable } from "./table.js";
@@ -136,7 +137,7 @@ function home() {
     if (name.value.trim()) localStorage.setItem(NAME_KEY, name.value.trim());
     const u = new URL(location.href);
     u.search = "";
-    u.searchParams.set("room", randomId(12));
+    u.searchParams.set("room", codeRoom(newCode())); // named after a code friends can type in
     if (asBoard) u.searchParams.set("board", "1");
     location.href = u.toString();
   };
@@ -147,6 +148,28 @@ function home() {
     home();
   };
   name.addEventListener("change", () => stage && stage.set([me()]));
+  // Join a friend's table by its code (handy in the Home Screen app, where links and
+  // the camera open Safari instead).
+  const codeIn = h("input", { id: "code", maxlength: 7, autocomplete: "off", autocapitalize: "characters", spellcheck: "false",
+    placeholder: "ABC-DEF", "aria-describedby": "codeNote", class: "code-input" });
+  const missing = params.get("nocode");
+  const note = h("p", { id: "codeNote", class: "hint", role: "status" }, missing ? t("code.none", { code: showCode(missing) }) : "");
+  const join = (e) => {
+    e.preventDefault();
+    if (name.value.trim()) localStorage.setItem(NAME_KEY, name.value.trim());
+    const code = readCode(codeIn.value);
+    if (!code) {
+      note.textContent = t("code.bad");
+      audio.error();
+      return;
+    }
+    const u = new URL(location.href);
+    u.search = "";
+    u.searchParams.set("room", codeRoom(code));
+    u.searchParams.set("join", "1"); // only join a table that's there; don't start a new one
+    location.href = u.toString();
+  };
+  codeIn.addEventListener("input", () => (note.textContent = ""));
   app.replaceChildren(
     h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, themeToggle()), corner()),
     h("section", { class: "card stack stage-card" },
@@ -161,6 +184,10 @@ function home() {
       h("button", { onclick: () => go(true) }, t("boardScreen")),
       h("p", { class: "hint" }, t("boardScreenHint")),
     ),
+    h("form", { class: "card stack", onsubmit: join },
+      h("label", { for: "code" }, t("code.join")),
+      h("div", { class: "row code-row" }, codeIn, h("button", { class: "primary", type: "submit" }, t("code.go"))),
+      note),
   );
   if (!name.value) name.focus();
 }
@@ -230,7 +257,9 @@ function lobby(s) {
         mine && h("button", { class: "ready-btn" + (mine.ready ? "" : " primary"), "aria-pressed": String(!!mine.ready),
           onclick: () => net.send({ t: "ready", ready: !mine.ready }) }, mine.ready ? t("unready") : "✓ " + t("readyUp")),
         mine && h("button", { class: "small leave-btn", onclick: leaveTable }, t("leave.lobby"))),
-      h("section", { class: "card join" }, h("h2", {}, t("joinHint")), qrBox(link), h("p", { class: "link" }, h("code", {}, link), " ", copyBtn)),
+      h("section", { class: "card join" }, h("h2", {}, t("joinHint")), qrBox(link),
+        roomCode(room) && h("p", { class: "code-show" }, h("small", {}, t("code.orType")), h("b", {}, showCode(roomCode(room)))),
+        h("p", { class: "link" }, h("code", {}, link), " ", copyBtn)),
       h("section", { class: "card stack" },
         h("h2", {}, t("seats")),
         seatList(s),
@@ -251,7 +280,8 @@ function lobby(s) {
 function gameScreen(s) {
   if (!table) {
     app.replaceChildren();
-    table = createTable(app, { send: (o) => net.send(o), role, audio, onLeave: leaveTable, myName: () => localStorage.getItem(NAME_KEY) || "" });
+    table = createTable(app, { send: (o) => net.send(o), role, audio, onLeave: leaveTable, myName: () => localStorage.getItem(NAME_KEY) || "",
+      code: roomCode(room) ? showCode(roomCode(room)) : null });
   }
   table.update(s);
 }
@@ -285,8 +315,17 @@ else {
     name: localStorage.getItem(NAME_KEY) || "",
     avatar: myAvatar,
     outfit: myOutfit,
+    join: params.has("join"),
     onStatus: setStatus,
     onMessage(msg) {
+      if (msg.t === "nocode") { // a typed code with no table behind it: back to the start, saying so
+        net.close();
+        const u = new URL(location.href);
+        u.search = "";
+        u.searchParams.set("nocode", roomCode(room) || "");
+        location.replace(u.toString());
+        return;
+      }
       if (msg.t === "error") {
         errorMsg = msg.msg;
         audio.error();
@@ -296,6 +335,11 @@ else {
           render();
         }, 4000);
         return;
+      }
+      if (params.has("join")) { // in: the code worked, so a reload needn't ask again
+        const u = new URL(location.href);
+        u.searchParams.delete("join");
+        history.replaceState(null, "", u);
       }
       snap = msg;
       render();
