@@ -1,10 +1,11 @@
-// Fog maps: no setup road or ship may reach a fog hex. A setup road or ship runs from a
-// croft on the home island to a corner that touches hexes up to two steps from it, and
-// building it reveals any fog hex touching either end; so every fog hex must be at least
-// three steps from every home hex, at every table size.
+// Fog maps: the fog isles are reached by ship, never by road. A fog hex may lie one
+// sea hex off a home island (so a player can, if they choose, put a croft on the coast
+// and sail their first ship straight out into the fog), but never right against home
+// land, where a road along the shore would uncover it.
 //   node highlands/tests/fog-gap.js
-// Also plays the actual setup moves on dealt boards: every legal setup road or ship, on
-// every legal setup croft, and checks none reveals the fog.
+// Checks the distance at every table size, then plays the actual setup moves on dealt
+// boards: no legal setup road on any legal setup croft may reveal the fog. (Setup
+// ships may; that's the bold opening.)
 import { SCENARIOS, generateBoard } from "../engine/boards.js";
 import { createGame, apply, legalSpots } from "../engine/game.js";
 
@@ -19,21 +20,22 @@ for (const sc of Object.values(SCENARIOS).filter((s) => s.fog)) {
     let min = Infinity;
     for (const f of fog) for (const h of home) min = Math.min(min, dist(f, h));
     const land = b.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").length;
-    console.log(`${sc.id} ${players}p: home land ${land}, fog ${fog.length}, sea ${b.hexes.filter((h) => h.t === "sea").length}, closest fog to home ${min}`);
-    if (min < 3) fail(`${sc.id} ${players}p: fog only ${min} from home`);
-    // The real thing: try every setup croft and every road or ship from it.
     const names = ["A", "B", "C", "D"].slice(0, players);
     const s = createGame({ players: names, seed: 1, sea: true, scenario: sc.id });
     const p = s.setup.order[s.setup.i];
+    let shipFinds = 0;
     for (const v of legalSpots(s, p, "croft")) {
       const s1 = apply(s, p, { type: "build", what: "croft", at: v }).state;
       for (const what of ["road", "ship"]) {
         for (const e of legalSpots(s1, p, what)) {
-          const r = apply(s1, p, { type: "build", what, at: e });
-          if (r.events.some((x) => x.t === "discover")) fail(`${sc.id} ${players}p: a setup ${what} at ${e} (croft ${v}) reveals the fog`);
+          const found = apply(s1, p, { type: "build", what, at: e }).events.some((x) => x.t === "discover");
+          if (found && what === "road") fail(`${sc.id} ${players}p: a setup road at ${e} (croft ${v}) reveals the fog`);
+          if (found && what === "ship") shipFinds++;
         }
       }
     }
+    console.log(`${sc.id} ${players}p: home land ${land}, fog ${fog.length}, sea ${b.hexes.filter((h) => h.t === "sea").length}, closest fog to home ${min}, opening ships that find fog ${shipFinds}`);
+    if (min < 2) fail(`${sc.id} ${players}p: fog right against home land`);
   }
 }
 console.log(ok ? "OK" : "FAILED");
