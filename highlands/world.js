@@ -115,12 +115,14 @@ const TOP = 0.3; // height of the land's surface
 const SEA_Y = -0.14;
 // Each terrain its own clear colour, so you can tell what land gives what at a glance:
 // deep pine green, peat brown, bright glen green, amber oats, blue-grey crags,
-// heather purple, and lemon-gold for the gold burns.
+// heather purple. Gold burns are dark burnside slate in a bright gold rim, strewn with
+// shining nuggets, so they can't be taken for oat rigs (amber) at any zoom.
 const GROUND = {
-  pine: 0x2e8b3e, moss: 0x76482a, glen: 0xaee35e, rigs: 0xeaa83a, crags: 0x8f96a6, moor: 0xb27ad2, gold: 0xffe466,
+  pine: 0x2e8b3e, moss: 0x76482a, glen: 0xaee35e, rigs: 0xeaa83a, crags: 0x8f96a6, moor: 0xb27ad2, gold: 0x2f4a56,
 };
 const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
 const SEA = 0x4fb4dc;
+const GOLD_RIM = 0xd4a63e, NUGGET = 0xffc928, NUGGET_HI = 0xffe98a;
 
 function conifer(vb, x, z, tiers, base, top, h, green, trunkH) {
   vb.cyl(0.03, 0.04, trunkH, x, TOP + trunkH / 2, z, BARK);
@@ -208,13 +210,24 @@ function decorate(vb, h, cx, cz) {
       }
       break;
     case "gold": {
-      for (let i = 0; i < 9; i++) { // the burn winds across
-        const u = i / 8 - 0.5;
-        vb.ball(0.13, 0.012, 0.09, cx + u * 1.5, TOP + 0.005, cz + Math.sin(u * 5) * 0.18 + 0.42, 0x5ccaf0);
+      // The burn winds across, kept clear of the gold rim: each pool's centre stays inside
+      // a smaller hex (pointy-top, corners on z), less than the pool's size from the face's edge.
+      const inside = (x, z, R) => Math.abs(x) <= R * 0.866 && Math.abs(z) + Math.abs(x) / Math.sqrt(3) <= R;
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16 - 0.5, x = u * 1.3, z = Math.sin(u * 5) * 0.14 + 0.3;
+        if (inside(x, z, 0.62)) vb.ball(0.14, 0.014, 0.09, cx + x, TOP + 0.006, cz + z, 0x6fd6ff);
       }
-      for (const [x, z] of spots(7, 0.3, 0.7)) vb.ball(0.025, 0.02, 0.025, x, TOP + 0.02, z, 0xffd23f);
+      // Heaps of gold nuggets, big enough to see from the whole-island view.
+      for (const [x, z] of spots(5, 0.3, 0.56)) {
+        vb.ball(0.1, 0.07, 0.09, x, TOP + 0.04, z, NUGGET, 0, r() * 3, 0);
+        vb.ball(0.06, 0.05, 0.055, x + 0.07, TOP + 0.08, z - 0.04, NUGGET_HI, 0, r() * 3, 0);
+        vb.ball(0.05, 0.04, 0.05, x - 0.07, TOP + 0.05, z + 0.03, NUGGET, 0, r() * 3, 0);
+        vb.ball(0.018, 0.018, 0.018, x + 0.02, TOP + 0.11, z - 0.02, 0xffffff); // a glint
+      }
+      for (const [x, z] of spots(10, 0.25, 0.66)) vb.ball(0.028, 0.022, 0.028, x, TOP + 0.02, z, NUGGET_HI); // flecks
       vb.rbox(0.36, 0.06, 0.1, cx - 0.45, TOP + 0.06, cz + 0.3, 0x9c6b3c, 0.02, 0, 0.5, 0); // a sluice
-      for (const [x, z] of spots(4, 0.3, 0.6)) conifer(vb, x, z - 0.2, 3, 0.25, 0.1, 0.4, 0x3c8f3a, 0.05);
+      vb.cyl(0.14, 0.1, 0.04, cx + 0.5, TOP + 0.03, cz + 0.28, 0x8a8698); // a panning dish
+      vb.ball(0.05, 0.02, 0.05, cx + 0.5, TOP + 0.055, cz + 0.28, NUGGET_HI);
       break;
     }
   }
@@ -602,8 +615,10 @@ export function createWorld() {
       vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
       vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? ROCK : SOIL);
       // A darker bevelled rim round a slightly raised face: every hex clearly outlined.
-      vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, shade(GROUND[h.t], 0.6));
-      vb.hex(0.9, 0.06, c.x, TOP - 0.024, c.y, GROUND[h.t]);
+      // Gold burns get a wide bright gold rim instead.
+      const gold = h.t === "gold";
+      vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, gold ? GOLD_RIM : shade(GROUND[h.t], 0.6));
+      vb.hex(gold ? 0.82 : 0.9, 0.06, c.x, TOP - 0.024, c.y, GROUND[h.t]);
       decorate(vb, h, c.x, c.y);
     }
     // Harbours: a wooden jetty out from the coast, and a sign.

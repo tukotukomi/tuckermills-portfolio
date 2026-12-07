@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A dealt board (test page)</title>
+  <link rel="stylesheet" href="../style.css">
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
+  <style> html, body { margin: 0; height: 100%; } #w { position: fixed; inset: 0; } #w > * { width: 100%; height: 100%; } </style>
+</head>
+<body>
+  <!-- A freshly dealt board with no game around it, for checking how the land looks.
+       ?map=ulster|innsegall|westerocean|base  &seed=7 -->
+  <div id="w"></div>
+  <script type="module">
+    import { createWorld } from "../world.js";
+    import { createGame, viewFor } from "../engine/game.js";
+    const q = new URLSearchParams(location.search);
+    const scenario = q.get("map") || "westerocean";
+    const s = createGame({ players: ["A", "B", "C"], seed: Number(q.get("seed") || 7), sea: scenario !== "base", scenario });
+    const world = createWorld();
+    document.getElementById("w").append(world.el);
+    world.update(viewFor(s, 0), null);
+    window.world = world;
+  </script>
+</body>
+</html>
