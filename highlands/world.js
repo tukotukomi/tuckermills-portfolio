@@ -145,7 +145,8 @@ const GROUND = {
 const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
 // Mana wells: pools of glowing blue water in rings of pale standing stone, and a small
 // carved fountain or two. The glow itself is a few soft points (see "mana" below).
-const MANA_POOL = 0x8fe9ff, MANA_DEEP = 0x4fb8f4, WELL_STONE = 0xc9cde0;
+const MANA_POOL = 0x5cc4f0, MANA_DEEP = 0x1e8fd6, // the same blues as the Mana icon
+  WELL_STONE = 0xc9cde0;
 const RUIN = 0xd8d2c0, RUIN_2 = 0xbcb5a2, IVY = 0x3f7a42, IVY_2 = 0x6a9a55; // the shrine's old stones, and ivy
 // Amethyst crags: dark, polished crag stone split open on clusters of violet crystal, each a six-sided
 // point with flat facets (so the toon light falls differently on every face) and a pale tip.
@@ -566,7 +567,7 @@ function numberSign(n, dim) {
   }
   return numberTex.get(key);
 }
-const RES_HEX = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#3f7fe8", stone: "#8e4fd6", any: "#fff6e6" };
+const RES_HEX = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
 function harbourSign(kind) {
   return signTexture((g, w, h) => {
     g.fillStyle = RES_HEX[kind];
@@ -1366,7 +1367,7 @@ export function createWorld() {
       void main() {
         float r = length(gl_PointCoord - 0.5);
         float core = smoothstep(0.5, 0.0, r);
-        vec3 col = mix(vec3(0.25, 0.6, 1.0), vec3(0.75, 0.95, 1.0), core * vKind);
+        vec3 col = mix(vec3(0.12, 0.56, 0.84), vec3(0.6, 0.86, 0.97), core * vKind); // the Mana blues
         float a = (vKind > 0.5 ? core * core * 1.2 : core * 0.6) * vA;
         if (a < 0.01) discard;
         gl_FragColor = vec4(col, a);
