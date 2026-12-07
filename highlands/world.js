@@ -367,7 +367,7 @@ const RY = 0.3; // how buildings are turned on their corners
 // Where things are on a building (its own x, y, z), for smoke, lights and flags.
 const CROFT_SMOKE = [0.17, 0.34, 0];
 const CROFT_LIGHTS = [[0.09, 0.1, 0.15, 0, 0.3], [-0.06, 0.06, 0.15, 0, 0.22]]; // x, y, z, kind (0 window, 1 fire), size
-const TOWER_LIGHTS = [[0, 0.2, 0.15, 0, 0.24], [0, 0.4, 0.15, 0, 0.24], [0.15, 0.25, 0, 0, 0.24], [0.15, 0.45, 0, 0, 0.24], [0.17, 0.22, 0.13, 1, 0.42]];
+const TOWER_LIGHTS = [[0, 0.2, 0.15, 2, 0.24], [0, 0.4, 0.15, 2, 0.24], [0.15, 0.25, 0, 2, 0.24], [0.15, 0.45, 0, 2, 0.24], [0.17, 0.22, 0.13, 1, 0.42]];
 const FLAG_AT = [0, 0.94, 0];
 function onCorner(p, l) {
   const c = Math.cos(RY), s = Math.sin(RY);
@@ -399,18 +399,27 @@ function croftModel(owner) {
     v.rbox(0.09, 0.07, 0.07, -0.27, 0.035, -0.06, 0x4a3020, 0.01); // peat stack
   });
 }
-const TOWER_STONE = 0xbdb6a6; // a grey-washed stone, so every clan's roof and band stand out on it
+// Towers are built of what they cost: Amethyst and Mana. A pale stone faintly lilac with
+// the crystal in it, set on a footing of the dark, polished crag rock it's cut from;
+// amethyst points standing up from the battlements, and window slits lit from within by
+// mana's blue. Still a plain peel tower, so every clan's roof and band stand out on it.
+const TOWER_STONE = 0xc6bdd0, TOWER_FOOT = 0x3d3a48;
 function towerModel(owner, wall, metro) {
   return model(`tower${owner}${wall ? "w" : ""}${metro ? "m" : ""}`, (v) => {
     const col = pc(owner);
     plinth(v, owner, 0.24);
     v.rbox(0.27, 0.56, 0.27, 0, 0.28, 0, TOWER_STONE, 0.04); // the peel tower
+    v.rbox(0.295, 0.09, 0.295, 0, 0.07, 0, TOWER_FOOT, 0.025); // its footing of dark crag stone
+    v.ball(0.05, 0.012, 0.03, -0.1, 0.112, 0.12, CRAG_HI, 0, 0.3, 0); // the footing's sheen
     v.rbox(0.285, 0.07, 0.285, 0, 0.47, 0, col, 0.02); // a band in the clan's colour
-    for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) v.rbox(0.08, 0.08, 0.08, x, 0.6, z, TOWER_STONE, 0.015); // battlements
+    for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) {
+      v.rbox(0.08, 0.08, 0.08, x, 0.6, z, TOWER_STONE, 0.015); // battlements
+      v.crystal(0.024, 0.09, x, 0.635, z, (x > 0) === (z > 0) ? AME : AME_DEEP, AME_TIP, z * 1.5, 0.4, -x * 1.5); // an amethyst point on each, leaning out a little
+    }
     v.cone(0.13, 0.2, 0, 0.68, 0, col); // cap house roof
     for (const y of [0.2, 0.4]) {
-      v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, 0x2b2233, 0.01); // window slits
-      v.rbox(0.02, 0.08, 0.03, 0.136, y + 0.05, 0, 0x2b2233, 0.01);
+      v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, MANA_POOL, 0.01); // window slits, mana-lit
+      v.rbox(0.02, 0.08, 0.03, 0.136, y + 0.05, 0, MANA_POOL, 0.01);
     }
     v.cyl(0.01, 0.014, 0.1, 0.17, 0.09, 0.13, 0x3a3346); // a brazier by the door
     v.cyl(0.045, 0.025, 0.04, 0.17, 0.15, 0.13, 0x3a3346);
@@ -426,7 +435,7 @@ function towerModel(owner, wall, metro) {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         if (i === 2) continue; // gateway
-        v.rbox(0.17, 0.1, 0.05, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.3, 0xb9b2a2, 0.015, 0, -a + Math.PI / 2, 0);
+        v.rbox(0.17, 0.1, 0.05, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.3, TOWER_STONE, 0.015, 0, -a + Math.PI / 2, 0);
       }
     }
   });
@@ -1312,7 +1321,7 @@ export function createWorld() {
       attribute float aSeed, aKind, aSize;
       varying float vA, vKind;
       void main() {
-        float fire = step(0.5, aKind);
+        float fire = step(0.5, aKind) * step(aKind, 1.5); // kinds: 0 a window, 1 a fire, 2 a mana-lit window
         float flick = mix(0.85 + 0.15 * sin(uTime * 2.0 + aSeed * 40.0),
           0.7 + 0.3 * sin(uTime * 13.0 + aSeed * 40.0) * sin(uTime * 7.3 + aSeed * 13.0), fire);
         vec3 p = position;
@@ -1321,14 +1330,14 @@ export function createWorld() {
         gl_Position = projectionMatrix * mv;
         gl_PointSize = aSize * (0.85 + 0.3 * flick) * uScale / -mv.z;
         vA = flick * mix(uNight, 0.3 + 0.7 * uNight, fire); // braziers burn by day too, faintly
-        vKind = fire;
+        vKind = aKind;
       }`,
     fragmentShader: `
       varying float vA, vKind;
       void main() {
         float r = length(gl_PointCoord - 0.5);
         float core = smoothstep(0.5, 0.0, r);
-        vec3 col = vKind > 0.5 ? mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.92, 0.55), core * core) : vec3(1.0, 0.72, 0.32);
+        vec3 col = vKind > 1.5 ? mix(vec3(0.12, 0.56, 0.84), vec3(0.6, 0.86, 0.97), core * core) : vKind > 0.5 ? mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.92, 0.55), core * core) : vec3(1.0, 0.72, 0.32);
         float a = (core * 0.55 + core * core * 0.9) * vA; // a bright heart in a soft halo
         if (a < 0.01) discard;
         gl_FragColor = vec4(col, a);
