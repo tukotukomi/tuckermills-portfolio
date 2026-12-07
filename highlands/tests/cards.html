@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Card pictures (test page)</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    body { padding: 8px; }
+    #rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    figure { margin: 0; color: var(--text); font-size: 0.8rem; text-align: center; }
+    figure div { border: 3px solid #2b1d33; border-radius: 10px; overflow: hidden; line-height: 0; }
+    svg { width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <!-- Every card picture (cardart.js): the five lore cards and the three progress decks. -->
+  <div id="rows"></div>
+  <script type="module">
+    import { CARD_ART } from "../cardart.js";
+    for (const [k, art] of Object.entries(CARD_ART)) {
+      const f = document.createElement("figure"), d = document.createElement("div");
+      d.innerHTML = art;
+      f.append(d, k);
+      document.getElementById("rows").append(f);
+    }
+  </script>
+</body>
+</html>

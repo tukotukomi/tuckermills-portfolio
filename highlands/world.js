@@ -12,7 +12,7 @@
 
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { hexKey, hexCorners, hexToPixel, cornerToPixel } from "./engine/hex.js";
+import { hexKey, hexCorners, hexToPixel, cornerToPixel, NEIGHBORS } from "./engine/hex.js";
 import { PLAYER_COLORS } from "./board.js";
 import { t } from "./lang.js";
 
@@ -233,16 +233,6 @@ function decorate(vb, h, cx, cz) {
       vb.ball(0.05, 0.02, 0.05, cx + 0.5, TOP + 0.055, cz + 0.28, NUGGET_HI);
       break;
     }
-  }
-}
-
-// A hex still lost in the haar: dark water under banks of grey-violet fog.
-function haar(vb, h, cx, cz) {
-  const r = seeded(h.q + "," + h.r + "haar");
-  vb.hex(0.98, 0.05, cx, SEA_Y + 0.025, cz, 0x2c2a44);
-  for (let i = 0; i < 10; i++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.6, s = 0.22 + r() * 0.2;
-    vb.ball(s, s * 0.5, s, cx + Math.cos(a) * d, SEA_Y + 0.12 + r() * 0.28, cz + Math.sin(a) * d, r() < 0.5 ? 0x5e5c7e : 0x7c7a98);
   }
 }
 
@@ -640,12 +630,13 @@ export function createWorld() {
   function buildLand(view, keepView = false) {
     for (const g of [land, signs]) for (const c of [...g.children]) { g.remove(c); if (!c.isSprite) c.geometry?.dispose?.(); }
     if (sea) scene.remove(sea, foam);
+    buildHaar(view);
     const vb = new VB(0.55);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const h of view.board.hexes) {
       const c = hexToPixel(h.q, h.r);
       x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.y); z1 = Math.max(z1, c.y);
-      if (h.t === "fog") { haar(vb, h, c.x, c.y); continue; }
+      if (h.t === "fog") continue; // open water under the haar (the fog is drawn by buildHaar)
       if (h.t === "sea") continue;
       vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
       vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? ROCK : SOIL);
@@ -752,10 +743,10 @@ export function createWorld() {
   // Dawn, day, the gloaming and night, one per round. Night stays well lit (a bright
   // moon and a blue sky-glow), so the map is always easy to read.
   const DAY = [
-    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x55a9cf, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, night: 0.3 },
-    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x4fb4dc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, night: 0 },
-    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2f6e9c, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, night: 0.7 },
-    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x245a88, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, night: 1 },
+    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x55a9cf, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, night: 0.3 },
+    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x4fb4dc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, haar: 0x9aa0b4, night: 0 },
+    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2f6e9c, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, haar: 0x6a6a8e, night: 0.7 },
+    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x245a88, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, haar: 0x5a6290, night: 1 },
   ];
   const _ca = new THREE.Color(), _cb = new THREE.Color();
   let clock = 0, clockTo = 0, clockSet = false, seaLines = null;
@@ -788,6 +779,7 @@ export function createWorld() {
     if (foam) col("ripple", foam.material.color);
     if (seaLines) col("lines", seaLines.material.color);
     col("smoke", smokeMat.uniforms.uColor.value);
+    col("haar", haarMat.uniforms.uColor.value);
     glowMat.uniforms.uNight.value = num("night");
     dirty = true;
   }
@@ -924,6 +916,88 @@ export function createWorld() {
       flags.setMatrixAt(i, _m4);
     });
     flags.instanceMatrix.needsUpdate = true;
+  }
+
+  // ----- the haar: see-through fog over hexes not yet found -----
+  // Soft round puffs, always facing the camera, in one instanced draw. Each drifts slowly
+  // from side to side and thins and thickens; all of it in the vertex shader. Fog hexes
+  // side by side get extra puffs over their shared edge, so the fog runs on as one bank.
+  const haarMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: lifeTime, uColor: { value: new THREE.Color(0x8a88a8) } },
+    vertexShader: `
+      uniform float uTime;
+      attribute vec3 aCenter;
+      attribute float aSeed, aSize;
+      varying vec2 vUv;
+      varying float vA;
+      void main() {
+        vec3 c = aCenter;
+        c.x += sin(uTime * 0.13 + aSeed * 6.0) * 0.28;
+        c.z += cos(uTime * 0.09 + aSeed * 4.0) * 0.08;
+        c.y += sin(uTime * 0.2 + aSeed * 3.0) * 0.03;
+        vec4 mv = modelViewMatrix * vec4(c, 1.0);
+        mv.xy += position.xy * aSize;
+        gl_Position = projectionMatrix * mv;
+        vUv = uv;
+        vA = 0.5 + 0.18 * sin(uTime * 0.33 + aSeed * 9.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying float vA;
+      void main() {
+        float r = length(vUv - 0.5);
+        float a = smoothstep(0.5, 0.18, r) * vA;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true, depthWrite: false, fog: false,
+  });
+  // The water under the haar is a quarter darker (a see-through black over the sea, so it
+  // follows the sea's colour through the day): dark patches that draw the eye.
+  const haarWaterMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false, fog: false });
+  let haarMesh = null, haarWater = null;
+  function buildHaar(view) {
+    if (haarMesh) { scene.remove(haarMesh); haarMesh.geometry.dispose(); haarMesh = null; }
+    if (haarWater) { scene.remove(haarWater); haarWater.geometry.dispose(); haarWater = null; }
+    const fogs = view.board.hexes.filter((h) => h.t === "fog");
+    if (!fogs.length) return;
+    const wv = new VB(0.5);
+    for (const h of fogs) { const c = hexToPixel(h.q, h.r); wv.hex(1.0, 0.002, c.x, SEA_Y + 0.006, c.y, 0x000000); }
+    haarWater = new THREE.Mesh(wv.geometry(), haarWaterMat);
+    haarWater.layers.set(GLOW_LAYER); // no ink outline
+    haarWater.renderOrder = 23;
+    scene.add(haarWater);
+    const isFog = new Set(fogs.map((h) => hexKey(h.q, h.r)));
+    const centers = [], seeds = [], sizes = [];
+    const puff = (x, y, z, size, seed) => { centers.push(x, y, z); sizes.push(size); seeds.push(seed); };
+    for (const h of fogs) {
+      const c = hexToPixel(h.q, h.r), r = seeded(h.q + "," + h.r + "haar");
+      puff(c.x, SEA_Y + 0.3, c.y, 1.7, r() * 10); // one broad bank over the middle...
+      for (let i = 0; i < 6; i++) { // ...and billows round it
+        const a = (i / 6) * Math.PI * 2 + r() * 0.6, d = 0.35 + r() * 0.2;
+        puff(c.x + Math.cos(a) * d, SEA_Y + 0.25 + r() * 0.35, c.y + Math.sin(a) * d, 1.1 + r() * 0.5, r() * 10);
+      }
+      for (const [dq, dr] of NEIGHBORS.slice(0, 3)) { // each shared edge once
+        if (!isFog.has(hexKey(h.q + dq, h.r + dr))) continue;
+        const o = hexToPixel(h.q + dq, h.r + dr);
+        for (const f of [0.4, 0.6]) puff(c.x + (o.x - c.x) * f, SEA_Y + 0.3 + r() * 0.3, c.y + (o.y - c.y) * f, 1.2 + r() * 0.4, r() * 10);
+      }
+    }
+    const base = new THREE.PlaneGeometry(1, 1);
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = base.index;
+    g.setAttribute("position", base.attributes.position);
+    g.setAttribute("uv", base.attributes.uv);
+    g.setAttribute("aCenter", new THREE.InstancedBufferAttribute(new Float32Array(centers), 3));
+    g.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(seeds), 1));
+    g.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(sizes), 1));
+    g.instanceCount = sizes.length;
+    haarMesh = new THREE.Mesh(g, haarMat);
+    haarMesh.frustumCulled = false;
+    haarMesh.layers.set(GLOW_LAYER); // no ink outline
+    haarMesh.renderOrder = 24;
+    scene.add(haarMesh);
   }
 
   // ----- new pieces pop up onto the board -----

@@ -8,6 +8,7 @@ import { renderBoard, PLAYER_COLORS, setPlayerColors } from "./board.js";
 import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
 import { ICONS } from "./icons.js";
+import { CARD_ART } from "./cardart.js";
 import { fullscreenButton } from "./fullscreen.js";
 import { hexKey, hexCorners } from "./engine/hex.js";
 import { PRODUCES, COMMODITY } from "./engine/boards.js";
@@ -681,39 +682,50 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const n = view.turn ? view.turn.n : 0;
     return (Array.isArray(pl.dev) ? pl.dev : []).map((d, i) => ({ kind: "dev", k: d.k, i, fresh: d.k !== "vp" && d.t >= n }));
   }
-  function handCards(view, me) {
+  // Your cards stand in a slot behind the resource bar, only their tops showing.
+  // Tap one to raise it and read it.
+  function cardSlot(view, me) {
     const list = cardList(view, me);
     if (!list.length) return null;
-    return h("div", { class: "hand-cards", role: "list", "aria-label": t(view.rules.knights ? "cards.progress" : "cards.dev") }, list.map((c) =>
-      h("button", {
-        class: `mini-card ${c.kind} k-${c.k}` + (c.deck ? " d-" + c.deck : "") + (c.fresh ? " fresh" : "") + (ui.card === c.i ? " on" : ""),
-        role: "listitem", title: t((c.kind === "pc" ? "pcText." : "devText.") + c.k),
-        onclick: () => setUI({ card: ui.card === c.i ? null : c.i, sheet: null, panel: null, confirm: null, place: null }),
-      }, h("span", { class: "mc-name" }, t((c.kind === "pc" ? "pc." : "dev.") + c.k)))));
+    const overlap = list.length > 4 ? Math.min(40, (list.length - 4) * 9) : 0; // a fuller hand fans tighter
+    return h("div", { class: "card-slot", role: "list", "aria-label": t(view.rules.knights ? "cards.progress" : "cards.dev"), style: "--overlap:" + overlap + "px" },
+      list.map((c) => h("button", {
+        class: `slot-card ${c.kind} k-${c.k}` + (c.deck ? " d-" + c.deck : "") + (c.fresh ? " fresh" : ""),
+        role: "listitem", title: t((c.kind === "pc" ? "pc." : "dev.") + c.k),
+        onclick: () => setUI({ card: c.i, sheet: null, panel: null, confirm: null, place: null }),
+      }, h("span", { class: "sc-name" }, t((c.kind === "pc" ? "pc." : "dev.") + c.k)))));
   }
-  // One card, opened: what it does, and Play (only when it can be played now).
-  function cardSheet(view, me, i) {
+  // One card raised: its picture, a line of lore, what it does, and Play (only when it
+  // can be played now). Tapping outside the card puts it back.
+  function cardPreview(view, me, i) {
     const c = cardList(view, me)[i];
     if (!c) return null;
     const myTurn = !view.setup && view.turn && view.turn.player === me && !view.pending.length && view.winner === null;
     let play = null, note = null, extra = null;
+    const close = () => setUI({ card: null });
     if (c.kind === "pc") {
       const timing = c.k === "chooseDice" ? !view.turn.rolled : view.turn.rolled;
       play = myTurn && timing ? () => { setUI({ card: null }); playProgress(view, me, c.k); } : null;
       if (view.players[me].progress.length > 4 && myTurn && view.turn.rolled)
-        extra = h("button", { onclick: () => act({ type: "discardProgress", card: c.k }) }, t("card.discard"));
+        extra = h("button", { onclick: () => { setUI({ card: null }); act({ type: "discardProgress", card: c.k }); } }, t("card.discard"));
     } else if (c.k === "vp") note = t("card.vpNote");
     else if (c.fresh) note = t("card.fresh");
     else play = myTurn && !view.turn.devPlayed ? () => { setUI({ card: null }); playDev(view, c.k); } : null;
-    return {
-      title: t((c.kind === "pc" ? "pc." : "dev.") + c.k),
-      body: h("div", { class: "stack card-detail" + (c.deck ? " d-" + c.deck : "") },
-        h("p", {}, t((c.kind === "pc" ? "pcText." : "devText.") + c.k)),
-        note && h("p", { class: "hint" }, note),
-        h("div", { class: "row" },
-          c.k !== "vp" && h("button", { class: "primary", disabled: !play, onclick: play }, t("play")),
-          extra)),
-    };
+    const art = h("div", { class: "cp-art" });
+    art.innerHTML = CARD_ART[c.kind === "pc" ? c.deck : c.k] || "";
+    const name = t((c.kind === "pc" ? "pc." : "dev.") + c.k);
+    return h("div", { class: "card-pop", onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+      h("article", { class: `card-big ${c.kind} k-${c.k}` + (c.deck ? " d-" + c.deck : ""), role: "dialog", "aria-label": name },
+        art,
+        h("div", { class: "cp-body" },
+          h("h2", {}, name),
+          h("p", { class: "cp-lore" }, t(c.kind === "pc" ? "deckLore." + c.deck : "devLore." + c.k)),
+          h("p", { class: "cp-text" }, t((c.kind === "pc" ? "pcText." : "devText.") + c.k)),
+          note && h("p", { class: "hint" }, note),
+          h("div", { class: "row cp-actions" },
+            c.k !== "vp" && h("button", { class: "primary", disabled: !play, onclick: play }, t("play")),
+            extra,
+            h("button", { onclick: close }, t("close"))))));
   }
 
   // "Build here?" — one tap on the island, one more on a button to confirm.
@@ -797,10 +809,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       sheet = confirmSheet(view, me, confirmOpts);
       sheetTitle = confirmOpts.some((o) => !["knightMenu", "sail"].includes(o.what)) ? t("confirm.title") : t("confirm.here");
     } else if (!mode) {
-      const cs = isPlayer && ui.card != null && !(p && p.panel) ? cardSheet(view, me, ui.card) : null;
-      if (!cs) ui.card = null;
       if (p && p.panel) { sheet = p.panel; closable = false; }
-      else if (cs) { sheet = cs.body; sheetTitle = cs.title; }
       else if (ui.panel) sheet = typeof ui.panel === "function" ? ui.panel() : ui.panel;
       else if (ui.knight && myTurn) sheet = knightPanel(view, me);
       else if (ui.sheet === "build" && myTurn && view.turn.rolled) { sheet = buildSheet(view, me); sheetTitle = t("build"); }
@@ -857,11 +866,14 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         sheet && h("section", { class: "sheet", role: "dialog", "aria-label": sheetTitle || headline },
           (sheetTitle || closable) && h("header", {}, h("h2", {}, sheetTitle || ""), closable && h("button", { class: "icon-btn", "aria-label": t("cancel"), onclick: closeSheet }, "✕")),
           h("div", { class: "sheet-body" }, sheet)),
-        isPlayer && h("div", { class: "dock" }, handCards(view, me), handTiles(view, pl), dockBtns),
+        isPlayer && cardSlot(view, me),
+        isPlayer && h("div", { class: "dock" }, handTiles(view, pl), dockBtns),
         !isPlayer && role === "player" && view.winner === null && claimBox(s)),
     );
 
-    root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud));
+    const raised = isPlayer && ui.card != null && !(p && p.panel) ? cardPreview(view, me, ui.card) : null;
+    if (!raised) ui.card = null;
+    root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud, raised));
   }
 
   return {

@@ -346,5 +346,5 @@ else {
     },
   });
   // Exposed for testing in the console until the table screens exist.
-  window.highlands = { send: (o) => net.send(o), get snap() { return snap; } };
+  window.highlands = { send: (o) => net.send(o), get snap() { return snap; }, get table() { return table; } }; // for tests
 }
