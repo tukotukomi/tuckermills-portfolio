@@ -1042,27 +1042,64 @@ export function createWorld() {
     return sp;
   };
   const sunDisc = skyDisc(sunTex, 13), moonDisc = skyDisc(moonTex, 8);
-  const _sky = new THREE.Vector3(), _dawnTint = new THREE.Color(0xff9a4a);
+  // The sunrise and sunset glow: a wide, flat wash of warm light along the horizon behind
+  // the sun, only there while the sun is low. One more sprite.
+  const glowTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 64;
+    const g = cv.getContext("2d");
+    g.setTransform(1, 0, 0, 0.25, 0, 0); // a round gradient squashed flat
+    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    r.addColorStop(0, "rgba(255,236,190,1)");
+    r.addColorStop(0.25, "rgba(255,170,96,0.75)");
+    r.addColorStop(0.6, "rgba(240,110,80,0.3)");
+    r.addColorStop(1, "rgba(200,80,90,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 256, 256);
+    const tx = new THREE.CanvasTexture(cv);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    return tx;
+  })();
+  const sunGlow = skyDisc(glowTex, 1);
+  sunGlow.scale.set(80, 20, 1);
+  sunGlow.renderOrder = -2; // behind the sun
+  const _sky = new THREE.Vector3(), _c = new THREE.Color();
+  const SUN_RED = new THREE.Color(0xff4a1c), SUN_GOLD = new THREE.Color(0xffb35a), MOON_LOW = new THREE.Color(0xffd29a);
   // Where a body is along its path across the sky (0 rising, 1 setting): out past the
   // clouds from the eye, rising in the east (-x, where the morning light comes from),
-  // over the south (-z) and setting in the west.
-  function placeSky(sp, s) {
+  // over the south (-z) and setting in the west. They keep low, a hand or two over the
+  // sea at most, so a player tilted down to eye level sees them; they start and end a
+  // little under the horizon, so they climb up out of the sea and sink back into it.
+  function skyDir(s, el) {
+    const hx = -Math.cos(Math.PI * s), hz = -Math.sin(Math.PI * s) * 0.7, hl = Math.hypot(hx, hz);
+    return _sky.set((hx / hl) * Math.cos(el), Math.sin(el), (hz / hl) * Math.cos(el));
+  }
+  function placeSky(sp, s, size) {
     const up = s >= 0 && s <= 1;
     sp.visible = up;
     if (!up) return 0;
-    const el = 0.03 + Math.sin(Math.PI * s) * 0.27;
-    const hx = -Math.cos(Math.PI * s), hz = -Math.sin(Math.PI * s) * 0.7, hl = Math.hypot(hx, hz);
-    _sky.set((hx / hl) * Math.cos(el), Math.sin(el), (hz / hl) * Math.cos(el)).multiplyScalar(SKY_D);
-    sp.position.copy(camera.position).add(_sky);
-    const fade = Math.min(1, s / 0.06, (1 - s) / 0.06); // up out of the sea, and down into it
-    sp.material.opacity = fade;
-    return Math.sin(Math.PI * s); // how high: 0 on the horizon, 1 at the top of its path
+    const high = Math.sin(Math.PI * s); // 0 on the horizon, 1 at the top of its path
+    sp.position.copy(camera.position).addScaledVector(skyDir(s, -0.05 + high * 0.17), SKY_D);
+    sp.scale.setScalar(size * (1 + 0.3 * (1 - high) ** 3)); // looking bigger down by the sea
+    sp.material.opacity = Math.min(1, s / 0.03, (1 - s) / 0.03);
+    return high;
   }
   function stepSky() {
     const c = ((clock % 1) + 1) % 1;
-    const high = placeSky(sunDisc, c / 0.75);
-    sunDisc.material.color.set(0xffffff).lerp(_dawnTint, 1 - Math.min(1, high * 1.6)); // red low down, white high
-    placeSky(moonDisc, (((c - 0.5) % 1) + 1) % 1 / 0.75);
+    const s = c / 0.75, high = placeSky(sunDisc, s, 13);
+    // Red as it comes up out of the sea, through gold, to white by mid-morning; and back.
+    const low = 1 - Math.min(1, high * 1.7);
+    sunDisc.material.color.copy(low > 0.5 ? _c.copy(SUN_GOLD).lerp(SUN_RED, (low - 0.5) * 2) : _c.set(0xffffff).lerp(SUN_GOLD, low * 2));
+    // The glow on the horizon under it, strongest as it rises and sets.
+    const g = sunDisc.visible ? (1 - Math.min(1, high * 2.2)) ** 1.5 : 0;
+    sunGlow.visible = g > 0.01;
+    if (sunGlow.visible) {
+      sunGlow.position.copy(camera.position).addScaledVector(skyDir(s, 0.02), SKY_D + 2);
+      sunGlow.material.opacity = g * 0.85;
+      sunGlow.material.color.set(0xffffff).lerp(SUN_RED, low * 0.35);
+    }
+    const mhigh = placeSky(moonDisc, (((c - 0.5) % 1) + 1) % 1 / 0.75, 8);
+    moonDisc.material.color.set(0xffffff).lerp(MOON_LOW, 1 - Math.min(1, mhigh * 2.5)); // a harvest-gold moonrise
     const phase = Math.round((((clock / 4) % 1) + 1) % 1 * 48) / 48; // a lunar month: 16 rounds
     if (phase !== moonDrawn) {
       moonDrawn = phase;
