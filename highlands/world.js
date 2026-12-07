@@ -754,6 +754,7 @@ export function createWorld() {
   ];
   const _ca = new THREE.Color(), _cb = new THREE.Color();
   let clock = 0, clockTo = 0, clockSet = false, seaLines = null;
+  const seaLife = { uGlint: { value: new THREE.Color(0xfff2d0) }, uNight: { value: 0 } }; // the sea's glints (seaMaterial)
   function applyClock() {
     const c = ((clock % 1) + 1) % 1;
     let i = DAY.length - 1;
@@ -793,6 +794,8 @@ export function createWorld() {
     col("smoke", smokeMat.uniforms.uColor.value);
     col("haar", haarMat.uniforms.uColor.value);
     glowMat.uniforms.uNight.value = num("night");
+    seaLife.uNight.value = num("night");
+    seaLife.uGlint.value.setHex(0xfff2d0).lerp(_cb.setHex(0xdfe8ff), num("night")); // warm sun, silver moon
     dirty = true;
   }
   // Where the clock should be for this view: a quarter of a day per round (each turn
@@ -1021,6 +1024,99 @@ export function createWorld() {
     m.renderOrder = 22;
     m.frustumCulled = false;
     return m;
+  }
+
+  // ----- now and then: a whale spouting, a skein of gannets -----
+  // A few tiny meshes, shown only during a sighting (a few seconds every half minute or
+  // so); the island draws at full rate only while one is under way.
+  const sightings = new THREE.Group();
+  scene.add(sightings);
+  const whale = new THREE.Group(), spout = [];
+  {
+    const vb = new VB(0.6);
+    vb.ball(0.45, 0.16, 0.18, 0, 0, 0, 0x2c3440); // the back
+    vb.cone(0.07, 0.16, -0.32, 0.12, 0, 0x2c3440, 0, 0, 0.5); // the fin
+    whale.add(vb.mesh(VMAT, false));
+    const puff = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
+    for (let i = 0; i < 4; i++) {
+      const b = new THREE.Mesh(prim("spoutBall", () => new THREE.SphereGeometry(1, 10, 8)), puff);
+      b.layers.set(GLOW_LAYER);
+      whale.add(b);
+      spout.push(b);
+    }
+    whale.visible = false;
+    sightings.add(whale);
+  }
+  const skein = new THREE.Group(), birds = [];
+  {
+    const vb = new VB(0.6);
+    vb.cap(0.035, 0.12, 0, 0, 0, 0xfbf8ee, Math.PI / 2, 0, 0); // a gannet's body
+    vb.cone(0.02, 0.05, 0, 0, 0.12, 0xe8c45c, Math.PI / 2, 0, 0); // yellow head
+    const wing = new VB(0.6);
+    wing.rbox(0.28, 0.012, 0.08, 0.14, 0, 0, 0xfbf8ee, 0.006);
+    wing.rbox(0.07, 0.014, 0.08, 0.27, 0, 0, 0x2b2233, 0.006); // black wingtips
+    for (let i = 0; i < 7; i++) {
+      const b = new THREE.Group();
+      b.add(vb.mesh(VMAT, false));
+      const l = wing.mesh(VMAT, false), r = wing.mesh(VMAT, false);
+      r.scale.x = -1;
+      b.add(l, r);
+      b.userData = { l, r, off: [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-1, -1], [1, -1], [-1.5, -1.5], [1.5, -1.5]][i] };
+      birds.push(b);
+      skein.add(b);
+    }
+    skein.visible = false;
+    sightings.add(skein);
+  }
+  let nextWhale = 12000 + Math.random() * 15000, nextBirds = 25000 + Math.random() * 25000, whaleAt = null, birdsAt = null;
+  const WHALE_MS = 6000, BIRDS_MS = 14000;
+  function stepSightings(time) {
+    const b = cam.bounds;
+    if (!sea) return false;
+    if (!whaleAt && time > nextWhale) { // out in the deep, just off the board
+      const a = Math.random() * Math.PI * 2, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      const rx = (b.x1 - b.x0) / 2 + 1.4, rz = (b.z1 - b.z0) / 2 + 1.4;
+      whale.position.set(cx + Math.cos(a) * rx, SEA_Y, cz + Math.sin(a) * rz);
+      whale.rotation.y = Math.random() * Math.PI * 2;
+      whaleAt = time;
+      whale.visible = true;
+    }
+    if (whaleAt) {
+      const k = (time - whaleAt) / WHALE_MS;
+      if (k >= 1) { whaleAt = null; whale.visible = false; nextWhale = time + 20000 + Math.random() * 30000; }
+      else {
+        const rise = Math.sin(Math.min(1, k * 1.25) * Math.PI); // up, and down again
+        whale.children[0].position.y = -0.2 + rise * 0.24;
+        const sp = Math.max(0, Math.sin(Math.min(1, Math.max(0, (k - 0.2) / 0.45)) * Math.PI));
+        spout.forEach((p, i) => {
+          p.position.set(-0.05 + i * 0.02, 0.1 + sp * (0.15 + i * 0.16), 0);
+          p.scale.setScalar(sp * (0.05 + i * 0.03));
+          p.visible = sp > 0.02;
+        });
+      }
+    }
+    if (!birdsAt && time > nextBirds) { // a skein crossing the island, high up
+      const a = Math.random() * Math.PI * 2, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, r = Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4;
+      skein.userData = { from: new THREE.Vector3(cx + Math.cos(a) * r, 2.4, cz + Math.sin(a) * r), to: new THREE.Vector3(cx - Math.cos(a) * r, 2.6, cz - Math.sin(a) * r) };
+      skein.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));
+      birdsAt = time;
+      skein.visible = true;
+    }
+    if (birdsAt) {
+      const k = (time - birdsAt) / BIRDS_MS;
+      if (k >= 1) { birdsAt = null; skein.visible = false; nextBirds = time + 35000 + Math.random() * 40000; }
+      else {
+        skein.position.lerpVectors(skein.userData.from, skein.userData.to, k);
+        birds.forEach((bd, i) => {
+          const [ox, oz] = bd.userData.off;
+          bd.position.set(ox * 0.5, Math.sin(time / 700 + i) * 0.04, oz * 0.5);
+          const flap = Math.sin(time / 140 + i * 0.8) * 0.45;
+          bd.userData.l.rotation.z = flap;
+          bd.userData.r.rotation.z = -flap;
+        });
+      }
+    }
+    return !!(whaleAt || birdsAt);
   }
 
   // ----- the haar: see-through fog over hexes not yet found -----
@@ -1473,6 +1569,7 @@ export function createWorld() {
     lastTick = time;
     if (stepClock(dt)) dirty = true;
     if (stepPops(time)) dirty = true;
+    if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
     const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
@@ -1484,9 +1581,75 @@ export function createWorld() {
 
   window.addEventListener("highlands-theme", (e) => setMood(e.detail));
   setMood(document.documentElement.dataset.theme || "dark");
-  // The sea: a plain toon surface. Its motion is the swell mesh's (see "the ocean's swell").
+  // The sea: a toon surface with a little life, all worked out per pixel (no geometry,
+  // no work per frame): slow cloud shadows drifting over it, broad bands of lighter and
+  // darker water that come and go, glints that twinkle on and off (warm by day, silver
+  // at night), and whitecaps that appear and fade. Nothing travels fast, so it all
+  // stays smooth at the calm idle frame rate. Surf on the shores is the swell mesh's.
   function seaMaterial(color) {
-    return toon({ color });
+    const m = toon({ color });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = lifeTime;
+      sh.uniforms.uGlint = seaLife.uGlint;
+      sh.uniforms.uNight = seaLife.uNight;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vSeaXZ;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeaXZ = (modelMatrix * vec4(position, 1.0)).xz;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", `#include <common>
+          varying vec2 vSeaXZ;
+          uniform float uTime, uNight;
+          uniform vec3 uGlint;
+          float seaHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+          // A sparse field of little marks that each appear and fade in turn: returns
+          // 0..1 for how much of one shows here. cells: how many per unit; rate: how
+          // often; size: how big within its cell; stretch: longer one way (whitecaps).
+          float seaFlecks(vec2 p, float cells, float rate, float keep, float size, float stretch) {
+            vec2 q = p * cells, c = floor(q);
+            float h = seaHash(c);
+            if (h < keep) return 0.0;
+            float life = fract(uTime * rate + h * 7.0);
+            float show = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.25, 0.5, life));
+            vec2 at = c + 0.25 + 0.5 * vec2(seaHash(c + 3.1), seaHash(c + 7.7));
+            vec2 d = (q - at) * vec2(1.0, stretch);
+            return show * (1.0 - smoothstep(size * 0.5, size, length(d)));
+          }
+          // Whitecaps: thin streaks of foam lying along the swell's crests (which come in
+          // from the west-north-west, as the surf does), tapering to points at both ends,
+          // riding in with the swell and fading. Few and far between.
+          float seaCaps(vec2 p) {
+            vec2 dir = normalize(vec2(1.0, 0.45));
+            vec2 r = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x))); // x: the way the swell runs, y: along its crests
+            r.x -= uTime * 0.14;
+            vec2 q = r * vec2(0.7, 0.35), c = floor(q);
+            float h = seaHash(c);
+            if (h < 0.95) return 0.0;
+            float life = fract(uTime * 0.07 + h * 7.0);
+            float show = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.25, 0.5, life));
+            vec2 d = q - (c + 0.3 + 0.4 * vec2(seaHash(c + 3.1), seaHash(c + 7.7)));
+            float u = d.y / 0.2;                                    // along the crest, -1 to 1
+            if (abs(u) > 1.0) return 0.0;
+            float w = 0.05 * (1.0 - u * u);                         // thin, pointed at both ends
+            return show * (1.0 - smoothstep(w * 0.4, w, abs(d.x + 0.05 * u * u))); // a slight curve, like a crest
+          }`)
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          {
+            vec2 p = vSeaXZ;
+            // Cloud shadows: soft dark shapes drifting slowly east.
+            float cl = sin(p.x * 0.16 - uTime * 0.045 + sin(p.y * 0.21) * 1.5) * sin(p.y * 0.19 + uTime * 0.02 + sin(p.x * 0.13) * 1.2);
+            diffuseColor.rgb *= 1.0 - smoothstep(0.25, 0.85, cl) * 0.14;
+            // The swell's tone: very broad, slow bands of lighter and darker water.
+            diffuseColor.rgb *= 1.0 + 0.045 * sin(p.x * 0.09 + p.y * 0.06 + uTime * 0.11) + 0.03 * sin(p.y * 0.13 - uTime * 0.08);
+            // Whitecaps: thin crest streaks along the swell, coming and going.
+            float cap = seaCaps(p) * 0.8;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), cap * 0.7);
+          }`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          // Glints: tiny points of light twinkling on and off (lit from within, so the
+          // toon shading doesn't dim them). Silver and a little fewer at night.
+          totalEmissiveRadiance += uGlint * seaFlecks(vSeaXZ, 2.2, 0.1225, mix(0.972, 0.9804, uNight), 0.22, 1.0) * 0.9;`);
+    };
+    return m;
   }
 
   // A see-through piece hovering where you're about to build.
@@ -1534,6 +1697,11 @@ export function createWorld() {
     setMood,
     focusSpot,
     // The players' piece colours, in seat order (from their characters).
+    // For tests: call up a sighting now ("whale" or "birds").
+    sighting(kind) {
+      if (kind === "whale") nextWhale = 0;
+      else nextBirds = 0;
+    },
     setColors(cols) {
       const next = (cols || []).filter(Boolean);
       if (!next.length || next.join() === PIECE_COLORS.join()) return;
