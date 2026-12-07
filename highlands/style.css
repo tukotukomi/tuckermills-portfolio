@@ -506,3 +506,9 @@ button.primary { --sett-band: 8px; }
 .hero-tools { justify-content: center; margin-top: 8px; }
 .hero .theme-toggle { margin-top: 0; }
 .fs-btn { font-size: 1rem; }
+.leave-btn { align-self: flex-start; border-color: #b8352f; color: #b8352f; }
+:root[data-theme="dark"] .leave-btn { color: #ff9a8a; border-color: #8a2f3a; }
+.leave-confirm { border: 2px solid #8a2f3a; border-radius: 10px; padding: 8px 10px; }
+.leave-confirm p { margin: 0 0 8px; }
+.claim-box p { margin: 2px 4px 6px; }
+.claim-box .pdot { display: inline-block; vertical-align: middle; background: var(--pc); }

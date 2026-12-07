@@ -116,6 +116,17 @@ function avatarPicker(selected, onPick) {
   return row;
 }
 
+// Leave this table: tell the server (a bot takes over in a game), then go home.
+function leaveTable() {
+  net.send({ t: "leave" });
+  setTimeout(() => {
+    net.close();
+    const u = new URL(location.href);
+    u.search = "";
+    location.href = u.toString();
+  }, 350);
+}
+
 // ---------- screens ----------
 function home() {
   const name = h("input", { id: "name", maxlength: 24, autocomplete: "nickname", value: localStorage.getItem(NAME_KEY) || "" });
@@ -161,7 +172,7 @@ function seatList(s) {
     seat.bot && h("span", { class: "tag" }, t("bot")),
     i === s.you && h("span", { class: "tag me" }, t("you")),
     !seat.online && h("span", { class: "tag" }, t("offline")),
-    !snap.view && (s.you === s.host || i === s.you) && s.you >= 0 &&
+    !snap.view && s.you === s.host && i !== s.you && s.you >= 0 &&
       h("button", { class: "small", onclick: () => net.send({ t: "removeSeat", seat: i }) }, t("remove")),
   )));
 }
@@ -215,7 +226,8 @@ function lobby(s) {
           net.send({ t: "setOutfit", outfit: on ? "highland" : "everyday" });
         }),
         mine && h("button", { class: "ready-btn" + (mine.ready ? "" : " primary"), "aria-pressed": String(!!mine.ready),
-          onclick: () => net.send({ t: "ready", ready: !mine.ready }) }, mine.ready ? t("unready") : "✓ " + t("readyUp"))),
+          onclick: () => net.send({ t: "ready", ready: !mine.ready }) }, mine.ready ? t("unready") : "✓ " + t("readyUp")),
+        mine && h("button", { class: "small leave-btn", onclick: leaveTable }, t("leave.lobby"))),
       h("section", { class: "card join" }, h("h2", {}, t("joinHint")), qrBox(link), h("p", { class: "link" }, h("code", {}, link), " ", copyBtn)),
       h("section", { class: "card stack" },
         h("h2", {}, t("seats")),
@@ -237,7 +249,7 @@ function lobby(s) {
 function gameScreen(s) {
   if (!table) {
     app.replaceChildren();
-    table = createTable(app, { send: (o) => net.send(o), role, audio });
+    table = createTable(app, { send: (o) => net.send(o), role, audio, onLeave: leaveTable, myName: () => localStorage.getItem(NAME_KEY) || "" });
   }
   table.update(s);
 }

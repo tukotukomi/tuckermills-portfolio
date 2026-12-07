@@ -50,13 +50,28 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
 
   const rnd = makeRandom(42);
   const online = new Set([ann.pid, bea.pid]);
-  let steps = 0, turnSteps = 0, lastTurn = 0;
+  let steps = 0, turnSteps = 0, lastTurn = 0, left = false;
+  const cara = { pid: "cara-device-03", role: "player" };
   while (room.d.game.winner === null && steps < 40000) {
+    // Part way through, Bea leaves: a bot takes her seat; then Cara arrives and takes it over.
+    if (steps === 150 && !left) {
+      left = true;
+      const bSeat = seatOf(bea);
+      room.message(bea, { t: "leave" });
+      const st = room.d.seats[bSeat];
+      if (!st.bot || !st.vacated || !room.d.game.players[bSeat].name.endsWith("(bot)")) fail("leaving should hand the seat to a bot");
+      if (seatOf(bea) !== -1) fail("Bea should no longer have a seat");
+      room.hello(cara, "Cara");
+      expectError(() => room.message(cara, { t: "claim", seat: (bSeat + 1) % 4 === seatOf(ann) ? (bSeat + 2) % 4 : (bSeat + 1) % 4 }), "only a left seat can be taken");
+      room.message(cara, { t: "claim", seat: bSeat, name: "Cara" });
+      if (seatOf(cara) !== bSeat || room.d.seats[bSeat].bot || room.d.game.players[bSeat].name !== "Cara") fail("Cara should hold Bea's old seat");
+    }
     steps++;
     const g = room.d.game;
     // Humans answer trade offers.
     if (g.offer && !g.pending.length) {
-      for (const c of [ann, bea]) {
+      for (const c of [ann, bea, cara]) {
+        if (seatOf(c) < 0) continue; // not at the table (left, or not arrived yet)
         const a = respondToOffer(g, seatOf(c), rnd);
         if (a) room.message(c, { t: "act", action: a });
       }
@@ -66,7 +81,7 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
       continue;
     }
     const who = waitingOn(room.d.game)[0];
-    const c = [ann, bea].find((x) => seatOf(x) === who);
+    const c = [ann, bea, cara].find((x) => seatOf(x) === who);
     if (room.d.game.turn && room.d.game.turn.n !== lastTurn) {
       lastTurn = room.d.game.turn.n;
       turnSteps = 0;
@@ -83,7 +98,7 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
     }
     if (!done) fail("human stuck");
     // Privacy: the board and the other human never see a hand.
-    const other = c === ann ? bea : ann;
+    const other = c === ann ? (seatOf(bea) >= 0 ? bea : cara) : ann;
     const sTv = room.snapshotFor(tv, [], online), sOther = room.snapshotFor(other, [], online);
     if (room.d.game.winner === null) {
       if (sTv.view.players.some((p) => p.res !== null)) fail("board sees a hand");
@@ -93,6 +108,15 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
     }
   }
   if (room.d.game.winner === null) fail("no winner in " + steps + " steps");
+  // When the last person leaves, the table closes.
+  const solo = new RoomCore();
+  const dan = { pid: "dan-device-04", role: "player" };
+  solo.hello(dan, "Dan");
+  solo.message(dan, { t: "addBot" });
+  solo.message(dan, { t: "ready", ready: true });
+  solo.message(dan, { t: "start" });
+  solo.message(dan, { t: "leave" });
+  if (solo.d.game !== null || solo.d.seats.length !== 0) fail("a table with only bots should close");
   // Watching players can't act.
   expectError(() => room.message(tv, { t: "act", action: { type: "endTurn" } }), "board can't act");
   room.message(ann, { t: "newGame" });

@@ -62,7 +62,7 @@ const worldReady = import("./world.js").then((m) => (worldMod = m)).catch((e) =>
   console.warn("3D board unavailable", e);
 });
 
-export function createTable(root, { send, role, audio = null }) {
+export function createTable(root, { send, role, audio = null, onLeave = null, myName = () => "" }) {
   let snap = null;
   let world = null;
   const fsBtn = fullscreenButton(); // one button, moved into each redraw (null where unsupported)
@@ -562,6 +562,15 @@ export function createTable(root, { send, role, audio = null }) {
           onclick: () => { audio.setSong(name); draw(); },
         }, t("song." + name)))),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
+      // Leaving: a bot takes over your seat and the game goes on without you.
+      pl && onLeave && view.winner === null && (ui.leaving
+        ? h("div", { class: "leave-confirm" },
+          h("p", {}, t("leave.ask")),
+          h("div", { class: "row" },
+            h("button", { class: "primary", onclick: onLeave }, t("leave.yes")),
+            h("button", { onclick: () => setUI({ leaving: false }) }, t("cancel"))))
+        : h("button", { class: "leave-btn", onclick: () => setUI({ leaving: true }) }, t("leave.game"))),
+      pl && onLeave && view.winner !== null && h("button", { class: "leave-btn", onclick: onLeave }, t("leave.lobby")),
       pl && view.rules.knights && h("p", {}, Object.keys(TRACKS).map((tr) => t("track." + tr) + " " + pl.track[tr]).join(" · ")),
       h("h3", {}, t("log")),
       h("ol", { class: "log-list" }, log.slice().reverse().map((l) => h("li", {}, l))));
@@ -605,6 +614,17 @@ export function createTable(root, { send, role, audio = null }) {
       for (const e of movableShips(view, me)) add("e:" + e, { what: "sail", at: e });
     }
     return out;
+  }
+
+  // ---------- joining a game under way ----------
+  // A seat someone left is held by a bot; a newcomer can take it over from there.
+  function claimBox(s) {
+    const free = s.seats.map((st, i) => [st, i]).filter(([st]) => st.vacated);
+    return h("div", { class: "dock claim-box" },
+      h("p", {}, free.length ? t("claim.ask") : t("claim.watching")),
+      free.length > 0 && h("div", { class: "row wrap" }, free.map(([st, i]) =>
+        h("button", { class: "primary", style: "--pc:" + (st.color || "#888"), onclick: () => send({ t: "claim", seat: i, name: myName() }) },
+          h("span", { class: "pdot" }), " " + t("claim.take", { name: st.name.replace(/ \(bot\)$/, "") })))));
   }
 
   // ---------- your lore / progress cards, always in your hand ----------
@@ -723,7 +743,7 @@ export function createTable(root, { send, role, audio = null }) {
     let sheet = null, sheetTitle = null, closable = true;
     if (ui.sheet === "menu") {
       sheet = menuSheet(view, s); // the menu opens any time, even while the island waits for a pick
-      sheetTitle = t("log");
+      sheetTitle = t("menu");
     } else if (placing) {
       sheet = confirmSheet(view, me, placing.options, placing.free);
       sheetTitle = t("confirm.title");
@@ -777,7 +797,7 @@ export function createTable(root, { send, role, audio = null }) {
         playerStrip(view, s),
         h("div", { class: "hud-top-right" },
           fsBtn,
-          h("button", { class: "icon-btn", "aria-label": t("log"), title: t("log"), onclick: () => setUI({ sheet: ui.sheet === "menu" ? null : "menu", panel: null }) }, "☰"))),
+          h("button", { class: "icon-btn", "aria-label": t("menu"), title: t("menu"), onclick: () => setUI({ sheet: ui.sheet === "menu" ? null : "menu", panel: null, leaving: false }) }, "☰"))),
       longshipBar(view),
       h("div", { class: "banner" + (myTurn || (mode && isPlayer) || (p && isPlayer) ? " mine" : "") },
         diceChips(view),
@@ -791,7 +811,8 @@ export function createTable(root, { send, role, audio = null }) {
         sheet && h("section", { class: "sheet", role: "dialog", "aria-label": sheetTitle || headline },
           (sheetTitle || closable) && h("header", {}, h("h2", {}, sheetTitle || ""), closable && h("button", { class: "icon-btn", "aria-label": t("cancel"), onclick: closeSheet }, "✕")),
           h("div", { class: "sheet-body" }, sheet)),
-        isPlayer && h("div", { class: "dock" }, handCards(view, me), handTiles(view, pl), dockBtns)),
+        isPlayer && h("div", { class: "dock" }, handCards(view, me), handTiles(view, pl), dockBtns),
+        !isPlayer && role === "player" && view.winner === null && claimBox(s)),
     );
 
     root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud));

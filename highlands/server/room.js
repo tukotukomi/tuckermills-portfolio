@@ -125,10 +125,7 @@ export class RoomCore {
         need(lobby && Number.isInteger(i) && i >= 0 && i < d.seats.length, "No such seat");
         need(isHost || i === seat, "Only the host can do that");
         d.seats.splice(i, 1);
-        if (d.host && this.seatOf(d.host) < 0) {
-          const first = d.seats.find((s) => !s.bot);
-          d.host = first ? first.pid : null;
-        }
+        this.fixHost();
         return { events: [] };
       }
       case "start": {
@@ -152,6 +149,37 @@ export class RoomCore {
         d.game = r.state;
         return { events: r.events };
       }
+      // Leaving: in the lobby the seat is simply freed; in a game a bot takes over the seat
+      // (pieces, cards, character and colour stay), so the game carries on.
+      case "leave": {
+        need(seat >= 0, "You're not at this table");
+        if (lobby) d.seats.splice(seat, 1);
+        else {
+          const st = d.seats[seat];
+          const name = st.name.replace(/ \(bot\)$/, "") + " (bot)";
+          d.seats[seat] = { ...st, pid: "bot-left-" + seat + "-" + Date.now(), name, bot: true, ready: true, vacated: true };
+          if (d.game.players[seat]) d.game.players[seat].name = name;
+        }
+        this.fixHost();
+        // Nobody left but bots: close the table rather than let them play on alone.
+        if (!d.seats.some((st) => !st.bot)) {
+          d.seats = [];
+          d.game = null;
+          d.host = null;
+        }
+        return { events: [] };
+      }
+      // Someone joining a game under way takes over a seat a player left.
+      case "claim": {
+        need(!lobby && conn.role === "player" && seat < 0, "Can't take a seat now");
+        const i = msg.seat;
+        need(Number.isInteger(i) && d.seats[i] && d.seats[i].bot && d.seats[i].vacated, "That seat isn't free");
+        const name = cleanName(msg.name, "Player " + (i + 1));
+        d.seats[i] = { pid: conn.pid, name, bot: false, avatar: d.seats[i].avatar, highland: d.seats[i].highland, ready: true };
+        if (d.game.players[i]) d.game.players[i].name = name;
+        this.fixHost();
+        return { events: [] };
+      }
       case "newGame":
         need(isHost && d.game && d.game.winner !== null, "Only after a game ends");
         d.game = null;
@@ -159,6 +187,14 @@ export class RoomCore {
         return { events: [] };
       default:
         need(false, "Unknown message");
+    }
+  }
+
+  // The host is a person at the table; if they've gone, the next person takes over.
+  fixHost() {
+    if (!this.d.host || this.seatOf(this.d.host) < 0) {
+      const first = this.d.seats.find((st) => !st.bot);
+      this.d.host = first ? first.pid : null;
     }
   }
 
@@ -206,6 +242,7 @@ export class RoomCore {
     const seats = d.seats.map((s, i) => ({
       name: s.name, bot: s.bot, online: s.bot || online.has(s.pid),
       avatar: cleanAvatar(s.avatar), highland: !!s.highland, ready: !!(s.bot || s.ready), color: colors[i],
+      vacated: !!s.vacated, // a bot holding a seat someone left: a newcomer may take it over
     }));
     const base = { seats, host: this.seatOf(d.host), you: seat, rules: d.rules };
     if (!d.game) return { t: "lobby", ...base };
