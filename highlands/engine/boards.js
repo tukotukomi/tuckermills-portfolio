@@ -63,33 +63,40 @@ export const SCENARIOS = {
   },
   // The haar (a cold sea fog) lies between two home islands: sail into it to find out
   // what's there. Laid out as the standard fog-islands game; 12 points, no island bonus.
+  // Two rows of open sea part the fog from each home island, so it's reached by ship,
+  // and not by the first road or ship of the game (see tests/fog-gap.js).
   haar: {
     id: "haar", sea: true, vp: 12, harbors: 9, robberOn12: true,
     rows: [
       "S  S  S  S  S  S  S  S  S",
-      "S  H4 H  H  H3 H4 S  F3 S",
-      "S  H  H  H  H  S  F  F  S",
-      "S  S  F  F  S  F  F  S  S",
-      "S  F  F  S  S  F  F  S  S",
+      "S  H4 H  H  H3 H4 S  S  S",
+      "S  H  H  H  H  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S",
+      "S  S  F  F  F  F  F3 F  S",
+      "S  S  F  F  F  F  F3 F  S",
+      "S  S  S  S  S  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S",
       "S  S  S  H  H  H  H3 S  S",
-      "S  S  H3 H  H  H4 S  F3 S",
+      "S  S  H3 H  H  H4 S  S  S",
       "S  S  S  S  S  S  S  S  S",
     ],
     home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
     numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
   },
-  // The Minch in mist: one home shore in the east, fog over the western isles.
+  // The Minch in mist: one home shore in the east, fog over the western isles, a wide
+  // strait of open sea between (no first road or ship reaches the fog: tests/fog-gap.js).
   minch: {
     id: "minch", sea: true, vp: 12, harbors: 9, robberOn12: true,
     rows: [
-      "S  S  S  S  S  S  S  S  S  S",
-      "S  F3 F  S  F  S  H  H  H4 S",
-      "S  F  F  F  S  H  H  H  H3 S",
-      "S  S  F  S  S  H  H  H  H4 S",
-      "S  F  F  S  F  S  H  H  H3 S",
-      "S  F3 F  S  S  H  H3 H4 S  S",
-      "S  S  S  S  S  S  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S  S  S  S",
+      "S  F3 F  S  F  S  S  S  H  H  H4 S",
+      "S  F  F  F  S  S  S  H  H  H  H3 S",
+      "S  S  F  S  S  S  S  H  H  H  H4 S",
+      "S  F  F  S  F  S  S  S  H  H  H3 S",
+      "S  F3 F  S  S  S  S  H  H3 H4 S  S",
+      "S  S  S  S  S  S  S  S  S  S  S  S",
     ],
     home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
