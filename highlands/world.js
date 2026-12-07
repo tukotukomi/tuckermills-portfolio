@@ -42,6 +42,8 @@ const PRIMS = {};
 const prim = (key, make) => (PRIMS[key] ||= make());
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Vector3(), _sc = new THREE.Vector3(), _focus = new THREE.Vector3();
+const _ray = new THREE.Raycaster(), _aim = new THREE.Vector2(), _plane = new THREE.Plane(), _up = new THREE.Vector3(0, 1, 0);
+const FOCUS_Y = 0.1; // where a tapped spot is centred on screen (see focusSpot)
 const _m4 = new THREE.Matrix4(), _nm = new THREE.Matrix3();
 
 class VB {
@@ -1539,8 +1541,8 @@ export function createWorld() {
     placeCamera();
     if (k >= 1) glide = null;
   }
-  // Put a corner or edge ("v:<id>" / "e:<id>") in the upper part of the screen, above
-  // whatever sheet is about to slide up over the bottom.
+  // Bring a tapped corner or edge ("v:<id>" / "e:<id>") to the middle of the open part
+  // of the screen, between the top bar and the sheet about to slide up over the bottom.
   function focusSpot(fullId) {
     let x, z;
     if (fullId[0] === "e") {
@@ -1552,15 +1554,20 @@ export function createWorld() {
       x = p.x;
       z = p.y;
     }
-    // Already in plain view (clear of the top bar, the screen's sides and the sheet that
-    // slides up over the bottom)? Then leave the camera be: players often act on several
-    // spots close together, and a board that jumps on every tap is hard to follow.
-    const s = _focus.set(x, TOP, z).project(camera);
-    if (Math.abs(s.x) < 0.84 && s.y > -0.5 && s.y < 0.76) return;
-    // Points nearer the camera sit lower on screen, so aim a little toward the camera.
-    const k = cam.dist * 0.22 * Math.cos(cam.tilt) + cam.dist * 0.12;
+    // Centre it in the open part of the screen: below the top bar (about the top tenth)
+    // and above the sheet that slides up over the bottom (about the bottom sixth). That
+    // middle sits a little above the screen's own, at FOCUS_Y (in -1..1, up is +).
+    // For a corner, aim at the middle of the building that stands (or will stand) there.
+    if (glide) { cam.x = glide.tx; cam.z = glide.tz; glide = null; placeCamera(); }
+    const y = TOP + (fullId[0] === "v" ? 0.25 : 0.04);
+    camera.updateMatrixWorld();
+    _ray.setFromCamera(_aim.set(0, FOCUS_Y), camera);
+    _plane.set(_up, -y);
+    if (!_ray.ray.intersectPlane(_plane, _focus)) return;
+    // Sliding the camera along the ground slides the whole picture with it, so moving it
+    // by (spot - what's in the middle now) puts the spot exactly in the middle.
     userMoved = true;
-    glideTo(x + Math.sin(cam.yaw) * k, z + Math.cos(cam.yaw) * k);
+    glideTo(cam.x + x - _focus.x, cam.z + z - _focus.z);
   }
 
   function render(time) {
