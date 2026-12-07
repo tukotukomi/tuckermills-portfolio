@@ -44,7 +44,7 @@ export class RoomCore {
 
   // A connection arrived. Takes a free seat while in the lobby (with the character the
   // device last chose).
-  hello(conn, name, avatar) {
+  hello(conn, name, avatar, outfit) {
     this.d.active = Date.now();
     if (conn.role !== "player") return;
     const i = this.seatOf(conn.pid);
@@ -52,8 +52,9 @@ export class RoomCore {
       const seat = this.d.seats[i];
       if (!this.d.game && name) seat.name = cleanName(name, seat.name);
       if (!this.d.game && avatar) seat.avatar = cleanAvatar(avatar, seat.avatar);
+      if (!this.d.game && outfit != null) seat.highland = outfit === "highland";
     } else if (!this.d.game && this.d.seats.length < MAX_SEATS) {
-      this.d.seats.push({ pid: conn.pid, name: cleanName(name, "Player " + (this.d.seats.length + 1)), bot: false, avatar: cleanAvatar(avatar), ready: false });
+      this.d.seats.push({ pid: conn.pid, name: cleanName(name, "Player " + (this.d.seats.length + 1)), bot: false, avatar: cleanAvatar(avatar), highland: outfit === "highland", ready: false });
     }
     if (!this.d.host || this.seatOf(this.d.host) < 0) {
       const first = this.d.seats.find((s) => !s.bot);
@@ -88,6 +89,10 @@ export class RoomCore {
         need(AVATAR_IDS.includes(msg.avatar), "Unknown character");
         d.seats[seat].avatar = msg.avatar;
         return { events: [] };
+      case "setOutfit":
+        need(seat >= 0 && lobby, "Not now");
+        d.seats[seat].highland = msg.outfit === "highland";
+        return { events: [] };
       case "ready":
         need(seat >= 0 && lobby, "Not now");
         d.seats[seat].ready = !!msg.ready;
@@ -112,7 +117,7 @@ export class RoomCore {
         // Bots pick a character nobody at the table has yet, and are always ready.
         const free = AVATAR_IDS.filter((a) => !d.seats.some((st) => st.avatar === a));
         const avatar = (free.length ? free : AVATAR_IDS)[Math.floor(Math.random() * (free.length || AVATAR_IDS.length))];
-        d.seats.push({ pid: "bot" + d.seats.length + "-" + Date.now(), name: name + " (bot)", bot: true, avatar, ready: true });
+        d.seats.push({ pid: "bot" + d.seats.length + "-" + Date.now(), name: name + " (bot)", bot: true, avatar, highland: Math.random() < 0.5, ready: true });
         return { events: [] };
       }
       case "removeSeat": {
@@ -200,7 +205,7 @@ export class RoomCore {
     const colors = pieceColors(d.seats.map((s) => cleanAvatar(s.avatar)));
     const seats = d.seats.map((s, i) => ({
       name: s.name, bot: s.bot, online: s.bot || online.has(s.pid),
-      avatar: cleanAvatar(s.avatar), ready: !!(s.bot || s.ready), color: colors[i],
+      avatar: cleanAvatar(s.avatar), highland: !!s.highland, ready: !!(s.bot || s.ready), color: colors[i],
     }));
     const base = { seats, host: this.seatOf(d.host), you: seat, rules: d.rules };
     if (!d.game) return { t: "lobby", ...base };

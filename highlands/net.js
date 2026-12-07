@@ -22,7 +22,7 @@ export function randomId(n = 16) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function connect({ server, room, role, name, avatar, onMessage, onStatus }) {
+export function connect({ server, room, role, name, avatar, outfit, onMessage, onStatus }) {
   let ws = null, timer = null, ping = null, tries = 0, closed = false;
   const queue = [];
 
@@ -33,6 +33,7 @@ export function connect({ server, room, role, name, avatar, onMessage, onStatus 
       if (name) q.set("name", name);
       const av = typeof avatar === "function" ? avatar() : avatar; // read fresh on every reconnect
       if (av) q.set("avatar", av);
+      if (outfit) q.set("outfit", outfit());
     }
     return `${server}/room/${encodeURIComponent(room)}?${q}`;
   }

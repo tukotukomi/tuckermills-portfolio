@@ -132,7 +132,8 @@ export function createLobbyStage() {
     }
     for (const p of list) {
       let s = slots.get(p.key);
-      if (s && s.avatar !== p.avatar) {
+      const look = p.avatar + (p.highland ? ":highland" : "");
+      if (s && s.look !== look) {
         scene.remove(s.model.group);
         disposeAvatar(s.model);
         s.model = null;
@@ -144,8 +145,8 @@ export function createLobbyStage() {
         slots.set(p.key, s);
       }
       if (!s.model) {
-        s.model = buildAvatar(p.avatar);
-        s.avatar = p.avatar;
+        s.model = buildAvatar(p.avatar, { highland: !!p.highland });
+        s.look = look;
         // They cast shadows on the grass but don't shade themselves (no blotches from
         // their own hair across their faces).
         s.model.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });

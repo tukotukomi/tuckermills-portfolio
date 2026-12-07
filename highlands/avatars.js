@@ -9,6 +9,8 @@
 
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { dressHighland } from "./highland.js";
+import { avatarById } from "./avatar-list.js";
 
 // ---------- from Farm Hop: palette, helpers, toon material ----------
 const RAINBOW = [0xff4b4b, 0xff9a2e, 0xffd93b, 0x5fd35f, 0x46a6ff, 0x9b6bff];
@@ -771,7 +773,11 @@ const BUILDERS = {
   moonbun: buildMoonbun, captain: buildCaptain, pumpking: buildPumpking,
 };
 // A fresh model of one character: { group, inner, tails } (see finishHero above).
-export function buildAvatar(id) {
-  return (BUILDERS[id] || BUILDERS.betty)();
+// With { highland: true } they wear Highland dress in their own tartan (highland.js).
+export function buildAvatar(id, opts = {}) {
+  const key = BUILDERS[id] ? id : "betty";
+  const m = BUILDERS[key]();
+  if (opts.highland) dressHighland(m, avatarById(key), key);
+  return m;
 }
 export { disposeHero as disposeAvatar };

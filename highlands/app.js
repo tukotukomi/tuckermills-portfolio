@@ -14,6 +14,14 @@ applyTheme();
 const NAME_KEY = "highlands.name";
 const AVATAR_KEY = "highlands.avatar";
 const myAvatar = () => avatarById(localStorage.getItem(AVATAR_KEY) || "betty").id;
+const OUTFIT_KEY = "highlands.outfit";
+const myOutfit = () => (localStorage.getItem(OUTFIT_KEY) === "highland" ? "highland" : "everyday");
+// The Highland dress switch, under the character picker.
+function outfitToggle(highland, onToggle) {
+  return h("label", { class: "check outfit-toggle" },
+    h("input", { type: "checkbox", checked: highland, onchange: (e) => onToggle(e.target.checked) }),
+    h("span", {}, t("outfit.highland")));
+}
 const app = document.getElementById("app");
 const statusEl = document.getElementById("status");
 const params = new URLSearchParams(location.search);
@@ -117,7 +125,7 @@ function home() {
     if (asBoard) u.searchParams.set("board", "1");
     location.href = u.toString();
   };
-  const me = () => ({ key: "me", avatar: myAvatar(), name: name.value.trim() || t("you"), ready: null, color: avatarById(myAvatar()).major, me: true });
+  const me = () => ({ key: "me", avatar: myAvatar(), highland: myOutfit() === "highland", name: name.value.trim() || t("you"), ready: null, color: avatarById(myAvatar()).major, me: true });
   const pick = (id) => {
     localStorage.setItem(AVATAR_KEY, id);
     if (name.value.trim()) localStorage.setItem(NAME_KEY, name.value.trim());
@@ -129,7 +137,8 @@ function home() {
     h("section", { class: "card stack stage-card" },
       stageCard([me()]),
       h("h2", {}, t("chooseAvatar")),
-      avatarPicker(myAvatar(), pick)),
+      avatarPicker(myAvatar(), pick),
+      outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); })),
     h("section", { class: "card stack" },
       h("label", { for: "name" }, t("yourName")), name,
       h("button", { class: "primary", onclick: () => go(false) }, t("newTable")),
@@ -188,7 +197,7 @@ function lobby(s) {
   } }, t("copyLink"));
   const allReady = s.seats.every((st) => st.ready);
   const mine = s.you >= 0 ? s.seats[s.you] : null;
-  const people = s.seats.map((st, i) => ({ key: st.name + (st.bot ? ":bot" : ""), avatar: st.avatar, name: st.name, ready: st.ready, color: st.color, me: i === s.you }));
+  const people = s.seats.map((st, i) => ({ key: st.name + (st.bot ? ":bot" : ""), avatar: st.avatar, highland: st.highland, name: st.name, ready: st.ready, color: st.color, me: i === s.you }));
   app.replaceChildren(
     h("header", { class: "bar" }, h("h1", {}, t("title")), themeToggle()),
     h("div", { class: "lobby" + (role === "board" ? " board" : "") },
@@ -198,6 +207,10 @@ function lobby(s) {
         mine && avatarPicker(mine.avatar, (id) => {
           localStorage.setItem(AVATAR_KEY, id);
           net.send({ t: "setAvatar", avatar: id });
+        }),
+        mine && outfitToggle(!!mine.highland, (on) => {
+          localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday");
+          net.send({ t: "setOutfit", outfit: on ? "highland" : "everyday" });
         }),
         mine && h("button", { class: "ready-btn" + (mine.ready ? "" : " primary"), "aria-pressed": String(!!mine.ready),
           onclick: () => net.send({ t: "ready", ready: !mine.ready }) }, mine.ready ? t("unready") : "✓ " + t("readyUp"))),
@@ -255,6 +268,7 @@ else {
     role,
     name: localStorage.getItem(NAME_KEY) || "",
     avatar: myAvatar,
+    outfit: myOutfit,
     onStatus: setStatus,
     onMessage(msg) {
       if (msg.t === "error") {

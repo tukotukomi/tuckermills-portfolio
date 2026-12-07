@@ -501,3 +501,5 @@ button.primary { --sett-band: 8px; }
 .stage-tag { flex-direction: column; gap: 0; padding: 3px 8px; border-radius: 10px; text-align: center; line-height: 1.15; }
 .stage-tag b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
 .stage-tag .st-dot { position: absolute; left: -6px; top: 50%; transform: translateY(-50%); }
+.outfit-toggle { gap: 10px; padding: 6px 2px; }
+.outfit-toggle input { width: 22px; height: 22px; accent-color: var(--oat); }

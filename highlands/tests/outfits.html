@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Highland dress: all characters (test page)</title>
+  <link rel="stylesheet" href="../style.css">
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
+  <style> body { padding: 8px; } #rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; } .lobby-stage { height: 300px; } </style>
+</head>
+<body>
+  <!-- Every Farm Hop character in Highland dress, for checking the outfit's fit.
+       Add ?everyday to see them in their usual clothes. -->
+  <div id="rows"></div>
+  <script type="module">
+    import { createLobbyStage } from "../lobby3d.js";
+    import { AVATARS } from "../avatar-list.js";
+    const highland = !location.search.includes("everyday");
+    // One character per stage, so each fills its frame. ?only=betty,tuko picks some.
+    const only = new URLSearchParams(location.search).get("only");
+    const list = only ? AVATARS.filter((a) => only.split(",").includes(a.id)) : AVATARS;
+    for (const row of list.map((a) => [a])) {
+      const st = createLobbyStage();
+      document.getElementById("rows").append(st.el);
+      st.set(row.map((a) => ({ key: a.id, avatar: a.id, highland, name: a.name, color: a.major, ready: null })));
+    }
+  </script>
+</body>
+</html>
