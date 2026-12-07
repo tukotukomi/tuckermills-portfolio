@@ -479,52 +479,6 @@ function knightModel(owner, level, active) {
     v.cone(0.018, 0.05, -0.07 * s - (active ? 0 : 0.18 * s), (active ? 0.42 : 0.28) * s, 0, level >= 3 ? 0x8a8698 : 0xc9c5d4, 0, 0, lean);
   });
 }
-// The Reiver: a Border raider on a black war horse, rearing, his face masked by a dark
-// scarf under a crested steel bonnet, a crimson cloak streaming behind, a lance raised
-// high with a black pennon and a burning torch: he comes by night and leaves the croft
-// burning. Stands on a dark disc with a blood-red rim, so you spot him on any hex.
-function reiverModel() {
-  return model("reiver", (v) => {
-    const HORSE = 0x1f1a24, HORSE_HI = 0x352c3a, MANE = 0x0f0c12, JACK = 0x3b2a22, STEEL = 0x9aa0b0, CLOAK = 0x9a1424, MASK = 0x241c28, EYE = 0xff3a1a;
-    v.cyl(0.2, 0.21, 0.025, 0, 0.012, 0, 0x7a0f1c); // the disc: a blood-red rim...
-    v.cyl(0.18, 0.18, 0.035, 0, 0.018, 0, 0x1a1420); // ...round a dark middle
-    // The horse, rearing a little (front up, quarters down).
-    v.ball(0.16, 0.085, 0.075, 0, 0.24, 0, HORSE, 0, 0, 0.25);
-    v.ball(0.07, 0.06, 0.07, 0.11, 0.29, 0, HORSE_HI); // its chest
-    v.cap(0.04, 0.12, 0.16, 0.37, 0, HORSE, 0, 0, -0.55); // neck, thrown up
-    v.rbox(0.13, 0.055, 0.06, 0.24, 0.45, 0, HORSE, 0.02, 0, 0, -0.35); // long head
-    for (const z of [-0.02, 0.02]) {
-      v.cone(0.015, 0.05, 0.19, 0.5, z, HORSE, 0, 0, -0.3); // ears laid back
-      v.ball(0.011, 0.011, 0.006, 0.24, 0.47, z * 1.6, EYE); // red eyes
-    }
-    v.rbox(0.03, 0.17, 0.02, 0.12, 0.41, 0, MANE, 0.01, 0, 0, -0.55); // mane
-    v.cap(0.02, 0.15, -0.18, 0.2, 0, MANE, 0, 0, 0.9); // tail, streaming
-    for (const z of [0.045, -0.045]) {
-      v.cyl(0.018, 0.014, 0.19, -0.1, 0.1, z, HORSE); // hind legs, planted
-      v.ball(0.022, 0.014, 0.026, -0.1, 0.01, z, MANE);
-      v.cap(0.017, 0.1, 0.17, 0.2, z, HORSE, 0, 0, 0.9); // fore legs, up and striking
-      v.ball(0.02, 0.014, 0.024, 0.22, 0.15, z, MANE);
-    }
-    // The rider.
-    v.cap(0.06, 0.1, -0.01, 0.41, 0, JACK, 0, 0, 0.15); // his jack of plates
-    for (const z of [0.05, -0.05]) v.cyl(0.02, 0.016, 0.12, 0.01, 0.27, z, MASK, 0, 0, 0.3); // legs astride
-    v.ball(0.045, 0.045, 0.045, 0.0, 0.53, 0, MASK); // head, masked
-    v.rbox(0.012, 0.012, 0.05, 0.044, 0.545, 0, 0xd8d2c0, 0.004); // a slit where his eyes show
-    v.ball(0.065, 0.028, 0.065, 0.0, 0.57, 0, STEEL); // steel bonnet, its brim...
-    v.cone(0.045, 0.05, 0.0, 0.6, 0, STEEL); // ...crown...
-    v.rbox(0.07, 0.025, 0.012, -0.005, 0.625, 0, STEEL, 0.008); // ...and comb
-    v.rbox(0.025, 0.24, 0.17, -0.11, 0.38, 0, CLOAK, 0.02, 0, 0, 0.55); // a crimson cloak, streaming out behind
-    v.rbox(0.02, 0.12, 0.14, -0.2, 0.29, 0, CLOAK, 0.02, 0, 0, 0.95);
-    // A lance raised high with a black pennon...
-    v.cyl(0.008, 0.008, 0.78, 0.04, 0.68, 0.06, 0x5a3a26, 0, 0, -0.25);
-    v.cone(0.017, 0.07, 0.14, 1.09, 0.06, STEEL, 0, 0, -0.25);
-    v.rbox(0.005, 0.07, 0.11, 0.12, 0.98, 0.06, MANE, 0.005, Math.PI / 2, 0, -0.25);
-    // ...and a burning torch in the other hand.
-    v.cyl(0.01, 0.012, 0.16, 0.06, 0.48, -0.07, 0x5a3a26, 0, 0, -0.4);
-    v.ball(0.03, 0.045, 0.03, 0.1, 0.57, -0.07, 0xff7a1a);
-    v.cone(0.02, 0.06, 0.1, 0.62, -0.07, 0xffd23f);
-  });
-}
 function chapmanModel(owner) {
   return model("chapman" + owner, (v) => {
     v.cap(0.04, 0.08, 0, 0.12, 0, pc(owner));
@@ -1395,6 +1349,134 @@ export function createWorld() {
     });
     if (pos.length) mana = points(pos, { aSeed: seed, aKind: kind, aSize: size }, manaMat);
   }
+  // ----- Gloom (the robber): a shade in a mist -----
+  // A dark red and purple mist lies over her whole tile, thick enough to pick out from
+  // anywhere on the island, and in it stands a woman's shade, see-through, her edges lit
+  // crimson and her eyes red. She floats and sways, and always turns to face you.
+  // Three small things in all: a tinted hex, one point cloud for the mist, one mesh for her.
+  const gloom = new THREE.Group();
+  gloom.visible = false;
+  scene.add(gloom);
+  const gloomTint = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 0.01, 6),
+    new THREE.MeshBasicMaterial({ color: 0x2a0a30, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
+  gloomTint.position.y = TOP + 0.012;
+  gloomTint.renderOrder = 20;
+  gloomTint.layers.set(GLOW_LAYER);
+  gloom.add(gloomTint);
+  const gloomMist = (() => {
+    const r = seeded("gloom"), pos = [], seed = [], size = [];
+    for (let i = 0; i < 44; i++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.78;
+      pos.push(Math.cos(a) * d, TOP + 0.05 + r() * 0.28, Math.sin(a) * d);
+      seed.push(r());
+      size.push(0.42 + r() * 0.4);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1));
+    g.setAttribute("aSize", new THREE.Float32BufferAttribute(size, 1));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: lifeTime, uScale: lifeScale, uNight: glowMat.uniforms.uNight },
+      vertexShader: `
+        uniform float uTime, uScale;
+        attribute float aSeed, aSize;
+        varying float vMix;
+        void main() {
+          vec3 p = position;
+          p.x += sin(uTime * 0.25 + aSeed * 20.0) * 0.08;
+          p.z += cos(uTime * 0.2 + aSeed * 13.0) * 0.08;
+          p.y += sin(uTime * 0.4 + aSeed * 7.0) * 0.03;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSize * (0.9 + 0.1 * sin(uTime * 0.5 + aSeed * 9.0)) * uScale / -mv.z;
+          vMix = fract(aSeed * 3.7);
+        }`,
+      fragmentShader: `
+        uniform float uNight;
+        varying float vMix;
+        void main() {
+          float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)) * 0.6;
+          if (a < 0.01) discard;
+          vec3 dark = mix(vec3(0.22, 0.06, 0.3), vec3(0.42, 0.05, 0.14), vMix);
+          vec3 lit = mix(vec3(0.45, 0.12, 0.6), vec3(0.75, 0.1, 0.25), vMix); // by night the mist glows faintly, so it still shows
+          gl_FragColor = vec4(mix(dark, lit, uNight * 0.7), a);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false, fog: false,
+    }));
+    m.frustumCulled = false;
+    m.renderOrder = 22;
+    m.layers.set(GLOW_LAYER);
+    gloom.add(m);
+    return m;
+  })();
+  const gloomFig = (() => {
+    const v = new VB(0.8);
+    const ROBE = 0x5a2272, ROBE_2 = 0x74307e, CRIMSON = 0xb01c48, FACE = 0xc0b0d4, EYE = 0xff2a4a;
+    v.cone(0.17, 0.5, 0, 0.32, 0, ROBE); // her gown, trailing away to nothing
+    for (let i = 0; i < 7; i++) { // its hem in wisps
+      const a = (i / 7) * Math.PI * 2;
+      v.cone(0.04, 0.16, Math.cos(a) * 0.13, 0.04, Math.sin(a) * 0.13, ROBE_2, Math.PI, 0, 0);
+    }
+    v.ball(0.085, 0.12, 0.07, 0, 0.58, 0, ROBE); // her body
+    v.ball(0.09, 0.02, 0.075, 0, 0.5, 0, CRIMSON); // a sash
+    v.ball(0.115, 0.04, 0.085, 0, 0.66, 0, CRIMSON); // a shawl over her shoulders
+    for (const s of [-1, 1]) { // her arms, reaching out to you, and her pale hands
+      v.cap(0.02, 0.16, s * 0.11, 0.6, 0.09, ROBE_2, 1.25, 0, s * 0.25);
+      v.ball(0.025, 0.02, 0.03, s * 0.125, 0.585, 0.19, FACE);
+      v.rbox(0.03, 0.3, 0.02, s * 0.06, 0.6, -0.03, CRIMSON, 0.01, 0, 0, s * 0.08); // long hair, falling from the hood
+    }
+    v.ball(0.05, 0.06, 0.05, 0, 0.77, 0.02, FACE); // her face...
+    v.ball(0.075, 0.085, 0.07, 0, 0.79, -0.015, ROBE_2); // ...deep in a hood
+    for (const s of [-1, 1]) v.ball(0.016, 0.01, 0.008, s * 0.021, 0.785, 0.068, EYE); // red eyes
+    const m = new THREE.Mesh(v.geometry(), new THREE.ShaderMaterial({
+      uniforms: { uTime: lifeTime },
+      vertexShader: `
+        varying vec3 vC, vN, vV;
+        varying float vY;
+        void main() {
+          vC = color;
+          vY = position.y;
+          vN = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vC, vN, vV;
+        varying float vY;
+        void main() {
+          float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+          float eye = step(0.95, vC.r);
+          vec3 col = mix(vC * 1.5 + vec3(0.85, 0.06, 0.16) * rim * 1.3, vec3(1.0, 0.35, 0.45), eye);
+          float a = (0.72 + 0.28 * rim) * smoothstep(0.0, 0.16, vY) * (0.85 + 0.15 * sin(uTime * 2.0 + vY * 12.0));
+          gl_FragColor = vec4(col, max(a, eye));
+          #include <colorspace_fragment>
+        }`,
+      vertexColors: true, transparent: true, fog: false,
+    }));
+    m.frustumCulled = false;
+    m.renderOrder = 23; // over the mist, so her shape always shows through it
+    m.layers.set(GLOW_LAYER); // no ink outline: she has no hard edges
+    m.scale.setScalar(0.85);
+    gloom.add(m);
+    return m;
+  })();
+  function placeGloom(key) {
+    gloom.visible = !!key;
+    if (!key) return;
+    const c = hexToPixel(...Object.values(splitKey(key)));
+    gloom.position.set(c.x, 0, c.y);
+  }
+  function stepGloom(tt) {
+    if (!gloom.visible) return;
+    // On your side of the number sign and off to its right (so it never hides her),
+    // facing you, drifting up and down.
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+    gloomFig.position.set(s * 0.3 + c * 0.38, TOP + 0.06 + Math.sin(tt * 1.3) * 0.035, c * 0.3 - s * 0.38);
+    gloomFig.rotation.set(0, cam.yaw + Math.sin(tt * 0.6) * 0.15, Math.sin(tt * 0.9) * 0.04);
+  }
   const flagGeo = new THREE.BoxGeometry(0.13, 0.08, 0.012, 3, 1, 1).translate(0.067, 0, 0);
   const flagMat = vivid(toon({ fog: false, emissive: 0x2a2a2a }));
   let smoke = null, glows = null, flags = null, flagAt = [];
@@ -1790,10 +1872,7 @@ export function createWorld() {
       const p = cornerToPixel(id);
       put("k" + id + k.level, knightModel(k.owner, k.level, k.active), p.x, TOP, p.y, 0.6);
     }
-    if (view.board.robber) {
-      const c = hexToPixel(...Object.values(splitKey(view.board.robber)));
-      vb.merge(reiverModel(), c.x + 0.05, TOP, c.y + 0.34, -0.8, 1.7); // big and dark, three-quarters on, charging at you
-    }
+    placeGloom(view.board.robber); // Gloom is drawn apart, in her mist (see "Gloom")
     if (view.board.pirate) {
       const c = hexToPixel(...Object.values(splitKey(view.board.pirate)));
       vb.merge(shipModel(-1, true), c.x, SEA_Y, c.y, 0.5, 1.6);
@@ -2075,6 +2154,7 @@ export function createWorld() {
     horizon.scale.setScalar((scene.fog.near + 0.5 * (scene.fog.far - scene.fog.near)) / 46);
     stepFarShip(tt);
     stepSky();
+    stepGloom(tt);
     waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);

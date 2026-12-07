@@ -520,7 +520,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     };
     const awards = (p, i, words) => [
       view.awards.road === i && h("span", { class: "paward", title: t("award.road") }, "🛤", words && " " + t("award.road")),
-      view.awards.army === i && h("span", { class: "paward", title: t("award.army") }, "⚔", words && " " + t("award.army")),
+      view.awards.army === i && h("span", { class: "paward", title: t("award.army") }, "✦", words && " " + t("award.army")),
       p.defender > 0 && h("span", { class: "paward", title: t("defender") }, "🛡" + (p.defender > 1 ? p.defender : ""), words && " " + t("defender")),
     ];
     const chip = (p, i) => h("li", {
@@ -539,7 +539,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
             view.rules.knights
               ? h("span", { class: "pmore", title: t("cards.progress") + ": " + count(p.progress) }, "📜 " + count(p.progress))
               : h("span", { class: "pmore", title: t("cards.dev") + ": " + count(p.dev) }, "🃏 " + count(p.dev)),
-            !view.rules.knights && p.army > 0 && h("span", { class: "pmore", title: t("dev.knight") + ": " + p.army }, "⚔ " + p.army)),
+            !view.rules.knights && p.army > 0 && h("span", { class: "pmore", title: t("dev.knight") + ": " + p.army }, "✦ " + p.army)),
           h("div", { class: "pawards" }, awards(p, i, true)))
         : [
           h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),

@@ -199,13 +199,15 @@ export function renderBoard(view, { select = null, highlightHex = null } = {}) {
     figures.append(g);
   }
 
-  // The Reiver, the Black Birlinn, the Chapman.
+  // Gloom (in her mist), the Black Birlinn, the Chapman.
   if (view.board.robber) {
     const h = T.hexMap.get(view.board.robber), c = hexToPixel(h.q, h.r);
     const g = el("g", { class: "reiver" },
-      el("path", { d: `M${c.x - 0.16},${c.y + 0.5} L${c.x - 0.1},${c.y + 0.16} L${c.x + 0.1},${c.y + 0.16} L${c.x + 0.16},${c.y + 0.5} Z`, fill: "#2b2236" }),
-      el("circle", { cx: c.x, cy: c.y + 0.1, r: 0.09, fill: "#2b2236" }),
-      el("path", { d: `M${c.x - 0.13},${c.y + 0.06} q0.13,-0.16 0.26,0`, fill: "#8b9096" }),
+      el("ellipse", { cx: c.x, cy: c.y + 0.1, rx: 0.62, ry: 0.42, fill: "#4a1450", opacity: 0.55 }), // the mist
+      el("path", { d: `M${c.x - 0.15},${c.y + 0.5} q0.05,-0.08 0.1,0 q0.05,-0.08 0.1,0 q0.05,-0.08 0.1,0 L${c.x + 0.1},${c.y + 0.16} L${c.x - 0.1},${c.y + 0.16} Z`, fill: "#74307e", opacity: 0.85 }), // her gown, in wisps
+      el("circle", { cx: c.x, cy: c.y + 0.08, r: 0.1, fill: "#5a2272" }), // her hood
+      el("circle", { cx: c.x - 0.035, cy: c.y + 0.09, r: 0.018, fill: "#ff2a4a" }), // red eyes
+      el("circle", { cx: c.x + 0.035, cy: c.y + 0.09, r: 0.018, fill: "#ff2a4a" }),
     );
     const title = el("title");
     title.textContent = t("reiver");

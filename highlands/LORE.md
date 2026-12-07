@@ -14,7 +14,7 @@ names below (from the language files).
 
 | Theme | History it draws on |
 |---|---|
-| The **Reiver** (the robber) | The Border reivers raided both sides of the Anglo-Scottish border from the late 13th to the early 17th century, lifting cattle and goods. A protection payment to them was "black mail" (Scots *mail* = rent or payment); Scotland made paying it a capital crime in 1567. "Border reiver" as a phrase is Walter Scott's (*Minstrelsy of the Scottish Border*). |
+| **Gloom** (the robber) | Our own: a woman's shade, dark red and purple, half-seen in a mist that shrouds the tile she stands on. The fantasy side of the "Hearth": where Gloom lies, the hearth-light can't reach and nothing grows. She is driven off by Clerics bearing light, not by swords. (Before Gloom the robber was the Reiver, after the Border reivers; "black mail" in the Black Rent card still comes from them.) |
 | **Black Rent** / **Blackmail** cards | The same protection-rent idea: every player must pay you. |
 | **Towers** (cities) and **Barmkins** (city walls) | Border tower houses and smaller *peel* towers (mid-14th century to about 1600), and the *barmkin*, the walled yard round them. A 1535 Act of James V told landed men on the Border to build "a sufficient barmkin". Small farmers built *bastle* houses: thick walls, cattle on the ground floor. |
 | **Crofts** (settlements) | Small Highland holdings; blackhouses with dry-stone walls and turf-and-thatch roofs. |
@@ -42,20 +42,20 @@ names below (from the language files).
 | `glen` | Glen (sheep pasture) | Wool | Tweed |
 | `rigs` | Mana Wells (glowing blue pools and small carved fountains: the hearth-magic of the land, drawn like water from a holy well; code key stays `oats`) | Mana | — |
 | `crags` | Amethyst Crags (grey crags split open on clusters of violet crystal; code key stays `stone`) | Amethyst | Silver |
-| `moor` | Heather Moor (gives nothing; the Reiver starts here) | — | — |
+| `moor` | Heather Moor (gives nothing; Gloom starts here) | — | — |
 | `gold` | Gold Burn (you choose any resource) | any | — |
 | `sea` | Sea | — | — |
 
 ### Pieces
-Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Kern / Redshank / Galloglass (knights) · the Reiver · the Black Birlinn · the Chapman (the merchant: a travelling Scots pedlar)
+Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Kern / Redshank / Galloglass (knights) · Gloom · the Black Birlinn · the Chapman (the merchant: a travelling Scots pedlar)
 
 ### Awards
-Longest Drove (longest road/route, 2 VP) · Strongest Clan (largest army, 2 VP) · Shield of the Glens (beating off the longships, 1 VP each) · Seat of Learning / Merchant Burgh / Clan Seat (the three metropolis awards, +2 VP each)
+Longest Drove (longest road/route, 2 VP) · Brightest Light (largest army: most Clerics played, 2 VP) · Shield of the Glens (beating off the longships, 1 VP each) · Seat of Learning / Merchant Burgh / Clan Seat (the three metropolis awards, +2 VP each)
 
 ### Lore cards (development deck: base and sea rules)
 | Code | Name | Effect |
 |---|---|---|
-| `knight` | Hired Swords | Move the Reiver (or the Black Birlinn) and rob; counts toward Strongest Clan |
+| `knight` | Clerics | Drive Gloom off with light: move her (or the Black Birlinn) and take a card; counts toward Brightest Light |
 | `vp` | Standing Stones, Broch, Kirk, Ceilidh Hall, Market Cross | 1 VP, kept hidden |
 | `roads` | Drovers' Gathering | Build 2 roads/birlinns free |
 | `plenty` | Good Harvest | Take any 2 resources |
@@ -92,7 +92,7 @@ wording are ours. Code key in brackets.
 **Clan (Council & Clan), 18 cards**
 | Name | Key | × | Effect |
 |---|---|---|---|
-| Reiver Raid | `robberAll` | 2 | Move the Reiver (only after the longships first land); rob 1 card from each player there |
+| Gloomfall | `robberAll` | 2 | Move Gloom (only after the longships first land); take 1 card from each player beside her |
 | The Covenant | `vpClan` | 1 | 1 VP, shown at once |
 | Turncoat | `deserter` | 2 | An opponent removes a knight of their choice; you may place one of the same rank and state (a kern if you have none of that rank; a galloglass needs no Fortress here) |
 | Sheriff's Writ | `removeRoad` | 2 | Remove any open road/birlinn; if it was yours you may rebuild it elsewhere free |
@@ -120,7 +120,8 @@ cards go under their deck.
 - Palette: heather purple, peat brown, loch slate-blue, lichen green, oat gold, limewash white. Tartan only in **our own setts**: no registered clan tartans.
 - Ornament: Pictish-stone and Insular knotwork *in the style of*, drawn fresh (no traced museum pieces).
 - Characters (player portraits): a drover with collie, a crofter woman at the quern, a piper, a galloglass with an axe, a Hebridean birlinn steersman, an Ulster linen weaver, a Presbyterian minister, a herring girl.
-- Reiver: steel bonnet, jack (padded coat), lance, on a hobby (small Border horse).
+- Clerics: hooded, face hidden in shadow; robe and hood patterned all over in blue and white with sun and mana pictures (straight-rayed suns, mana orbs, drops, waves). The hood is blue, never plain white, so they can never be mistaken for the KKK. No writing and no runes: real runes are letters, and several (algiz, sowilo, tiwaz) are used as extremist symbols. Suns keep straight rays, never bent or hooked. They hold their lantern out low before them.
+- Gloom: a hooded woman's shade, see-through, edges lit crimson, red eyes, gown trailing into wisps; in a drifting red-and-purple mist over her whole tile (glowing faintly at night). Not too frightening: ominous, not gory.
 - Longships: dragon prows, striped sails, coming over a grey sea; the track ends at a beach with a burning beacon.
 - Birlinns: single square sail, high stem and stern posts, oars; the Black Birlinn has a black sail.
 

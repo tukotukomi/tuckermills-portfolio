@@ -410,20 +410,54 @@ export function createAudio() {
       const t = ctx.currentTime;
       thump(t, d, { vol: 0.12, from: 230, to: 170, dur: 0.14 });
     },
-    // The Reiver rides: a snare roll and a short battle phrase on the pipes, pitched low.
+    // Gloom drifts in (the robber moves): a cold wind rising and falling, and over it a
+    // woman's wordless wail that climbs, then sinks away, with a hollow voice a fifth below.
+    // (Still called reiver(): the Reiver was the robber before Gloom.)
     reiver() {
       const d = fx(); if (!d) return;
       const t = ctx.currentTime;
-      duck(2.2);
-      for (let i = 0; i < 14; i++) burst(t + i * 0.04 * (1 - i / 30), d, { vol: 0.07 + i * 0.006, dur: 0.05, freq: 1800, q: 0.7 });
-      const c = makeChanter(d, 0.13), dr = makeDrones(d, 0.05);
-      dr.level(1, t, 0.05);
-      // An octave below the chanter's own range, so a run of sevens doesn't shrill.
-      [[69, 0.5], [67, 0.72], [64, 0.86], [69, 1.0], [57, 1.25]].forEach(([m, k]) => (k === 0.5 ? c.note(m, t + k) : c.grace(m, t + k, -12)));
-      c.level(1, t + 0.48, 0.02);
-      c.stop(t + 1.9);
-      dr.stop(t + 1.9);
-      thump(t + 0.5, d, { vol: 0.4 });
+      duck(2.6);
+      // The wind: looped noise through a slowly sweeping band.
+      const n = ctx.createBufferSource(), nf = ctx.createBiquadFilter(), ng = ctx.createGain();
+      n.buffer = noiseBuf();
+      n.loop = true;
+      nf.type = "bandpass"; nf.Q.value = 0.7;
+      nf.frequency.setValueAtTime(380, t);
+      nf.frequency.linearRampToValueAtTime(950, t + 1.1);
+      nf.frequency.linearRampToValueAtTime(300, t + 2.6);
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.linearRampToValueAtTime(0.07, t + 0.9);
+      ng.gain.linearRampToValueAtTime(0.0001, t + 2.7);
+      n.connect(nf).connect(ng).connect(d);
+      n.start(t);
+      n.stop(t + 2.8);
+      // The wail: a sine and a soft triangle, a little apart, with a slow tremble.
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      lp.type = "lowpass"; lp.frequency.value = 2200;
+      g.gain.setValueAtTime(0.0001, t + 0.2);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.6);
+      g.gain.setValueAtTime(0.06, t + 1.4);
+      g.gain.linearRampToValueAtTime(0.0001, t + 2.6);
+      lp.connect(g).connect(d);
+      const lfo = ctx.createOscillator(), depth = ctx.createGain();
+      lfo.frequency.value = 5.2; depth.gain.value = 7;
+      lfo.connect(depth);
+      for (const [type, m, vol] of [["sine", 74, 1], ["triangle", 74.1, 0.5], ["sine", 67, 0.45]]) {
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(hz(m - 2), t + 0.2);
+        o.frequency.linearRampToValueAtTime(hz(m + 3), t + 0.9); // up...
+        o.frequency.linearRampToValueAtTime(hz(m + 1), t + 1.4);
+        o.frequency.linearRampToValueAtTime(hz(m - 7), t + 2.6); // ...and sinking away
+        depth.connect(o.frequency);
+        og.gain.value = vol;
+        o.connect(og).connect(lp);
+        o.start(t + 0.2);
+        o.stop(t + 2.7);
+      }
+      lfo.start(t + 0.2);
+      lfo.stop(t + 2.7);
+      thump(t + 0.15, d, { vol: 0.25, from: 70, to: 35, dur: 0.9 }); // a low, cold thud as she arrives
     },
     // The longships move one closer: a low horn.
     longships() {

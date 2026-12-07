@@ -7,18 +7,61 @@
 let skies = 0;
 const sky = (a, b) => { const id = "cardsky" + skies++; return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="200" height="120" fill="url(#${id})"/>`; };
 const hills = (c1, c2) => `<path d="M0 82 Q40 58 80 74 T160 66 T200 72 V120 H0Z" fill="${c1}"/><path d="M0 96 Q50 80 100 92 T200 88 V120 H0Z" fill="${c2}"/>`;
+// Little sun-and-mana pictures (no letters, no runes) for the patterns on the Clerics'
+// robes, each about 3 x 6, placed at [x, y, which] (the top-left of its box):
+// 0 a sun with straight rays, 1 a mana orb with a wave inside, 2 a mana drop,
+// 3 a small sun: a dot in a ring. Suns' rays stay straight, never bent or hooked.
+const MOTIFS = [
+  (x, y) => `<circle cx="${x}" cy="${y}" r="1"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4, c = Math.cos(a), sn = Math.sin(a); return `<path d="M${(x + c * 1.6).toFixed(2)} ${(y + sn * 1.6).toFixed(2)}L${(x + c * 2.4).toFixed(2)} ${(y + sn * 2.4).toFixed(2)}"/>`; }).join(""),
+  (x, y) => `<circle cx="${x}" cy="${y}" r="1.9"/><path d="M${x - 1.5} ${y + 0.3}q0.75 -0.7 1.5 0t1.5 0"/>`,
+  (x, y) => `<path d="M${x} ${y - 2.2}c1 1.3 1.6 2.2 1.6 2.9a1.6 1.6 0 0 1-3.2 0c0-.7.6-1.6 1.6-2.9z"/>`,
+  (x, y) => `<circle cx="${x}" cy="${y}" r="1.7"/><circle cx="${x}" cy="${y}" r="0.5" fill="currentColor"/>`,
+];
+const motifs = (at, color, s = 0.85) => `<g fill="none" stroke="${color}" color="${color}" stroke-width="${(0.8 / s).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round">${at.map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${s})">${MOTIFS[k % MOTIFS.length](1.5, 3)}</g>`).join("")}</g>`;
 const svg = (body) => `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
 
 export const CARD_ART = {
-  // Hired Swords: two claymores crossed behind a studded targe, on a misty hillside.
-  knight: svg(`${sky("#8fb4d8", "#e8e0f0")}${hills("#7d9a6a", "#5d7d4e")}
-    <g stroke="#2b1d33" stroke-width="2.5" stroke-linejoin="round">
-      <path d="M62 22 L132 98" stroke-width="7" stroke="#c9ccd6"/><path d="M138 22 L68 98" stroke-width="7" stroke="#c9ccd6"/>
-      <path d="M118 80 L128 70 M82 80 L72 70" stroke-width="5" stroke="#8a6a3a"/>
-      <circle cx="100" cy="64" r="26" fill="#8a5a33"/><circle cx="100" cy="64" r="20" fill="none" stroke="#e3c27a" stroke-width="2"/>
-      <circle cx="100" cy="64" r="6" fill="#c9ccd6"/>
+  // Clerics: a hooded cleric on a dark hillside, face hidden in the hood, holding a
+  // lantern out low before them, its clear light driving Gloom's red-and-purple mist back
+  // off the glen. Robe and hood are worked all over in suns and mana, blue on white and white on
+  // blue (the hood is blue, never plain white).
+  knight: (() => {
+    const clip = "clr" + skies++;
+    const ROBE = "M52 118 Q57 88 62 68 Q68 60 76 60 Q86 62 90 70 Q95 92 100 118Z";
+    const HOOD = "M60 58 Q58 34 74 30 Q90 32 88 56 Q84 66 74 66 Q64 66 60 58Z";
+    // Rows of suns and mana: along the hem, up the front, and over the hood.
+    const hem = Array.from({ length: 9 }, (_, i) => [54 + i * 5, 108, i % 2]);
+    const front = Array.from({ length: 5 }, (_, i) => [73, 68 + i * 7.5, [1, 0, 2, 3, 1][i]]);
+    const hood = [[62, 46, 3], [64, 38, 2], [70, 33, 3], [78, 33, 3], [84, 38, 2], [85, 46, 3]];
+    return svg(`${sky("#2a1c3e", "#6a4a72")}${hills("#3e4a52", "#2c363e")}
+    <path d="M200 30 Q170 40 168 60 Q150 58 146 76 Q130 80 134 100 L200 120Z" fill="#5a1a3e" opacity=".75"/>
+    <path d="M200 46 Q180 52 178 68 Q164 70 160 86 Q150 92 156 120 H200Z" fill="#3a1046" opacity=".85"/>
+    <g fill="#e4f2ff">${[0.26, 0.16, 0.1].map((o, i) => `<circle cx="116" cy="97" r="${58 - i * 17}" opacity="${o}"/>`).join("")}</g>
+    <defs><clipPath id="${clip}"><path d="${ROBE}"/></clipPath></defs>
+    <path d="${ROBE}" fill="#f4f6fa"/>
+    <g clip-path="url(#${clip})">
+      <rect x="40" y="103" width="70" height="16" fill="#2f6fd0"/><rect x="69" y="60" width="13" height="50" fill="#2f6fd0"/>
+      <path d="M40 100.5 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0 q1.5 -2 3 0 t3 0" fill="none" stroke="#2f6fd0" stroke-width="1.2"/>
+      ${motifs(hem, "#f4f6fa")}${motifs(front, "#f4f6fa")}
+      ${motifs([[60, 84, 0], [87, 82, 2], [62, 74, 2], [85, 94, 0]], "#2f6fd0", 0.7)}
     </g>
-    <g fill="#e3c27a">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<circle cx="${100 + Math.cos(i * 0.785) * 14}" cy="${64 + Math.sin(i * 0.785) * 14}" r="2.2"/>`).join("")}</g>`),
+    <path d="${ROBE}" fill="none" stroke="#2b1d33" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M86 72 Q98 82 112 86" fill="none" stroke="#2b1d33" stroke-width="11" stroke-linecap="round"/>
+    <path d="M86 72 Q98 82 112 86" fill="none" stroke="#f4f6fa" stroke-width="7" stroke-linecap="round"/>
+    <path d="M106 83.5 L111 85.5" fill="none" stroke="#2f6fd0" stroke-width="7"/>
+    <path d="${HOOD}" fill="#2f6fd0" stroke="#2b1d33" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M64 58 Q63 42 74 40 Q86 42 85 56" fill="none" stroke="#f4f6fa" stroke-width="1.2"/>
+    ${motifs(hood, "#f4f6fa", 0.62)}
+    <ellipse cx="75" cy="52" rx="8" ry="9.5" fill="#1e1828" stroke="#2b1d33" stroke-width="2"/>
+    <circle cx="72" cy="52" r="1.2" fill="#cfe4ff"/><circle cx="78" cy="52" r="1.2" fill="#cfe4ff"/>
+    <g stroke="#2b1d33" stroke-width="2" stroke-linejoin="round">
+      <circle cx="114" cy="86" r="3" fill="#f4f6fa"/>
+      <path d="M115 88 V91" fill="none"/>
+      <path d="M109 91 H121 L119 105 H111Z" fill="#f4fbff" stroke-width="2.2"/>
+      <path d="M109 91 H121 M111 105 H119 M115 91 V105" fill="none" stroke="#2f6fd0" stroke-width="1.4"/>
+    </g>
+    <circle cx="115" cy="98" r="3.5" fill="#ffffff"/>`);
+  })(),
   // Standing Stones: a ring of old stones on the machair at dusk.
   vp: svg(`${sky("#4b4580", "#f0b88a")}<circle cx="150" cy="40" r="14" fill="#ffe7a8"/>${hills("#6f7f5a", "#4f6243")}
     <g fill="#9a96a8" stroke="#2b1d33" stroke-width="2.5" stroke-linejoin="round">
