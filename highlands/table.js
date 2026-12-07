@@ -7,7 +7,7 @@
 import { renderBoard, PLAYER_COLORS, setPlayerColors } from "./board.js";
 import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
-import { ICONS } from "./icons.js";
+import { iconFor, iconStyle, setIconStyle, ICON_STYLES } from "./icons.js";
 import { CARD_ART } from "./cardart.js";
 import { fullscreenButton } from "./fullscreen.js";
 import { hexKey, hexCorners } from "./engine/hex.js";
@@ -37,7 +37,7 @@ const cardName = (k) => t(RES.includes(k) ? "res." + k : "comm." + k);
 // A card's icon; its name is the hover title and what screen readers say.
 function ricon(k) {
   const el = h("span", { class: "ricon", role: "img", "aria-label": cardName(k), title: cardName(k) });
-  el.innerHTML = ICONS[k] || "";
+  el.innerHTML = iconFor(k);
   return el;
 }
 function chips(bag) {
@@ -577,7 +577,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     // An icon and a count; the name is spoken by screen readers and shown on hover.
     const tile = (k, n) => {
       const icon = h("span", { class: "ticon" });
-      icon.innerHTML = ICONS[k];
+      icon.innerHTML = iconFor(k);
       return h("div", { class: "tile c-" + k + (n ? "" : " empty"), title: cardName(k), role: "img", "aria-label": n + " " + cardName(k) }, icon, h("b", {}, String(n)));
     };
     return h("div", { class: "hand-tiles" },
@@ -585,6 +585,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       view.rules.knights && COMM.map((c) => tile(c, pl.comm[c])));
   }
 
+  // A peek at an icon style: timber and oats as that style draws them.
+  function stylePeek(name) {
+    const el = h("span", { class: "style-peek", "aria-hidden": "true" });
+    el.innerHTML = iconFor("timber", name) + iconFor("oats", name);
+    return el;
+  }
   function menuSheet(view, s) {
     const me = s.you, pl = me >= 0 ? view.players[me] : null;
     const theme = getTheme();
@@ -607,6 +613,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           "aria-checked": String((audio.prefs.song || "pipes") === name),
           onclick: () => { audio.setSong(name); draw(); },
         }, t("song." + name)))),
+      h("div", { class: "row", role: "radiogroup", "aria-label": t("icons") },
+        h("span", {}, t("icons") + ":"),
+        ICON_STYLES.map((name) => h("button", {
+          class: "small icon-style" + (iconStyle() === name ? " on" : ""), role: "radio", "aria-checked": String(iconStyle() === name),
+          onclick: () => { setIconStyle(name); draw(); },
+        }, stylePeek(name), t("icons." + name)))),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
       code && h("p", { class: "code-show" }, h("small", {}, t("code.table")), h("b", {}, code)),
       // Leaving: a bot takes over your seat and the game goes on without you.
@@ -1006,7 +1018,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   function launch({ from, to, k }, delay, i = 0) {
     const el = document.createElement("div");
     el.className = "fly-card" + (k ? " c-" + k : " secret");
-    if (k && ICONS[k]) el.innerHTML = ICONS[k];
+    if (k && iconFor(k)) el.innerHTML = iconFor(k);
     else el.textContent = "?";
     el.setAttribute("aria-hidden", "true");
     document.body.append(el);

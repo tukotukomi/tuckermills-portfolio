@@ -32,3 +32,38 @@ export const ICONS = {
   silver: s(`<circle cx="12" cy="12" r="8" fill="#d4dbe2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke-width="1"/>
     <path d="M12 8.5v7M10 10l2-1.5 2 1.5" fill="none" stroke-width="1.2"/>`),
 };
+
+// Style 2, "tiles": each resource a tile in a vivid take on its land's colour, with the
+// shape cut out of it in cream. Only the five resources; commodities keep their icons.
+const CUT = "#fffaf0";
+const tile = (bg, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="5.5" fill="${bg}" stroke="${INK}" stroke-width="1.3"/>${body}</svg>`;
+export const TILE_ICONS = {
+  // Timber (pine green): a pile of log ends, rings showing
+  timber: tile("#14b63a", `<g fill="${CUT}"><circle cx="8.3" cy="15.6" r="3.4"/><circle cx="15.7" cy="15.6" r="3.4"/><circle cx="12" cy="9.2" r="3.4"/></g>
+    <g fill="#14b63a"><circle cx="8.3" cy="15.6" r="1.1"/><circle cx="15.7" cy="15.6" r="1.1"/><circle cx="12" cy="9.2" r="1.1"/></g>`),
+  // Turf (peat brown): cut peats, stacked
+  turf: tile("#a8501a", `<g fill="${CUT}"><rect x="3.8" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="12.6" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="8.2" y="7.4" width="7.6" height="5" rx="1.2"/></g>`),
+  // Wool (glen green): a fleece
+  wool: tile("#8fd81e", `<path fill="${CUT}" d="M6.6 17.4c-2.4 0-3.2-2.8-1.3-4-.5-2.2 1.9-3.9 3.7-2.5.6-2.4 4.1-2.8 5-.6 1.9-1.3 4.3.3 3.7 2.4 2 .6 1.9 4.6-.5 4.7z"/>`),
+  // Oats (rig gold): a tied sheaf
+  oats: tile("#ffb514", `<g fill="none" stroke="${CUT}" stroke-width="1.7" stroke-linecap="round"><path d="M12 19.5V10.5M9 19.5l3-7M15 19.5l-3-7"/></g>
+    <g fill="${CUT}"><ellipse cx="12" cy="6.8" rx="1.9" ry="3"/><ellipse cx="8.2" cy="9" rx="1.6" ry="2.7" transform="rotate(-25 8.2 9)"/><ellipse cx="15.8" cy="9" rx="1.6" ry="2.7" transform="rotate(25 15.8 9)"/></g>
+    <rect x="9.3" y="14.3" width="5.4" height="1.8" rx=".9" fill="#ffb514"/>`),
+  // Stone (crag grey): a split boulder
+  stone: tile("#5a6fb0", `<path fill="${CUT}" d="M4.5 18.5 6.6 11l4.6-3.6 5.4 1.6 2.9 9.5z"/><path d="M11.2 7.4l1 5.1-3 2.4M12.2 12.5l4 1.3" fill="none" stroke="#5a6fb0" stroke-width="1.2" stroke-linecap="round"/>`),
+};
+
+// Which style to draw: "classic" (default) or "tiles", saved on this device.
+const STYLE_KEY = "highlands.iconStyle";
+export const ICON_STYLES = ["classic", "tiles"];
+export function iconStyle() {
+  try { return localStorage.getItem(STYLE_KEY) === "tiles" ? "tiles" : "classic"; } catch (e) { return "classic"; }
+}
+export function setIconStyle(name) {
+  try { localStorage.setItem(STYLE_KEY, name === "tiles" ? "tiles" : "classic"); } catch (e) {}
+}
+// The icon for a resource or commodity, in the chosen style (or a given one).
+export function iconFor(k, style = iconStyle()) {
+  return (style === "tiles" && TILE_ICONS[k]) || ICONS[k] || "";
+}

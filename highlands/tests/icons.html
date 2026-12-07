@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resource icons: both styles (test page)</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    body { padding: 16px; color: #f1e9da; font-family: Georgia, serif; }
+    .set { display: flex; gap: 14px; align-items: center; margin: 10px 0; }
+    .set span { display: inline-block; }
+    .big svg { width: 64px; height: 64px; }
+    .small svg { width: 26px; height: 26px; }
+  </style>
+</head>
+<body>
+  <!-- Every resource and commodity icon in each style, large and at hand-tile size. -->
+  <div id="out"></div>
+  <script type="module">
+    import { iconFor, ICON_STYLES } from "../icons.js";
+    const keys = ["timber", "turf", "wool", "oats", "stone", "paper", "tweed", "silver"];
+    const out = document.getElementById("out");
+    for (const style of ICON_STYLES) {
+      const h = document.createElement("h2");
+      h.textContent = style;
+      out.append(h);
+      for (const size of ["big", "small"]) {
+        const row = document.createElement("div");
+        row.className = "set " + size;
+        for (const k of keys) {
+          const s = document.createElement("span");
+          s.title = k;
+          s.innerHTML = iconFor(k, style);
+          row.append(s);
+        }
+        out.append(row);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -448,7 +448,7 @@ button.primary { --sett-band: 8px; }
 .game .tile b { font-size: 1.05rem; line-height: 1; }
 .game .tile .ticon { width: 30px; height: 30px; }
 .game .tile.empty, :root[data-theme="dark"] .game .tile.empty { opacity: 1; }
-.game .tile.empty .ticon { filter: grayscale(0.35); opacity: 0.8; }
+.game .tile.empty .ticon { filter: grayscale(0.2); opacity: 0.9; } /* empty, yet easy to tell apart */
 .game .tile.empty b { opacity: 0.6; }
 :root[data-theme="dark"] .game .tile { background: #2a2236; }
 :root[data-theme="dark"] .game .tile .ticon { background: #efe6d6; border-radius: 8px; padding: 2px; }
@@ -609,3 +609,7 @@ button.primary { --sett-band: 8px; }
    longer slide in again on each tap, and the screen redraws without any motion of its own). */
 button { transition: transform 0.08s ease, filter 0.08s ease; }
 button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: brightness(1.12); }
+/* The icon-style choice in the menu: each button shows two icons drawn that way. */
+.icon-style { display: inline-flex; align-items: center; gap: 6px; }
+.style-peek { display: inline-flex; gap: 2px; }
+.style-peek svg { width: 20px; height: 20px; display: block; }

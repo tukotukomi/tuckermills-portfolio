@@ -165,6 +165,7 @@ const STRINGS = {
     "fullscreen.ios": "iPhones don't let web pages go full screen. To play full screen, tap Safari's Share button, then “Add to Home Screen”: Hearth & Highlands then opens full screen from its icon.",
     "theme": "Look", "theme.dark": "Gloaming", "theme.light": "Daylight",
     "vpGoal": "First to {n} points",
+    "icons": "Icons", "icons.classic": "Classic", "icons.tiles": "Tiles",
     "resume.title": "Back to your game?", "resume.game": "Your game at table {code} is waiting, with your seat kept for you.",
     "resume.lobby": "Your table {code} is waiting for you.", "resume.go": "Back to the table", "resume.forget": "Forget it",
     "acct.why": "Sign in with Google to pick up your game on any of your devices.", "acct.signIn": "Sign in with Google",
