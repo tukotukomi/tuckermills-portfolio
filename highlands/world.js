@@ -1508,86 +1508,66 @@ export function createWorld() {
   // drawn standing (held), so you see it fall: a flash, the bolt, stones flying and smoke,
   // then the croft (or bare ground) the rules left. All cheap: one dragon, made once.
   // Tempest himself: a beast of jagged storm-rock, his hide in sharp plates like stones
-  // torn up and flung by a gale, lightning glowing in the cracks between them and in his
-  // eyes. Every piece is a flat-faced shard (no round toy shapes), so he reads as hard and
-  // dangerous at any size.
-  const ROCK_A = 0x262833, ROCK_B = 0x343846, ROCK_C = 0x4a5064, TEMPEST_SPARK = 0x9fe8ff;
+  // torn up and flung by a gale, his eyes and throat lit with lightning. Kept as light as
+  // the gannets: a few dozen flat-faced shards (8 triangles each) in the plain toon
+  // material, wings as two meshes to beat, and three glowing points.
+  const ROCK_A = 0x262833, ROCK_B = 0x343846, ROCK_C = 0x4a5064;
   const SHARD = (() => { const g = new THREE.OctahedronGeometry(1, 0).toNonIndexed(); g.computeVertexNormals(); return g; })();
   const shard = (v, w, h, d, x, y, z, col, ax = 0, ay = 0, az = 0) => v.add(SHARD, col, x, y, z, ax, ay, az, w, h, d);
   const tempest = new THREE.Group();
   tempest.visible = false;
   scene.add(tempest);
   const tempestWings = [];
-  const tempestGlow = []; // points along him that shine: eyes, cracks, the jaw
+  const tempestGlow = []; // eyes and throat
   {
-    const v = new VB(0.6), r = seeded("tempest");
-    const rock = () => [ROCK_A, ROCK_B, ROCK_C][Math.floor(r() * 3)];
-    // The body: a sinuous chain of overlapping plates, head toward +x, tapering to the tail.
-    for (let i = 0; i < 12; i++) {
-      const u = i / 11, x = 0.45 - u * 1.6, y = Math.sin(u * 5) * 0.09, rad = 0.15 * (1 - u * 0.8) + 0.025;
-      shard(v, rad * 1.5, rad, rad * 1.05, x, y, 0, rock(), r() * 0.4, r() * 0.6, r() * 0.4); // the core
-      for (const side of [-1, 1]) shard(v, rad * 0.9, rad * 0.5, rad * 0.5, x + (r() - 0.5) * 0.05, y + rad * 0.2, side * rad * 0.75, rock(), side * 0.7, r(), r() * 0.5); // side plates, jutting
-      shard(v, rad * 0.25, rad * (1.3 + r() * 0.6), rad * 0.18, x, y + rad * 1.1, 0, rock(), 0, 0, -0.35); // a spine, raked back
-      if (i % 2 === 0 && i < 10) tempestGlow.push([x, y - rad * 0.3, 0, 0.12 + rad * 0.6, 0]); // lightning in the cracks of his belly
+    const v = new VB(0.6);
+    // The body: seven overlapping plates along a gentle S, head toward +x, a spine on each
+    // of the larger ones, a blade at the tail.
+    for (let i = 0; i < 7; i++) {
+      const u = i / 6, x = 0.45 - u * 1.4, y = Math.sin(u * 4.5) * 0.09, rad = 0.16 * (1 - u * 0.65) + 0.04;
+      shard(v, Math.max(rad * 1.9, 0.16), rad, rad * 1.1, x, y, 0, i % 2 ? ROCK_B : ROCK_A, 0.2 * (i % 3), 0.15 * i, 0.1); // overlapping, nose to tail
+      if (i < 5) shard(v, rad * 0.28, rad * 1.6, rad * 0.2, x - 0.02, y + rad * 1.2, 0, ROCK_C, 0, 0, -0.4); // a spine, raked back
     }
-    shard(v, 0.32, 0.05, 0.05, -1.28, 0.03, 0, ROCK_C, 0, 0, -0.1); // the tail's blade
-    shard(v, 0.12, 0.03, 0.08, -1.2, 0.05, 0, ROCK_B, 0.5, 0, 0.6);
-    // The head: a wedge of rock, a jaw hung open, jagged teeth, horns swept back.
-    shard(v, 0.2, 0.11, 0.12, 0.66, 0.1, 0, ROCK_B, 0, 0, -0.08); // skull
-    shard(v, 0.2, 0.06, 0.09, 0.86, 0.12, 0, ROCK_A, 0, 0, 0.05); // upper jaw
-    shard(v, 0.18, 0.045, 0.08, 0.83, 0.01, 0, ROCK_C, 0, 0, -0.35); // lower jaw, open
-    for (const z of [-1, 1]) {
-      shard(v, 0.03, 0.2, 0.025, 0.55, 0.26, z * 0.07, ROCK_C, z * 0.35, 0, 1.0); // horns
-      shard(v, 0.02, 0.13, 0.02, 0.62, 0.22, z * 0.1, ROCK_B, z * 0.6, 0, 1.2);
-      shard(v, 0.05, 0.03, 0.02, 0.74, 0.2, z * 0.06, ROCK_A, 0, 0, -0.5); // a heavy brow over each eye
-      for (let k = 0; k < 3; k++) shard(v, 0.008, 0.025, 0.008, 0.8 + k * 0.04, 0.075, z * 0.05, 0xe8e4f4, 0, 0, 0.3); // fangs
-      shard(v, 0.03, 0.14, 0.03, 0.25, -0.14, z * 0.1, ROCK_B, z * 0.4, 0, 0.5); // fore legs, talons out
-      shard(v, 0.03, 0.15, 0.03, -0.38, -0.12, z * 0.08, ROCK_B, z * 0.4, 0, -0.5); // hind legs
-      tempestGlow.push([0.77, 0.165, z * 0.06, 0.13, 1]); // eyes
-    }
-    tempestGlow.push([0.83, 0.065, 0, 0.16, 1]); // the lightning in his throat
-    tempest.add(new THREE.Mesh(v.geometry(), pieceMat));
-    // Wings: long bones of rock with ragged shard membranes, each its own mesh to beat.
+    shard(v, 0.32, 0.05, 0.07, -1.1, 0.05, 0, ROCK_C, 0, 0, -0.1); // the tail's blade
+    // The head: a wedge of a skull, an open jaw, two swept horns.
+    shard(v, 0.24, 0.1, 0.12, 0.72, 0.11, 0, ROCK_B, 0, 0, -0.05);
+    shard(v, 0.18, 0.045, 0.08, 0.84, 0.01, 0, ROCK_C, 0, 0, -0.35); // the jaw, hung open
+    for (const z of [-1, 1]) shard(v, 0.03, 0.22, 0.025, 0.56, 0.26, z * 0.07, ROCK_C, z * 0.35, 0, 1.0); // horns
+    shard(v, 0.04, 0.03, 0.12, 0.79, 0.07, 0, 0xe8e4f4, 0, 0, 0.2); // a row of fangs
+    tempestGlow.push([0.78, 0.155, 0.055, 0.13, 1], [0.78, 0.155, -0.055, 0.13, 1], [0.86, 0.06, 0, 0.15, 1]);
+    tempest.add(new THREE.Mesh(v.geometry(), VMAT));
+    // Wings: a long bone and a torn membrane each, its own mesh so it can beat.
     for (const side of [1, -1]) {
       const w = new VB(0.6);
-      for (let k = 0; k < 4; k++) {
-        const len = 0.95 - k * 0.14, back = -k * 0.16;
-        shard(w, 0.025, 0.025, len * 0.5, back * 0.5, 0.02, side * len * 0.5, ROCK_C, 0, -side * k * 0.18, 0); // bone
-        shard(w, 0.06, 0.04, 0.04, back, 0.03, side * len, ROCK_A, 0, 0, 0); // a claw at its tip
-        shard(w, 0.14, 0.012, len * 0.42, back - 0.1, 0, side * len * 0.5, k % 2 ? ROCK_A : ROCK_B, 0, -side * k * 0.18, 0); // torn membrane
-      }
-      const m = new THREE.Mesh(w.geometry(), pieceMat);
+      shard(w, 0.03, 0.03, 0.5, -0.05, 0.03, side * 0.5, ROCK_C, 0, -side * 0.15, 0); // bone
+      shard(w, 0.28, 0.015, 0.42, -0.2, 0, side * 0.42, ROCK_A, 0, -side * 0.35, 0); // membrane, torn in two
+      shard(w, 0.2, 0.012, 0.3, -0.42, -0.01, side * 0.62, ROCK_B, 0, -side * 0.7, 0);
+      const m = new THREE.Mesh(w.geometry(), VMAT);
       m.position.set(0.3, 0.1, side * 0.08);
       m.userData.side = side;
       tempest.add(m);
       tempestWings.push(m);
     }
-    // The glow: one small point cloud riding with him (eyes white-hot, cracks storm blue).
+    // The glow: three points riding with him.
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(tempestGlow.flatMap((p) => p.slice(0, 3)), 3));
     g.setAttribute("aSize", new THREE.Float32BufferAttribute(tempestGlow.map((p) => p[3]), 1));
-    g.setAttribute("aHot", new THREE.Float32BufferAttribute(tempestGlow.map((p) => p[4]), 1));
     const glow = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: { uTime: lifeTime, uScale: lifeScale },
+      uniforms: { uScale: lifeScale },
       vertexShader: `
-        uniform float uTime, uScale;
-        attribute float aSize, aHot;
-        varying float vHot, vA;
+        uniform float uScale;
+        attribute float aSize;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          float flick = 0.75 + 0.25 * sin(uTime * 17.0 + position.x * 30.0) * sin(uTime * 7.0 + position.x * 11.0);
-          gl_PointSize = aSize * 1.1 * uScale * (aHot > 0.5 ? 1.0 : flick) / -mv.z;
-          vHot = aHot; vA = aHot > 0.5 ? 1.0 : flick;
+          gl_PointSize = aSize * 1.1 * uScale / -mv.z;
         }`,
       fragmentShader: `
-        varying float vHot, vA;
         void main() {
-          float r = length(gl_PointCoord - 0.5), core = smoothstep(0.5, 0.0, r);
-          vec3 col = mix(vec3(0.35, 0.75, 1.0), vec3(1.0), core * core * (0.4 + vHot * 0.6));
-          float a = (core * 0.6 + core * core) * vA;
+          float core = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+          float a = core * 0.6 + core * core;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(col, a);
+          gl_FragColor = vec4(mix(vec3(0.35, 0.75, 1.0), vec3(1.0), core * core), a);
         }`,
       transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
     }));
@@ -1597,10 +1577,35 @@ export function createWorld() {
     tempest.add(glow);
     tempest.scale.setScalar(1.25);
   }
+  // His approach: as his track fills, a second Tempest circles out over the sea, nearer
+  // and lower with every step (far out on the horizon at first, close over the island by
+  // the end). It shares the model's geometry and materials: no extra cost but the draw.
+  const tempestFar = tempest.clone(true);
+  const farWings = tempestFar.children.filter((c) => c.userData.side);
+  tempestFar.visible = false;
+  tempestFar.scale.setScalar(1.6);
+  scene.add(tempestFar);
+  function stepTempestFar(tt) {
+    const pos = lastView && lastView.barbarian ? lastView.barbarian.pos : 0;
+    const show = pos > 0 && !flight && !flights.length;
+    tempestFar.visible = show;
+    if (!show) return;
+    const k = Math.min(1, pos / 6), b = cam.bounds;
+    // Out beyond the island on the far side from you (so he's always somewhere ahead in
+    // the sky), sweeping slowly back and forth across it.
+    const R = 32 - k * 19, H = 3 + k * 1.6, w = 0.08 + k * 0.04;
+    const a0 = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)), a = a0 + Math.sin(tt * w) * Math.asin(Math.min(1, 5 / R)); // about 5 units each way: in view even on a narrow phone
+    const dir = Math.cos(tt * w) >= 0 ? 1 : -1; // which way along the arc he's flying
+    tempestFar.position.set((b.x0 + b.x1) / 2 + Math.cos(a) * R, H + Math.sin(tt * 0.7) * 0.25, (b.z0 + b.z1) / 2 + Math.sin(a) * R);
+    tempestFar.rotation.set(0, Math.atan2(-Math.cos(a) * dir, -Math.sin(a) * dir), -0.25 * dir); // banked into the turn
+    for (const w of farWings) w.rotation.x = w.userData.side * (0.2 + Math.sin(tt * 4) * 0.5);
+  }
   // A lightning bolt: a jagged chain of thin glowing rods, made fresh each flicker.
   const boltMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff, fog: false });
   const boltBlue = new THREE.MeshBasicMaterial({ color: 0x5cc4f0, fog: false });
   const _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _up3 = new THREE.Vector3(0, 1, 0);
+  const BOLT_ROD = new THREE.CylinderGeometry(1, 1, 1, 4, 1, true); // a unit rod, scaled to each segment
+  BOLT_ROD.setAttribute("color", new THREE.Float32BufferAttribute(new Array(BOLT_ROD.attributes.position.count * 3).fill(1), 3));
   function makeBolt(from, to, mat, width = 0.025) {
     const pts = [from.clone()], n = 9;
     for (let i = 1; i < n; i++) {
@@ -1610,20 +1615,23 @@ export function createWorld() {
       pts.push(p);
     }
     pts.push(to.clone());
-    const g = new THREE.Group();
+    const vb = new VB(0.3);
     for (let i = 0; i < pts.length - 1; i++) {
       _ba.copy(pts[i]); _bb.copy(pts[i + 1]);
       const len = _ba.distanceTo(_bb);
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(width, width, len, 5), mat);
-      rod.position.copy(_ba).add(_bb).multiplyScalar(0.5);
-      rod.quaternion.setFromUnitVectors(_up3, _bb.clone().sub(_ba).normalize());
-      g.add(rod);
+      _q.setFromUnitVectors(_up3, _bb.clone().sub(_ba).normalize());
+      _e.setFromQuaternion(_q);
+      const mid = _ba.clone().add(_bb).multiplyScalar(0.5);
+      vb.add(BOLT_ROD, null, mid.x, mid.y, mid.z, _e.x, _e.y, _e.z, width, len, width);
     }
-    g.traverse((o) => { o.layers.set(GLOW_LAYER); o.renderOrder = 40; });
+    const g = new THREE.Mesh(vb.geometry(), mat);
+    g.layers.set(GLOW_LAYER);
+    g.renderOrder = 40;
+    g.frustumCulled = false;
     scene.add(g);
     return g;
   }
-  const dropBolt = (g) => { if (!g) return; scene.remove(g); g.traverse((o) => o.geometry && o.geometry.dispose()); };
+  const dropBolt = (g) => { if (!g) return; scene.remove(g); g.geometry.dispose(); };
   // A white flash over the whole picture, for the strike.
   const flashEl = document.createElement("div");
   flashEl.style.cssText = "position:absolute;inset:0;pointer-events:none;background:#eef6ff;opacity:0;transition:opacity 0.35s ease-out";
@@ -1637,16 +1645,19 @@ export function createWorld() {
     return new THREE.CanvasTexture(cv);
   })();
   const debris = []; // { o, vel, spin, t0, life, puff }
+  const DEBRIS_BOX = new THREE.BoxGeometry(1, 1, 1), debrisMats = new Map();
+  const debrisMat = (col) => { if (!debrisMats.has(col)) debrisMats.set(col, toon({ color: col, fog: false })); return debrisMats.get(col); };
   function burst(at, ownerCol, now) { // now: the scene clock, in seconds
-    for (let i = 0; i < 16; i++) { // stones and roof slates flying
+    for (let i = 0; i < 12; i++) { // stones and roof slates flying
       const col = i % 5 === 0 ? ownerCol : i % 2 ? TOWER_STONE : shade(TOWER_STONE, 0.8);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06 + Math.random() * 0.05, 0.05 + Math.random() * 0.04, 0.05 + Math.random() * 0.04), toon({ color: col, fog: false }));
+      const m = new THREE.Mesh(DEBRIS_BOX, debrisMat(col));
+      m.scale.set(0.06 + Math.random() * 0.05, 0.05 + Math.random() * 0.04, 0.05 + Math.random() * 0.04);
       m.position.set(at.x + (Math.random() - 0.5) * 0.15, TOP + 0.3 + Math.random() * 0.4, at.z + (Math.random() - 0.5) * 0.15);
       const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.2;
       scene.add(m);
       debris.push({ o: m, vel: new THREE.Vector3(Math.cos(a) * sp, 1.4 + Math.random() * 1.6, Math.sin(a) * sp), spin: (Math.random() - 0.5) * 12, t0: now, life: 2.6 });
     }
-    for (let i = 0; i < 9; i++) { // smoke rising, and one bright glow where it hit
+    for (let i = 0; i < 6; i++) { // smoke rising, and one bright glow where it hit
       const glow = i === 0;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: glow ? 0xbfe9ff : 0x55505f, transparent: true, depthWrite: false, fog: false,
         blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: glow ? 1 : 0.7 }));
@@ -1661,7 +1672,7 @@ export function createWorld() {
   function stepDebris(tt, dt) {
     for (let i = debris.length - 1; i >= 0; i--) {
       const d = debris[i], k = (tt - d.t0) / d.life;
-      if (k >= 1) { scene.remove(d.o); d.o.geometry?.dispose?.(); d.o.material.dispose(); debris.splice(i, 1); continue; }
+      if (k >= 1) { scene.remove(d.o); if (d.puff) d.o.material.dispose(); debris.splice(i, 1); continue; } // stones share their box and materials
       if (d.puff) {
         d.o.position.addScaledVector(d.vel, dt);
         d.o.scale.setScalar(d.puff === "glow" ? 1.6 * (1 + k) : 0.4 + k * 1.1);
@@ -1671,7 +1682,7 @@ export function createWorld() {
         d.o.position.addScaledVector(d.vel, dt);
         if (d.o.position.y < TOP + 0.03) { d.o.position.y = TOP + 0.03; d.vel.multiplyScalar(0.3); d.vel.y = Math.abs(d.vel.y) * 0.3; d.spin *= 0.5; }
         d.o.rotation.x += d.spin * dt; d.o.rotation.z += d.spin * 0.7 * dt;
-        if (k > 0.75) d.o.scale.setScalar(Math.max(0.01, (1 - k) * 4));
+        if (k > 0.75) d.o.scale.multiplyScalar(0.92);
       }
     }
   }
@@ -1679,7 +1690,20 @@ export function createWorld() {
   const held = new Map();
   // What he's doing: a queue of flights, each { kind, ... } played one after another.
   const flights = [];
-  let flight = null, lastTT = 0;
+  let flight = null, lastTT = 0, posed = false;
+  // For a portrait (tests and artwork): hold him still in front of the camera, three-quarter on.
+  // turn: radians from side-on (0 = head to the right); lift: raised above the view line; wings: their angle.
+  function poseTempest(on = true, { turn = Math.PI - 0.7, lift = 0, wings = 0.35 } = {}) {
+    posed = !!on;
+    tempest.visible = posed;
+    signs.visible = !posed; // the number signs float over everything: out of the picture
+    if (!posed) return;
+    camera.updateMatrixWorld();
+    tempest.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
+    tempest.position.y += lift;
+    tempest.rotation.set(0, cam.yaw - Math.PI / 2 + Math.PI / 2 + turn - Math.PI / 2, 0.12);
+    for (const w of tempestWings) w.rotation.x = w.userData.side * wings;
+  }
   const _fp = new THREE.Vector3(), _fq = new THREE.Vector3(), _fd = new THREE.Vector3();
   const bez = (a, b, c, d, t, out) => {
     const u = 1 - t;
@@ -1700,6 +1724,7 @@ export function createWorld() {
     lastTT = tt;
     stepDebris(tt, dt);
     if (!flight && flights.length) startFlight(flights.shift());
+    if (posed) return;
     if (!flight) { tempest.visible = false; return; }
     const f = flight;
     if (f.t0 == null) f.t0 = tt;
@@ -1723,9 +1748,11 @@ export function createWorld() {
     if (f.kind === "strike") {
       // He draws breath: lightning crackles at his jaws...
       const mouth = tempest.localToWorld(_fq.set(0.95, 0.07, 0)).clone();
-      if (t >= IN + 0.05 && t < hitAt) {
+      const slot = Math.floor(t * 12);
+      if (t >= IN + 0.05 && t < hitAt && slot !== f.slot) {
+        f.slot = slot;
         dropBolt(f.bolt);
-        f.bolt = Math.floor(t * 20) % 2 ? null : makeBolt(mouth, mouth.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.3) * 0.25, (Math.random() - 0.5) * 0.35)), boltMat, 0.01);
+        f.bolt = slot % 2 ? null : makeBolt(mouth, mouth.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.3) * 0.25, (Math.random() - 0.5) * 0.35)), boltMat, 0.01);
       }
       if (t >= hitAt && !f.hit) {
         f.hit = true;
@@ -2479,6 +2506,7 @@ export function createWorld() {
     stepSky();
     stepGloom(tt);
     stepTempest(tt);
+    stepTempestFar(tt);
     waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
@@ -2650,6 +2678,7 @@ export function createWorld() {
     // breaks a tower (call strike before the update that shows it gone).
     tempestPass,
     strike,
+    poseTempest,
     // For tests: what Tempest is doing (null when he's gone), and towers still held up.
     // For tests: draw one frame at a given time (ms), even in a hidden page.
     drawFrame(time) { resize(); render(time); },

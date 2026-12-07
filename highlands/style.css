@@ -309,7 +309,8 @@ main:has(.game) .error { position: fixed; top: 64px; left: 50%; transform: trans
   .dock-btns { flex: 0 0 auto; }
   .dock-btn { min-height: 40px; }
   .sheet { max-height: 62dvh; }
-  .longships { display: none; }
+  .longships { padding: 1px 6px; font-size: 0.7rem; gap: 4px; } /* small, but always there: Tempest must never be a surprise */
+  .longships .track-bar { width: 70px; }
 }
 .game .longships { flex-direction: row; }
 .game .hand-tiles { flex-wrap: nowrap; }
@@ -663,3 +664,19 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 .replies li button .chips { flex-wrap: nowrap; }
 .stack .tile:has(.rate) { padding-bottom: 14px; }
 .stack .rate { font-weight: bold; }
+
+/* ----- the players, top left: collapsed one per row; expanded two (or more) per row,
+   each a compact card: name, then stats in two columns ----- */
+.pstrip-wrap:not(.open) .pstrip { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; flex: 0 1 auto; }
+.pstrip-wrap.open .pstrip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+@media (min-width: 760px) { .pstrip-wrap.open .pstrip { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
+.pstrip-wrap.open .pchip { flex: none; min-width: 0; max-width: none; align-items: flex-start; gap: 6px; padding: 5px 8px 5px 5px; border-radius: 16px; }
+.pstrip-wrap.open .pface { width: 42px; height: 42px; }
+.pstrip-wrap.open .pinfo { display: grid; grid-template-columns: auto auto; gap: 3px 4px; justify-items: start; align-items: center; min-width: 0; }
+.pstrip-wrap.open .pinfo .pname, .pstrip-wrap.open .pinfo .pawards { grid-column: 1 / -1; max-width: 100%; }
+.pstrip-wrap.open .pmore, .pstrip-wrap.open .pvp, .pstrip-wrap.open .pcards { font-size: 0.75rem; }
+/* Too many cards for a 7: the count flashes red. */
+.pcards.over { animation: cards-over 0.9s ease-in-out infinite; font-weight: bold; }
+@keyframes cards-over { 0%, 100% { background: #c62a2a; color: #fff; } 50% { background: #ffb3a6; color: #5a0c0c; } }
+:root[data-theme="dark"] .pcards.over { animation-name: cards-over; }
+@media (prefers-reduced-motion: reduce) { .pcards.over { animation: none; background: #c62a2a; color: #fff; } }

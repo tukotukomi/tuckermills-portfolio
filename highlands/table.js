@@ -15,7 +15,7 @@ import { hexKey, hexCorners } from "./engine/hex.js";
 import { PRODUCES, COMMODITY } from "./engine/boards.js";
 import { RES, COMM, COST, TRACKS, LIMITS, PROGRESS } from "./engine/data.js";
 import {
-  legalSpots, piecesLeft, bankRate, knightReach, freeTowerFor, openEdge, waitingOn, topo, shipOk,
+  legalSpots, piecesLeft, bankRate, knightReach, freeTowerFor, openEdge, waitingOn, topo, shipOk, routeLength,
 } from "./engine/game.js";
 
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
@@ -600,6 +600,16 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       view.awards.army === i && h("span", { class: "paward", title: t("award.army") }, "✦", words && " " + t("award.army")),
       p.defender > 0 && h("span", { class: "paward", title: t("defender") }, "🛡" + (p.defender > 1 ? p.defender : ""), words && " " + t("defender")),
     ];
+    // Over the hand limit (7, and 2 more for each barmkin), a 7 costs half your cards: the
+    // count flashes red as a warning.
+    const limit = (i) => 7 + 2 * Object.values(view.pieces.v).filter((b) => b.owner === i && b.wall).length;
+    const cardsOf = (p, i) => {
+      const over = p.cards > limit(i);
+      return h("span", { class: "pcards" + (over ? " over" : ""),
+        title: t("cards", { n: p.cards }) + (over ? " · " + t("overLimit", { n: limit(i) }) : "") }, String(p.cards));
+    };
+    const road = (i) => { try { return routeLength(view, i); } catch (e) { return 0; } };
+    const wards = (i) => Object.values(view.pieces.k || {}).filter((k) => k.owner === i && k.active).length;
     const chip = (p, i) => h("li", {
       class: "pchip" + (i === cur ? " current" : "") + (i === s.you ? " me" : "") + (s.seats[i] && !s.seats[i].online ? " away" : ""),
       "data-p": i,
@@ -608,19 +618,23 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     },
       face(i),
       stripOpen
+        // Expanded: the name on its own line, then two columns: points and cards, roads
+        // and charged wards (or Clerics played), then progress (or lore) cards; awards last.
         ? h("div", { class: "pinfo" },
           h("span", { class: "pname" }, p.name),
-          h("div", { class: "pstats" },
-            h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
-            h("span", { class: "pcards", title: t("cards", { n: p.cards }) }, String(p.cards)),
-            view.rules.knights
-              ? h("span", { class: "pmore", title: t("cards.progress") + ": " + count(p.progress) }, "📜 " + count(p.progress))
-              : h("span", { class: "pmore", title: t("cards.dev") + ": " + count(p.dev) }, "🃏 " + count(p.dev)),
-            !view.rules.knights && p.army > 0 && h("span", { class: "pmore", title: t("dev.knight") + ": " + p.army }, "✦ " + p.army)),
-          h("div", { class: "pawards" }, awards(p, i, true)))
+          h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
+          cardsOf(p, i),
+          h("span", { class: "pmore", title: t("stat.road", { n: road(i) }) }, "🛤 " + road(i)),
+          view.rules.knights
+            ? h("span", { class: "pmore", title: t("stat.wards", { n: wards(i) }) }, "🔮 " + wards(i))
+            : h("span", { class: "pmore", title: t("dev.knight") + ": " + (p.army || 0) }, "✦ " + (p.army || 0)),
+          view.rules.knights
+            ? h("span", { class: "pmore", title: t("cards.progress") + ": " + count(p.progress) }, "📜 " + count(p.progress))
+            : h("span", { class: "pmore", title: t("cards.dev") + ": " + count(p.dev) }, "🃏 " + count(p.dev)),
+          h("div", { class: "pawards" }, awards(p, i, false)))
         : [
           h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
-          h("span", { class: "pcards", title: t("cards", { n: p.cards }) }, String(p.cards)),
+          cardsOf(p, i),
           awards(p, i, false),
         ]);
     const onKey = (e) => {
