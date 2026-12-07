@@ -369,17 +369,50 @@ function knightModel(owner, level, active) {
     v.cone(0.018, 0.05, -0.07 * s - (active ? 0 : 0.18 * s), (active ? 0.42 : 0.28) * s, 0, level >= 3 ? 0x8a8698 : 0xc9c5d4, 0, 0, lean);
   });
 }
+// The Reiver: a Border raider on a black war horse, rearing, his face masked by a dark
+// scarf under a crested steel bonnet, a crimson cloak streaming behind, a lance raised
+// high with a black pennon and a burning torch: he comes by night and leaves the croft
+// burning. Stands on a dark disc with a blood-red rim, so you spot him on any hex.
 function reiverModel() {
   return model("reiver", (v) => {
-    const HORSE = 0x6b4a2a, DARK = 0x3a3346;
-    v.ball(0.14, 0.08, 0.07, 0, 0.2, 0, HORSE);
-    v.ball(0.05, 0.05, 0.04, 0.16, 0.28, 0, HORSE, 0, 0, -0.5);
-    v.cap(0.025, 0.08, 0.13, 0.24, 0, HORSE, 0, 0, -0.9);
-    for (const [x, z] of [[0.09, 0.04], [0.09, -0.04], [-0.09, 0.04], [-0.09, -0.04]]) v.cyl(0.015, 0.012, 0.15, x, 0.075, z, HORSE);
-    v.cap(0.045, 0.08, 0, 0.33, 0, DARK); // the rider in his jack
-    v.ball(0.035, 0.035, 0.035, 0, 0.44, 0, 0xf2c8a0);
-    v.ball(0.05, 0.025, 0.05, 0, 0.47, 0, 0x8a8698); // steel bonnet
-    v.cyl(0.006, 0.006, 0.55, 0.05, 0.42, 0.05, 0x6b4a2a, 0.3, 0, -0.5); // lance
+    const HORSE = 0x1f1a24, HORSE_HI = 0x352c3a, MANE = 0x0f0c12, JACK = 0x3b2a22, STEEL = 0x9aa0b0, CLOAK = 0x9a1424, MASK = 0x241c28, EYE = 0xff3a1a;
+    v.cyl(0.2, 0.21, 0.025, 0, 0.012, 0, 0x7a0f1c); // the disc: a blood-red rim...
+    v.cyl(0.18, 0.18, 0.035, 0, 0.018, 0, 0x1a1420); // ...round a dark middle
+    // The horse, rearing a little (front up, quarters down).
+    v.ball(0.16, 0.085, 0.075, 0, 0.24, 0, HORSE, 0, 0, 0.25);
+    v.ball(0.07, 0.06, 0.07, 0.11, 0.29, 0, HORSE_HI); // its chest
+    v.cap(0.04, 0.12, 0.16, 0.37, 0, HORSE, 0, 0, -0.55); // neck, thrown up
+    v.rbox(0.13, 0.055, 0.06, 0.24, 0.45, 0, HORSE, 0.02, 0, 0, -0.35); // long head
+    for (const z of [-0.02, 0.02]) {
+      v.cone(0.015, 0.05, 0.19, 0.5, z, HORSE, 0, 0, -0.3); // ears laid back
+      v.ball(0.011, 0.011, 0.006, 0.24, 0.47, z * 1.6, EYE); // red eyes
+    }
+    v.rbox(0.03, 0.17, 0.02, 0.12, 0.41, 0, MANE, 0.01, 0, 0, -0.55); // mane
+    v.cap(0.02, 0.15, -0.18, 0.2, 0, MANE, 0, 0, 0.9); // tail, streaming
+    for (const z of [0.045, -0.045]) {
+      v.cyl(0.018, 0.014, 0.19, -0.1, 0.1, z, HORSE); // hind legs, planted
+      v.ball(0.022, 0.014, 0.026, -0.1, 0.01, z, MANE);
+      v.cap(0.017, 0.1, 0.17, 0.2, z, HORSE, 0, 0, 0.9); // fore legs, up and striking
+      v.ball(0.02, 0.014, 0.024, 0.22, 0.15, z, MANE);
+    }
+    // The rider.
+    v.cap(0.06, 0.1, -0.01, 0.41, 0, JACK, 0, 0, 0.15); // his jack of plates
+    for (const z of [0.05, -0.05]) v.cyl(0.02, 0.016, 0.12, 0.01, 0.27, z, MASK, 0, 0, 0.3); // legs astride
+    v.ball(0.045, 0.045, 0.045, 0.0, 0.53, 0, MASK); // head, masked
+    v.rbox(0.012, 0.012, 0.05, 0.044, 0.545, 0, 0xd8d2c0, 0.004); // a slit where his eyes show
+    v.ball(0.065, 0.028, 0.065, 0.0, 0.57, 0, STEEL); // steel bonnet, its brim...
+    v.cone(0.045, 0.05, 0.0, 0.6, 0, STEEL); // ...crown...
+    v.rbox(0.07, 0.025, 0.012, -0.005, 0.625, 0, STEEL, 0.008); // ...and comb
+    v.rbox(0.025, 0.24, 0.17, -0.11, 0.38, 0, CLOAK, 0.02, 0, 0, 0.55); // a crimson cloak, streaming out behind
+    v.rbox(0.02, 0.12, 0.14, -0.2, 0.29, 0, CLOAK, 0.02, 0, 0, 0.95);
+    // A lance raised high with a black pennon...
+    v.cyl(0.008, 0.008, 0.78, 0.04, 0.68, 0.06, 0x5a3a26, 0, 0, -0.25);
+    v.cone(0.017, 0.07, 0.14, 1.09, 0.06, STEEL, 0, 0, -0.25);
+    v.rbox(0.005, 0.07, 0.11, 0.12, 0.98, 0.06, MANE, 0.005, Math.PI / 2, 0, -0.25);
+    // ...and a burning torch in the other hand.
+    v.cyl(0.01, 0.012, 0.16, 0.06, 0.48, -0.07, 0x5a3a26, 0, 0, -0.4);
+    v.ball(0.03, 0.045, 0.03, 0.1, 0.57, -0.07, 0xff7a1a);
+    v.cone(0.02, 0.06, 0.1, 0.62, -0.07, 0xffd23f);
   });
 }
 function chapmanModel(owner) {
@@ -1410,11 +1443,18 @@ export function createWorld() {
       p.mesh.scale.setScalar(Math.max(0.001, back));
       p.mesh.position.y = p.y + (1 - k) * (1 - k) * 0.35;
     }
-    if (done && lastView) buildPieces(lastView);
+    if (done && lastView) buildPieces(lastView, true); // fold the new piece in with the rest
     return true;
   }
 
-  function buildPieces(view) {
+  // Rebuilding every piece is the costliest thing the board does (each model's vertices
+  // copied into one mesh and sent to the GPU again), so it's skipped when nothing on the
+  // board has changed: most redraws are a tap in a window, which moves no piece.
+  let piecesKey = "";
+  function buildPieces(view, force = false) {
+    const key = JSON.stringify([builtSig, view.pieces, view.board.robber, view.board.pirate, view.merchant, PIECE_COLORS]);
+    if (!force && key === piecesKey) return;
+    piecesKey = key;
     for (const c of [...pieces.children]) { pieces.remove(c); c.geometry.dispose(); }
     for (const p of pops) { popGroup.remove(p.mesh); p.mesh.geometry.dispose(); }
     const now = performance.now();
@@ -1461,7 +1501,7 @@ export function createWorld() {
     }
     if (view.board.robber) {
       const c = hexToPixel(...Object.values(splitKey(view.board.robber)));
-      vb.merge(reiverModel(), c.x + 0.05, TOP, c.y + 0.32, 0.4);
+      vb.merge(reiverModel(), c.x + 0.05, TOP, c.y + 0.34, -0.8, 1.7); // big and dark, three-quarters on, charging at you
     }
     if (view.board.pirate) {
       const c = hexToPixel(...Object.values(splitKey(view.board.pirate)));

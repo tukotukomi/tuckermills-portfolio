@@ -605,3 +605,7 @@ button.primary { --sett-band: 8px; }
 .account-row p { margin: 0; flex: 1 1 200px; }
 /* Already open at the last redraw (a tap on a counter, say): no slide or rise again. */
 .sheet.steady, .card-pop.steady, .card-pop.steady .card-big { animation: none; }
+/* A pressed button sinks a little and brightens, so every tap is felt at once (windows no
+   longer slide in again on each tap, and the screen redraws without any motion of its own). */
+button { transition: transform 0.08s ease, filter 0.08s ease; }
+button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: brightness(1.12); }
