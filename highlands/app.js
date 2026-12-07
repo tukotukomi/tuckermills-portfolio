@@ -1,9 +1,10 @@
 // Hearth & Highlands: home screen, lobby (seats, rules, QR join) and, for now, a
 // simple live scoreboard while the game runs. The table screens come next.
 
-import { connect } from "./net.js";
+import { connect, playerId } from "./net.js";
+import { createAccount } from "./tuko-account.js";
 import { codeRoom, roomCode, showCode, newCode, readCode } from "./codes.js";
-import { SERVER } from "./config.js";
+import { SERVER, TUKO_FIREBASE } from "./config.js";
 import { t } from "./lang.js";
 import { createTable } from "./table.js";
 import { createAudio } from "./audio.js";
@@ -46,15 +47,55 @@ function lastTable() {
     return null;
   }
 }
+// The seat you hold at each table is known by a player id. It's this device's own id,
+// unless you picked the table up from another device through your account: then it's
+// the id of the seat you hold there, kept here per table (the last few).
+const SEATS_KEY = "highlands.seats";
+function seatIds() {
+  try { return JSON.parse(localStorage.getItem(SEATS_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+const seatId = (r) => seatIds()[r] || playerId();
+function keepSeatId(r, pid) {
+  const all = seatIds();
+  delete all[r];
+  if (pid && pid !== playerId()) all[r] = pid;
+  localStorage.setItem(SEATS_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-8))));
+}
 function rememberTable(s) {
   if (role !== "player" || s.you < 0) return;
   if (s.t === "game" && s.view.winner !== null) return forgetTable();
-  localStorage.setItem(LAST_KEY, JSON.stringify({ room, at: Date.now(), playing: s.t === "game" }));
+  const was = lastTable(), playing = s.t === "game";
+  localStorage.setItem(LAST_KEY, JSON.stringify({ room, at: Date.now(), playing }));
+  if (!was || was.room !== room || was.playing !== playing) account && account.changed();
 }
 function forgetTable(which = null) {
   const last = lastTable();
-  if (!which || (last && last.room === which)) localStorage.removeItem(LAST_KEY);
+  if (!last || (which && last.room !== which)) return;
+  localStorage.removeItem(LAST_KEY);
+  account && account.changed();
 }
+
+// Signed in with Google (the Tuko account shared with Farm Hop), your last table and
+// the seat you hold there follow you to your other devices: sign in on a phone and the
+// start screen offers the game you were playing on the laptop. Only the table and seat
+// travel: what's on the account is { table: { room, pid, playing } | null }.
+const account = TUKO_FIREBASE && role === "player" ? createAccount({
+  app: "highlands",
+  config: TUKO_FIREBASE,
+  read() {
+    const last = lastTable();
+    return { table: last ? { room: last.room, pid: seatId(last.room), playing: !!last.playing } : null };
+  },
+  write(data) {
+    const tb = data && data.table;
+    if (tb && roomCode(tb.room) && /^[A-Za-z0-9_-]{8,64}$/.test(tb.pid || "")) {
+      keepSeatId(tb.room, tb.pid);
+      localStorage.setItem(LAST_KEY, JSON.stringify({ room: tb.room, at: Date.now(), playing: !!tb.playing }));
+    } else localStorage.removeItem(LAST_KEY);
+    if (!room) home(); // on the start screen: show the game just brought over
+  },
+  fresh: (data) => !data.table, // nothing here yet: take the account's game as it is
+}) : null;
 let snap = null; // last snapshot from the server
 let errorMsg = "";
 let table = null; // the game table, once a game is running
@@ -193,6 +234,7 @@ function home() {
     location.href = u.toString();
   };
   codeIn.addEventListener("input", () => (note.textContent = ""));
+  homeShown = true;
   const last = lastTable();
   const resume = last && h("section", { class: "card stack resume-card" },
     h("h2", {}, t("resume.title")),
@@ -209,6 +251,7 @@ function home() {
   app.replaceChildren(
     h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, themeToggle()), corner()),
     resume || "",
+    accountCard() || "",
     h("section", { class: "card stack stage-card" },
       stageCard([me()]),
       h("h2", {}, t("chooseAvatar")),
@@ -227,6 +270,38 @@ function home() {
       note),
   );
   if (!name.value) name.focus();
+}
+
+// Sign in with Google, so your game follows you to your other devices.
+let homeShown = false;
+if (account) account.on(() => { if (!room && homeShown) home(); });
+function accountCard() {
+  if (!account) return null;
+  const st = account.state, c = st.conflict;
+  if (c) { // this device and the account each have a different game: which one?
+    const code = (d) => (d && d.table && roomCode(d.table.room) ? showCode(roomCode(d.table.room)) : "–");
+    return h("section", { class: "card stack resume-card" },
+      h("h2", {}, t("acct.which")),
+      h("p", {}, t("acct.whichText", { here: code(c.device), there: code(c.account) })),
+      h("div", { class: "row" },
+        h("button", { class: "primary", onclick: () => account.keep("account") }, t("acct.keepAccount", { code: code(c.account) })),
+        h("button", { onclick: () => account.keep("device") }, t("acct.keepDevice", { code: code(c.device) }))));
+  }
+  if (!st.ready) return null;
+  if (!st.user) {
+    account.prepare(); // load sign-in now, so the tap opens Google straight away
+    return h("section", { class: "card account-row" },
+      h("p", { class: "hint" }, t("acct.why")),
+      h("button", { onclick: () => account.signIn().catch((e) => { console.warn(e); errorFlash(t("acct.failed")); }) }, t("acct.signIn")));
+  }
+  return h("section", { class: "card account-row" },
+    h("p", { class: "hint" }, t(st.status === "error" ? "acct.error" : "acct.in", { name: st.user.name || st.user.email })),
+    h("button", { class: "small", onclick: () => account.signOut() }, t("acct.signOut")));
+}
+function errorFlash(msg) {
+  const n = document.getElementById("codeNote");
+  if (n) n.textContent = msg;
+  audio.error();
 }
 
 function seatList(s) {
@@ -352,6 +427,7 @@ else {
     name: localStorage.getItem(NAME_KEY) || "",
     avatar: myAvatar,
     outfit: myOutfit,
+    pid: role === "player" ? seatId(room) : null,
     join: params.has("join"),
     onStatus: setStatus,
     onMessage(msg) {

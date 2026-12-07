@@ -167,6 +167,12 @@ const STRINGS = {
     "vpGoal": "First to {n} points",
     "resume.title": "Back to your game?", "resume.game": "Your game at table {code} is waiting, with your seat kept for you.",
     "resume.lobby": "Your table {code} is waiting for you.", "resume.go": "Back to the table", "resume.forget": "Forget it",
+    "acct.why": "Sign in with Google to pick up your game on any of your devices.", "acct.signIn": "Sign in with Google",
+    "acct.in": "Signed in as {name}: your game follows you to your other devices.", "acct.signOut": "Sign out",
+    "acct.error": "Signed in as {name}, but your game couldn't be shared just now. It will try again.",
+    "acct.failed": "Signing in didn't work. Please try again.",
+    "acct.which": "Which game?", "acct.whichText": "This device was at table {here}, and your account at table {there}. Which shall we keep?",
+    "acct.keepAccount": "Table {code}", "acct.keepDevice": "Table {code} (this device)",
   },
 };
 

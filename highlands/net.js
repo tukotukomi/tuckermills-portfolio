@@ -22,7 +22,9 @@ export function randomId(n = 16) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function connect({ server, room, role, name, avatar, outfit, join = false, onMessage, onStatus }) {
+// pid: the seat to use at this table, if not this device's own (a seat you hold from
+// another device, picked up through your account).
+export function connect({ server, room, role, name, avatar, outfit, pid = null, join = false, onMessage, onStatus }) {
   let ws = null, timer = null, ping = null, tries = 0, closed = false;
   const queue = [];
 
@@ -30,7 +32,7 @@ export function connect({ server, room, role, name, avatar, outfit, join = false
     const q = new URLSearchParams({ role });
     if (join) q.set("join", "1"); // join only: the server says so if there's no such table
     if (role === "player") {
-      q.set("pid", playerId());
+      q.set("pid", pid || playerId());
       if (name) q.set("name", name);
       const av = typeof avatar === "function" ? avatar() : avatar; // read fresh on every reconnect
       if (av) q.set("avatar", av);
