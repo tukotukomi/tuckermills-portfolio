@@ -615,10 +615,10 @@ export function createWorld() {
       vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
       vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? ROCK : SOIL);
       // A darker bevelled rim round a slightly raised face: every hex clearly outlined.
-      // Gold burns get a wide bright gold rim instead.
+      // Gold burns get a gold rim instead (the same width as every other).
       const gold = h.t === "gold";
       vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, gold ? GOLD_RIM : shade(GROUND[h.t], 0.6));
-      vb.hex(gold ? 0.82 : 0.9, 0.06, c.x, TOP - 0.024, c.y, GROUND[h.t]);
+      vb.hex(0.9, 0.06, c.x, TOP - 0.024, c.y, GROUND[h.t]);
       decorate(vb, h, c.x, c.y);
     }
     // Harbours: a wooden jetty out from the coast, and a sign.
