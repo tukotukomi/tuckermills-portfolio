@@ -41,7 +41,7 @@ const PICK_LAYER = 3; // invisible shapes for tapping
 const PRIMS = {};
 const prim = (key, make) => (PRIMS[key] ||= make());
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Vector3(), _sc = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Vector3(), _sc = new THREE.Vector3(), _focus = new THREE.Vector3();
 const _m4 = new THREE.Matrix4(), _nm = new THREE.Matrix3();
 
 class VB {
@@ -1552,6 +1552,11 @@ export function createWorld() {
       x = p.x;
       z = p.y;
     }
+    // Already in plain view (clear of the top bar, the screen's sides and the sheet that
+    // slides up over the bottom)? Then leave the camera be: players often act on several
+    // spots close together, and a board that jumps on every tap is hard to follow.
+    const s = _focus.set(x, TOP, z).project(camera);
+    if (Math.abs(s.x) < 0.84 && s.y > -0.5 && s.y < 0.76) return;
     // Points nearer the camera sit lower on screen, so aim a little toward the camera.
     const k = cam.dist * 0.22 * Math.cos(cam.tilt) + cam.dist * 0.12;
     userMoved = true;
