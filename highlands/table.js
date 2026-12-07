@@ -570,7 +570,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
             h("button", { class: "primary", onclick: onLeave }, t("leave.yes")),
             h("button", { onclick: () => setUI({ leaving: false }) }, t("cancel"))))
         : h("button", { class: "leave-btn", onclick: () => setUI({ leaving: true }) }, t("leave.game"))),
-      pl && onLeave && view.winner !== null && h("button", { class: "leave-btn", onclick: onLeave }, t("leave.lobby")),
+      // After the game, and for anyone watching (or a TV): just leave the table.
+      onLeave && (!pl || view.winner !== null) && h("button", { class: "leave-btn", onclick: onLeave }, t("leave.lobby")),
       pl && view.rules.knights && h("p", {}, Object.keys(TRACKS).map((tr) => t("track." + tr) + " " + pl.track[tr]).join(" · ")),
       h("h3", {}, t("log")),
       h("ol", { class: "log-list" }, log.slice().reverse().map((l) => h("li", {}, l))));

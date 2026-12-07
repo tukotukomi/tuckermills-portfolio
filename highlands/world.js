@@ -882,6 +882,7 @@ export function createWorld() {
     }
     moveCamera();
   });
+  let lastTap = null; // for spotting a double tap on open board (touch screens)
   const up = (e) => {
     const wasTap = drag && drag.moved < 6 && pointers.size === 1;
     pointers.delete(e.pointerId);
@@ -889,6 +890,13 @@ export function createWorld() {
     if (wasTap && e.type === "pointerup") {
       const obj = hitAt(e.clientX, e.clientY);
       if (obj && select) select.onPick(obj.userData.id);
+      else if (e.pointerType === "touch") {
+        const now = performance.now();
+        if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+          resetView();
+          lastTap = null;
+        } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+      }
     }
     if (!pointers.size) drag = null;
   };
@@ -918,40 +926,24 @@ export function createWorld() {
     moveCamera();
   });
 
-  // ----- camera buttons -----
-  const btn = (label, title, fn) => {
-    const b = document.createElement("button");
-    b.className = "small cam-btn";
-    b.textContent = label;
-    b.title = title;
-    b.setAttribute("aria-label", title);
-    let timer = null;
-    const go = () => (fn() === "reset" ? placeCamera() : moveCamera());
-    b.addEventListener("pointerdown", (e) => { e.preventDefault(); go(); timer = setInterval(go, 90); });
-    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => clearInterval(timer));
-    b.addEventListener("click", (e) => { if (e.detail === 0) go(); }); // keyboard
-    return b;
-  };
-  const controls = document.createElement("div");
-  controls.className = "cam-controls";
-  controls.append(
-    btn("⤒", t("cam.tiltUp"), () => (cam.tilt += 0.06)),
-    btn("⤓", t("cam.tiltDown"), () => (cam.tilt -= 0.06)),
-    btn("⟲", t("cam.turnLeft"), () => (cam.yaw += 0.1)),
-    btn("⟳", t("cam.turnRight"), () => (cam.yaw -= 0.1)),
-    btn("+", t("zoomIn"), () => (cam.dist *= 0.9)),
-    btn("−", t("zoomOut"), () => (cam.dist *= 1.1)),
-    btn("⌂", t("cam.reset"), () => {
-      cam.tilt = 0.95;
-      userMoved = false;
-      refit();
-      return "reset";
-    }),
-  );
+  // The camera is moved by touch, mouse and keys only (no on-screen buttons). A double tap
+  // or double click on open board brings back the whole-island view.
+  function resetView() {
+    cam.tilt = 0.95;
+    userMoved = false;
+    refit();
+    placeCamera();
+  }
+  canvas.addEventListener("dblclick", (e) => {
+    if (!hitAt(e.clientX, e.clientY)) resetView();
+  });
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key === "Home" || e.key === "0") { e.preventDefault(); resetView(); }
+  });
 
   const el = document.createElement("div");
   el.className = "world";
-  el.append(canvas, controls);
+  el.append(canvas);
   new ResizeObserver(resize).observe(el);
 
   // ----- drawing -----

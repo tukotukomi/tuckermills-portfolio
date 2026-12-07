@@ -118,7 +118,8 @@ function avatarPicker(selected, onPick) {
 
 // Leave this table: tell the server (a bot takes over in a game), then go home.
 function leaveTable() {
-  net.send({ t: "leave" });
+  // Only someone with a seat has one to hand over; a watcher (or a TV) just goes.
+  if (snap && snap.you >= 0) net.send({ t: "leave" });
   setTimeout(() => {
     net.close();
     const u = new URL(location.href);
