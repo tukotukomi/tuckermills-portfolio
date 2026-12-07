@@ -17,10 +17,10 @@
       <stop offset="0" stop-color="#ffd27a" stop-opacity="0.9"/>
       <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
     </radialGradient>
-    <!-- Tuko's tartan (fox orange, blue line), woven as highland.js weaves it: warp over weft at half strength -->
-    <pattern id="tuko" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="translate(321 62) rotate(-8) scale(0.72)">
-      <rect y="0" width="24" height="7.2" fill="#6b3a12"/><rect y="7.2" width="24" height="4.8" fill="#ff8a2a"/><rect y="12" width="24" height="0.96" fill="#1d1424"/><rect y="12.96" width="24" height="1.44" fill="#6b3a12"/><rect y="14.4" width="24" height="1.2" fill="#3f8fe0"/><rect y="15.6" width="24" height="1.2" fill="#6b3a12"/><rect y="16.8" width="24" height="0.48" fill="#82b6eb"/><rect y="17.28" width="24" height="6.72" fill="#6b3a12"/>
-      <g opacity="0.5"><rect x="0" width="7.2" height="24" fill="#6b3a12"/><rect x="7.2" width="4.8" height="24" fill="#ff8a2a"/><rect x="12" width="0.96" height="24" fill="#1d1424"/><rect x="12.96" width="1.44" height="24" fill="#6b3a12"/><rect x="14.4" width="1.2" height="24" fill="#3f8fe0"/><rect x="15.6" width="1.2" height="24" fill="#6b3a12"/><rect x="16.8" width="0.48" height="24" fill="#82b6eb"/><rect x="17.28" width="6.72" height="24" fill="#6b3a12"/></g>
+    <!-- A clan tartan in the croft's red and the tower's blue: warp over weft at half strength -->
+    <pattern id="clan" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="translate(321 62) rotate(-8) scale(0.72)">
+      <rect y="0" width="24" height="7.68" fill="#b8352f"/><rect y="7.68" width="24" height="4.8" fill="#2f5fa8"/><rect y="12.48" width="24" height="0.72" fill="#1d1424"/><rect y="13.2" width="24" height="1.68" fill="#b8352f"/><rect y="14.88" width="24" height="0.96" fill="#7897c6"/><rect y="15.84" width="24" height="1.68" fill="#b8352f"/><rect y="17.52" width="24" height="0.72" fill="#1d1424"/><rect y="18.24" width="24" height="5.76" fill="#b8352f"/>
+      <g opacity="0.5"><rect x="0" width="7.68" height="24" fill="#b8352f"/><rect x="7.68" width="4.8" height="24" fill="#2f5fa8"/><rect x="12.48" width="0.72" height="24" fill="#1d1424"/><rect x="13.2" width="1.68" height="24" fill="#b8352f"/><rect x="14.88" width="0.96" height="24" fill="#7897c6"/><rect x="15.84" width="1.68" height="24" fill="#b8352f"/><rect x="17.52" width="0.72" height="24" fill="#1d1424"/><rect x="18.24" width="5.76" height="24" fill="#b8352f"/></g>
     </pattern>
   </defs>
 
@@ -63,7 +63,7 @@
     <circle cx="392" cy="332" r="5"/><circle cx="401" cy="336" r="4"/>
   </g>
 
-  <!-- Peel tower (blue clan): pale stone, clan band, battlements, cap-house roof, flag -->
+  <!-- Peel tower (blue clan): pale stone, clan band, battlements, cap-house roof, tartan flag -->
   <g stroke="#1d1424" stroke-width="7" stroke-linejoin="round">
     <path d="M350 152 L372 144 L372 318 L350 326 Z" fill="#a8a294"/>
     <rect x="292" y="152" width="58" height="174" fill="#d6cfbf"/>
@@ -74,7 +74,7 @@
     <path d="M300 134 L321 92 L342 134 Z" fill="#2f5fa8"/>
   </g>
   <path d="M321 92 V58" stroke="#1d1424" stroke-width="6" stroke-linecap="round"/>
-  <path transform="translate(321 62) scale(1.25) translate(-321 -62)" d="M321 62 Q338 56 352 64 Q364 70 376 64 L372 90 Q358 96 346 90 Q334 84 321 88 Z" fill="url(#tuko)" stroke="#1d1424" stroke-width="5" stroke-linejoin="round"/>
+  <path transform="translate(321 62) scale(1.25) translate(-321 -62)" d="M321 62 Q338 56 352 64 Q364 70 376 64 L372 90 Q358 96 346 90 Q334 84 321 88 Z" fill="url(#clan)" stroke="#1d1424" stroke-width="5" stroke-linejoin="round"/>
   <!-- window slits aglow, door, brazier -->
   <circle cx="321" cy="228" r="26" fill="url(#glow)"/>
   <circle cx="321" cy="276" r="22" fill="url(#glow)" opacity="0.7"/>
