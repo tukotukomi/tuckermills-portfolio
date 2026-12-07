@@ -139,7 +139,7 @@ const STRINGS = {
     "card.discard": "Discard", "card.fresh": "Bought this turn: you can play it from your next turn.",
     "card.vpNote": "Counts toward your points. It stays hidden until the end.",
     "confirm.title": "Build here?", "confirm.here": "Here", "confirm.tower": "Raise a tower",
-    "sound": "Sound", "sound.music": "Music", "sound.sfx": "Sounds", "sound.volume": "Music volume",
+    "sound": "Sound", "sound.song": "Song", "song.pipes": "Pipe air", "song.drums": "War drums", "sound.music": "Music", "sound.sfx": "Sounds", "sound.volume": "Music volume",
     "chooseAvatar": "Choose your character", "outfit.highland": "Highland dress (kilt, sash and sporran in your own tartan)", "ready.yes": "Ready", "ready.no": "Not ready",
     "readyUp": "I'm ready", "unready": "Not ready yet", "needReady": "Waiting for everyone to be ready",
     "fullscreen.enter": "Full screen", "fullscreen.exit": "Leave full screen",

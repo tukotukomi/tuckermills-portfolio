@@ -554,6 +554,13 @@ export function createTable(root, { send, role, audio = null }) {
           oninput: (e) => audio.setVolume(e.target.value / 100) }),
         h("button", { class: "small" + (audio.prefs.sfx ? " on" : ""), "aria-pressed": String(audio.prefs.sfx),
           onclick: () => { audio.setSfx(!audio.prefs.sfx); draw(); } }, "♪ " + t("sound.sfx"))),
+      audio && h("div", { class: "row", role: "radiogroup", "aria-label": t("sound.song") },
+        h("span", {}, t("sound.song") + ":"),
+        ["pipes", "drums"].map((name) => h("button", {
+          class: "small" + ((audio.prefs.song || "pipes") === name ? " on" : ""), role: "radio",
+          "aria-checked": String((audio.prefs.song || "pipes") === name),
+          onclick: () => { audio.setSong(name); draw(); },
+        }, t("song." + name)))),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
       pl && view.rules.knights && h("p", {}, Object.keys(TRACKS).map((tr) => t("track." + tr) + " " + pl.track[tr]).join(" · ")),
       h("h3", {}, t("log")),
@@ -714,7 +721,10 @@ export function createTable(root, { send, role, audio = null }) {
 
     // What slides up from the bottom: a question from the rules first, then whatever you opened.
     let sheet = null, sheetTitle = null, closable = true;
-    if (placing) {
+    if (ui.sheet === "menu") {
+      sheet = menuSheet(view, s); // the menu opens any time, even while the island waits for a pick
+      sheetTitle = t("log");
+    } else if (placing) {
       sheet = confirmSheet(view, me, placing.options, placing.free);
       sheetTitle = t("confirm.title");
     } else if (confirmOpts) {
@@ -729,7 +739,6 @@ export function createTable(root, { send, role, audio = null }) {
       else if (ui.knight && myTurn) sheet = knightPanel(view, me);
       else if (ui.sheet === "build" && myTurn && view.turn.rolled) { sheet = buildSheet(view, me); sheetTitle = t("build"); }
       else if (ui.sheet === "trade" && myTurn && view.turn.rolled) { sheet = tradePanel(view, me); sheetTitle = t("trade"); }
-      else if (ui.sheet === "menu") { sheet = menuSheet(view, s); sheetTitle = t("log"); }
     } else if (p && p.panel && !ui.mode) {
       sheet = p.panel; // e.g. "Skip" under a free-road pick
       closable = false;
@@ -803,7 +812,8 @@ export function createTable(root, { send, role, audio = null }) {
       while (toasts.length > 6) toasts.shift();
       while (log.length > LOG_MAX) log.shift();
       // A new turn or a new question: drop any half-made choice.
-      if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: null, confirm: null, place: null, card: null, bag: {}, bag2: {} };
+      if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: ui.sheet === "menu" ? "menu" : null, // the menu stays open while others play
+         confirm: null, place: null, card: null, bag: {}, bag2: {} };
       draw();
       flyCards(next.events || [], next.view, next.you);
       if (audio) soundFor(next.events || [], next.you);

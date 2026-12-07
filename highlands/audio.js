@@ -11,7 +11,7 @@
 
 const KEY = "highlands.audio";
 const prefs = (() => {
-  try { return { music: true, sfx: true, volume: 0.6, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
+  try { return { music: true, sfx: true, volume: 0.6, song: "pipes", ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
   catch { return { music: true, sfx: true, volume: 0.6 }; }
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
@@ -45,6 +45,52 @@ const chordFor = (bar) => {
   const first = (TUNE[bar][0] || [0, 69])[1] % 12;
   // A / C# / E -> A major; B / G / D -> G major; F# -> D major; otherwise A
   return { 9: [45, 4], 1: [45, 4], 4: [45, 4], 11: [43, 4], 7: [43, 4], 2: [50, 4], 6: [50, 4] }[first] || [45, 4];
+};
+
+// ---------- the war drums ----------
+// A pipe-band drum corps, no pipes: 2/4 at 96 BPM, 72 bars = 90 s, on a loop. Each bar is
+// a string of eight sixteenths. Snare: S accent, s tap, f flam, r press roll, R swelling
+// roll, c rim click. Tenors: h/m/l (high, middle, low drum). Bass: B, b (soft).
+// Sections: a heartbeat intro, the street march, tenor flourishes, a quiet break,
+// a rolling build, and the full finale.
+const MARCH_SN = ["f.ss.sS.", "S.s.rrS.", "f.ssf.s.", "rrrrS.S."];
+const DRUM_PARTS = [
+  { bars: 8, vol: 0.6, rise: 0.25,
+    snare: ["........", "........", "........", "........", "c...c...", "c...c.c.", "RRRRRRRR", "RRRRRRS."],
+    tenor: ["........", "........", "........", "........", "........", "........", "l.......", "l.m.h..."],
+    bass: ["B...b...", "B...b...", "B...b...", "B...b...", "B...b...", "B...b...", "B...B...", "B.B.B..."] },
+  { bars: 16, vol: 0.95,
+    snare: MARCH_SN,
+    tenor: ["h.......", "....m...", "h...l...", "h.m.l.h."],
+    bass: ["B...B...", "B...B...", "B...B...", "B.B.B..."] },
+  { bars: 16, vol: 0.85,
+    snare: ["s.s.s.s.", "s..ss.s.", "s.s.s.s.", "s..ss.rr"],
+    tenor: ["h.m.l.m.", "h.h.m.l.", "m.l.m.h.", "l...l..."],
+    bass: ["B.......", "B...b...", "B.......", "B...B..."] },
+  { bars: 8, vol: 0.6,
+    snare: ["..c...c.", "..c...c.", "..c...c.", "..c.c.c.", "..c...c.", "..c...c.", "..c.c.c.", "......rr"],
+    tenor: ["........"],
+    bass: ["B..b....", "B..b....", "B..b....", "B..b...."] },
+  { bars: 8, vol: 0.7, rise: 0.4,
+    snare: ["r.r.r.r.", "r.r.r.r.", "r.r.r.r.", "rrr.rrr.", "rrrrrrrr", "rrrrrrrr", "RRRRRRRR", "RRRRS.S."],
+    tenor: ["........", "........", "........", "........", "l.m.h.m.", "l.m.h.m.", "l.m.h.m.", "h.h.h..."],
+    bass: ["B...B...", "B...B...", "B...B...", "B...B...", "B.B.B.B.", "B.B.B.B.", "B.B.B.B.", "B.B.B..."] },
+  { bars: 16, vol: 1.05,
+    snare: [...MARCH_SN.slice(0, 3), "rrrrS.S.", ...MARCH_SN.slice(0, 3), "RRRRS.S.", ...MARCH_SN, "f.ssf.s.", "S.s.rrS.", "rrrrrrrr", "S.S.S..."],
+    tenor: ["h.m.l.h.", "h...m...", "h.m.l.m.", "h.h.l.l."],
+    bass: ["B.b.B.b.", "B...B...", "B.b.B.b.", "B.B.B..."] },
+];
+const DRUM_BARS = DRUM_PARTS.reduce((a, p) => a + p.bars, 0); // 72
+function drumPart(bar) {
+  for (const p of DRUM_PARTS) {
+    if (bar < p.bars) return [p, bar];
+    bar -= p.bars;
+  }
+  return [DRUM_PARTS[0], 0];
+}
+const SONGS = {
+  pipes: { step: 60 / 96 / 2, steps: BARS * 6 },       // eighth notes, 48 bars of 3/4
+  drums: { step: 60 / 96 / 4, steps: DRUM_BARS * 8 },  // sixteenth notes, 72 bars of 2/4
 };
 
 export function createAudio() {
@@ -180,7 +226,12 @@ export function createAudio() {
 
   // ---------- the music ----------
   let mOut = null, drones = null, harpOut = null, drumOut = null;
+  const song = () => (prefs.song === "drums" ? SONGS.drums : SONGS.pipes);
   function playStep(k, at) {
+    if (song() === SONGS.drums) return playDrums(k, at);
+    return playPipes(k, at);
+  }
+  function playPipes(k, at) {
     const bar = Math.floor(k / 6) % BARS, e = k % 6;
     const notes = TUNE[bar];
     // Chanter: sound through the tune, rest in the empty bars of the coda.
@@ -202,12 +253,64 @@ export function createAudio() {
       if (e === 4) thump(at, drumOut, { vol: 0.07, from: 140, to: 70, dur: 0.2 });
     }
   }
+  // ---------- the war drums: a pipe-band drum corps, no pipes ----------
+  // Snares (side drums) with flams and press rolls, three tuned tenor drums and the bass.
+  function snare(at, vol, accent = false) {
+    burst(at, drumOut, { vol: vol * (accent ? 0.5 : 0.32), dur: accent ? 0.16 : 0.11, freq: 2300, q: 0.7 });
+    burst(at, drumOut, { vol: vol * 0.18, dur: 0.05, freq: 5200, q: 0.5, type: "highpass" });
+    pluck(54, at, drumOut, vol * 0.22, 0.08, "triangle"); // the drum's body
+  }
+  function roll(at, dur, vol, swell = 0) {
+    for (let t0 = 0; t0 < dur; t0 += 0.031) {
+      const v = vol * (0.45 + 0.25 * Math.random()) * (1 + swell * (t0 / dur));
+      burst(at + t0, drumOut, { vol: v * 0.3, dur: 0.05, freq: 2400, q: 0.6 });
+    }
+  }
+  const TENOR = { h: 196, m: 147, l: 110 };
+  function tenor(at, which, vol) {
+    const f = TENOR[which], o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f * 1.35, at);
+    o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
+    g.gain.setValueAtTime(vol * 0.42, at);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + 0.5);
+    o.connect(g).connect(drumOut);
+    o.start(at);
+    o.stop(at + 0.55);
+    burst(at, drumOut, { vol: vol * 0.08, dur: 0.04, freq: 900, q: 1 });
+  }
+  function bass(at, vol) {
+    thump(at, drumOut, { vol: vol * 0.7, from: 92, to: 44, dur: 0.6 });
+    burst(at, drumOut, { vol: vol * 0.07, dur: 0.05, freq: 300, q: 1, type: "lowpass" });
+  }
+  function rim(at, vol) {
+    burst(at, drumOut, { vol: vol * 0.16, dur: 0.025, freq: 4200, q: 2 });
+    pluck(90, at, drumOut, vol * 0.05, 0.03, "square");
+  }
+  function playDrums(k, at) {
+    const bar = Math.floor(k / 8) % DRUM_BARS, s = k % 8;
+    const [part, i] = drumPart(bar);
+    const vol = part.vol + (part.rise || 0) * (i / part.bars);
+    const sn = part.snare[i % part.snare.length][s], te = part.tenor[i % part.tenor.length][s], bd = part.bass[i % part.bass.length][s];
+    const step16 = song().step;
+    if (sn === "S") snare(at, vol, true);
+    else if (sn === "s") snare(at, vol * 0.7);
+    else if (sn === "f") { snare(at - 0.024, vol * 0.35); snare(at, vol, true); } // flam: a grace stroke just before
+    else if (sn === "r") roll(at, step16, vol * 0.8);
+    else if (sn === "R") roll(at, step16, vol, 0.8);
+    else if (sn === "c") rim(at, vol);
+    if (te !== ".") tenor(at, te, vol);
+    if (bd === "B") bass(at, vol);
+    else if (bd === "b") bass(at, vol * 0.55);
+  }
+
+  // The current song's step length, loop length and voices.
   function tick() {
     if (next < ctx.currentTime - 0.2) next = ctx.currentTime + 0.05; // fell behind (tab hidden): carry on from now
     while (next < ctx.currentTime + 0.3) {
       playStep(step, next);
-      next += STEP;
-      step = (step + 1) % (BARS * 6);
+      next += song().step;
+      step = (step + 1) % song().steps;
     }
   }
   function startMusic() {
@@ -215,10 +318,13 @@ export function createAudio() {
     playing = true;
     mOut = out(musicBus, 0.35);
     harpOut = out(musicBus, 0.45);
-    drumOut = out(musicBus, 0.1);
-    chanter = makeChanter(mOut);
-    drones = makeDrones(mOut);
-    drones.level(1, ctx.currentTime);
+    drumOut = out(musicBus, song() === SONGS.drums ? 0.18 : 0.1);
+    chanter = drones = null;
+    if (song() === SONGS.pipes) {
+      chanter = makeChanter(mOut);
+      drones = makeDrones(mOut);
+      drones.level(1, ctx.currentTime);
+    }
     musicBus.gain.setTargetAtTime(prefs.volume * 0.55, ctx.currentTime, 1.5);
     step = 0;
     next = ctx.currentTime + 0.4;
@@ -231,8 +337,8 @@ export function createAudio() {
     clearInterval(timer);
     const t = ctx.currentTime;
     musicBus.gain.setTargetAtTime(0, t, 0.3);
-    chanter.stop(t + 0.6);
-    drones.stop(t + 0.6);
+    if (chanter) chanter.stop(t + 0.6);
+    if (drones) drones.stop(t + 0.6);
   }
   // Duck the music under a big moment.
   function duck(secs) {
@@ -384,6 +490,15 @@ export function createAudio() {
       prefs.sfx = !!on;
       save();
       if (ctx) sfxBus.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05);
+    },
+    // "pipes" (the slow air) or "drums" (the war drums). Starts the new one from its opening.
+    setSong(name) {
+      prefs.song = name === "drums" ? "drums" : "pipes";
+      save();
+      if (playing) {
+        stopMusic();
+        setTimeout(startMusic, 450);
+      }
     },
     setVolume(v) {
       prefs.volume = Math.max(0, Math.min(1, v));
