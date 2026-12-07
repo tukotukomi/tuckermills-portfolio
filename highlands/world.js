@@ -31,8 +31,8 @@ const SKY = 0xa8dcff;
 // Two moods, after Farm Hop's day keys: Daylight, and the Gloaming (the long Highland
 // summer dusk): a deep violet sky, a low warm sun and lavender bounce light.
 export const MOODS = {
-  light: { sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunY: 12, sea: 0x4fb4dc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff },
-  dark: { sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunY: 7, sea: 0x2f6e9c, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff },
+  light: { sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunY: 12, sea: 0x3e93cc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff },
+  dark: { sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunY: 7, sea: 0x2c6396, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff },
 };
 const GLOW_LAYER = 1; // drawn in colour, no ink outline (number signs, markers)
 const PICK_LAYER = 3; // invisible shapes for tapping
@@ -538,7 +538,7 @@ export function createWorld() {
   // no outline or scenery is ever drawn across them.
   const overlay = new THREE.Scene();
   overlay.add(signs);
-  let sea = null, foam = null, seaNear = null;
+  let sea = null, seaNear = null, surf = null;
 
   // ----- camera rig: a point on the ground, a distance, a turn and a tilt -----
   const cam = { x: 0, z: 0, dist: 12, yaw: 0, tilt: 0.95, minTilt: 0.12, maxTilt: 1.45, fitDist: 12, bounds: { x0: -5, x1: 5, z0: -5, z1: 5 } };
@@ -629,7 +629,7 @@ export function createWorld() {
   let builtSig = null, numbersKey = "";
   function buildLand(view, keepView = false) {
     for (const g of [land, signs]) for (const c of [...g.children]) { g.remove(c); if (!c.isSprite) c.geometry?.dispose?.(); }
-    if (sea) { scene.remove(sea, foam, seaNear); seaNear.geometry.dispose(); }
+    if (sea) { scene.remove(sea, seaNear, surf); seaNear.geometry.dispose(); surf.geometry.dispose(); }
     buildHaar(view);
     const vb = new VB(0.55);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -668,7 +668,7 @@ export function createWorld() {
       signs.add(sp);
     }
     land.add(vb.mesh());
-    // The sea reaches past the fog; foam flecks drift on it.
+    // The sea reaches past the fog.
     const R = Math.max(x1 - x0, z1 - z0) + 40;
     sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), seaMaterial(0x4fb4dc));
     sea.rotation.x = -Math.PI / 2;
@@ -685,15 +685,8 @@ export function createWorld() {
     }
     seaNear = new THREE.Mesh(nv.geometry(), seaMaterial(0x4fb4dc));
     seaNear.receiveShadow = true;
-    const fv = new VB(0.4), rnd = seeded(view.board.sig || "sea");
-    for (let i = 0; i < 70; i++) {
-      const fx = x0 - 6 + rnd() * (x1 - x0 + 12), fz = z0 - 6 + rnd() * (z1 - z0 + 12);
-      if (view.board.hexes.some((h) => h.t !== "sea" && Math.hypot(hexToPixel(h.q, h.r).x - fx, hexToPixel(h.q, h.r).y - fz) < 1.2)) continue;
-      fv.ball(0.18 + rnd() * 0.14, 0.004, 0.025, fx, SEA_Y + 0.004, fz, 0xffffff, 0, rnd() * 3, 0); // a soft ripple, not a bird
-    }
-    foam = fv.mesh(toon({ vertexColors: true }), false);
-    foam.layers.set(GLOW_LAYER); // ripples get no ink outline
-    scene.add(sea, seaNear, foam);
+    surf = buildSurf(view);
+    scene.add(sea, seaNear, surf);
     // Faint hex lines on the sea, so birlinns and the Black Birlinn have places to be.
     const pts = [];
     for (const h of view.board.hexes) {
@@ -754,10 +747,10 @@ export function createWorld() {
   // Dawn, day, the gloaming and night, one per round. Night stays well lit (a bright
   // moon and a blue sky-glow), so the map is always easy to read.
   const DAY = [
-    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x55a9cf, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, night: 0.3 },
-    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x4fb4dc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, haar: 0x9aa0b4, night: 0 },
-    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2f6e9c, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, haar: 0x6a6a8e, night: 0.7 },
-    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x245a88, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, haar: 0x5a6290, night: 1 },
+    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x4a90c4, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, night: 0.3 },
+    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x3e93cc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, haar: 0x9aa0b4, night: 0 },
+    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2c6396, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, haar: 0x6a6a8e, night: 0.7 },
+    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x21517f, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, haar: 0x5a6290, night: 1 },
   ];
   const _ca = new THREE.Color(), _cb = new THREE.Color();
   let clock = 0, clockTo = 0, clockSet = false, seaLines = null;
@@ -788,12 +781,14 @@ export function createWorld() {
     flagMat.emissive.copy(pieceMat.emissive);
     if (sea) {
       col("sea", seaNear.material.color);
-      // The open ocean: 15% darker and a touch bluer, as if the water were deeper.
-      const deep = sea.material.color.copy(seaNear.material.color).multiplyScalar(0.85);
-      deep.r *= 0.85;
-      deep.b = Math.min(1, deep.b * 1.06);
+      // The open ocean: much darker and bluer than the board's sea, as if the water
+      // were far deeper (less green, the blue kept strongest).
+      const deep = sea.material.color.copy(seaNear.material.color);
+      deep.r *= 0.46;
+      deep.g *= 0.59;
+      deep.b *= 0.81;
     }
-    if (foam) col("ripple", foam.material.color);
+    col("ripple", surfMat.uniforms.uColor.value);
     if (seaLines) col("lines", seaLines.material.color);
     col("smoke", smokeMat.uniforms.uColor.value);
     col("haar", haarMat.uniforms.uColor.value);
@@ -933,6 +928,99 @@ export function createWorld() {
       flags.setMatrixAt(i, _m4);
     });
     flags.instanceMatrix.needsUpdate = true;
+  }
+
+  // ----- the ocean's swell: waves from the west, breaking on the shores -----
+  // One flat grid over the water round the islands (a single mesh, built once per board).
+  // Swell lines roll in from one direction across it; each point also carries how far it
+  // is from the nearest beach, so a swell breaks white as it meets the land and the wash
+  // surges up the sand behind it. Slow on purpose: smooth even at the calm idle rate.
+  const surfMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: lifeTime, uColor: { value: new THREE.Color(0xc6e4f2) } },
+    vertexShader: `
+      attribute float aShore; // distance to the nearest beach (negative under land)
+      varying float vShore;
+      varying vec2 vXZ;
+      void main() {
+        vShore = aShore;
+        vXZ = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uColor;
+      varying float vShore;
+      varying vec2 vXZ;
+      void main() {
+        float d = vShore;
+        if (d < 0.0) discard;
+        // Unseen swells come in from the west-north-west, gently bending, about two units
+        // apart; they only show where they reach the land and break.
+        vec2 dir = normalize(vec2(1.0, 0.45));
+        float along = dot(vXZ, dir), across = dot(vXZ, vec2(-dir.y, dir.x));
+        float bend = 0.55 * sin(across * 0.35 + uTime * 0.05) + 0.25 * sin(across * 0.9);
+        float x = fract((along + bend) * 0.5 - uTime * 0.07);
+        float line = smoothstep(0.0, 0.04, x) * (1.0 - smoothstep(0.04, 0.11, x));
+        // Near land the crest stands up white and breaks: a broad band of surf along every
+        // beach, frothy (broken by a fine ripple pattern), that surges up bright as each
+        // crest arrives and thins out again between them.
+        float froth = 0.6 + 0.4 * sin(vXZ.x * 7.0 + sin(vXZ.y * 5.0) * 2.0 + uTime * 0.6) * sin(vXZ.y * 6.0 - uTime * 0.4);
+        float breaking = line * (1.0 - smoothstep(0.0, 0.9, d)) * 0.95;
+        float arrive = 1.0 - smoothstep(0.0, 0.35, x);              // just after a crest has passed
+        float reach = mix(0.22, 0.5, arrive);                        // how far up the surf runs
+        float surf = (1.0 - smoothstep(reach * 0.5, reach, d)) * (0.45 + 0.5 * arrive) * froth;
+        float wash = max(surf, (1.0 - smoothstep(0.0, 0.08, d)) * 0.8); // a white edge on the sand
+                float a = max(breaking, wash); // out at sea the swells stay unseen: only the surf shows
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+  });
+  function buildSurf(view) {
+    const land = view.board.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").map((h) => hexToPixel(h.q, h.r));
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const h of view.board.hexes) {
+      const c = hexToPixel(h.q, h.r);
+      x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.y); z1 = Math.max(z1, c.y);
+    }
+    const M = 3, STEP = 0.22; // a margin round the board, and the grid's spacing
+    x0 -= M; x1 += M; z0 -= M; z1 += M;
+    const nx = Math.ceil((x1 - x0) / STEP) + 1, nz = Math.ceil((z1 - z0) / STEP) + 1;
+    // Distance from a point to a land hex's beach (a pointy-top hex, beach 1.1 across).
+    const BEACH = 0.866 * 1.1;
+    const shore = (x, z) => {
+      let best = 99;
+      for (const c of land) {
+        const dx = Math.abs(x - c.x), dz = Math.abs(z - c.y);
+        if (dx > best + 1.2 || dz > best + 1.2) continue;
+        best = Math.min(best, Math.max(dx, dx * 0.5 + dz * 0.866) - BEACH);
+      }
+      return best;
+    };
+    const pos = new Float32Array(nx * nz * 3), dist = new Float32Array(nx * nz);
+    const y = SEA_Y + 0.008;
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i, x = x0 + i * STEP, z = z0 + j * STEP;
+        pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
+        dist[k] = land.length ? shore(x, z) : 99;
+      }
+    const idx = [];
+    for (let j = 0; j < nz - 1; j++)
+      for (let i = 0; i < nx - 1; i++) {
+        const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+        if (Math.min(dist[a], dist[b], dist[c], dist[d]) > 5) continue; // nothing to draw out there
+        idx.push(a, c, b, b, c, d);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("aShore", new THREE.BufferAttribute(dist, 1));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, surfMat);
+    m.layers.set(GLOW_LAYER); // no ink outline
+    m.renderOrder = 22;
+    m.frustumCulled = false;
+    return m;
   }
 
   // ----- the haar: see-through fog over hexes not yet found -----
@@ -1345,8 +1433,6 @@ export function createWorld() {
   function render(time) {
     stepGlide(time);
     const tt = time / 1000;
-    if (foam) foam.position.y = Math.sin(tt * 0.8) * 0.006;
-    seaTime.value = tt;
     lifeTime.value = tt;
     waveFlags(tt);
     for (const m of markers.children) {
@@ -1387,7 +1473,7 @@ export function createWorld() {
     lastTick = time;
     if (stepClock(dt)) dirty = true;
     if (stepPops(time)) dirty = true;
-    // Full speed while something moves; a calm 15 fps otherwise (the foam still bobs).
+    // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
     const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
@@ -1398,32 +1484,9 @@ export function createWorld() {
 
   window.addEventListener("highlands-theme", (e) => setMood(e.detail));
   setMood(document.documentElement.dataset.theme || "dark");
-  // The sea: a flat toon surface whose shader draws soft wave crests drifting across it.
-  // All the motion is in the pixel shader (no extra geometry), so it costs almost nothing.
-  const seaTime = { value: 0 };
+  // The sea: a plain toon surface. Its motion is the swell mesh's (see "the ocean's swell").
   function seaMaterial(color) {
-    const m = toon({ color });
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = seaTime;
-      sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec2 vSeaXZ;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeaXZ = (modelMatrix * vec4(position, 1.0)).xz;");
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec2 vSeaXZ;\nuniform float uTime;")
-        .replace("#include <color_fragment>", `#include <color_fragment>
-          {
-            // Long, gently bending swell lines rolling one way, broken into dashes so they
-            // read as wave crests (a toon sea), plus a faint darker trough between them.
-            vec2 p = vSeaXZ;
-            float bend = 0.7 * sin(p.y * 0.55 + uTime * 0.35) + 0.4 * sin(p.x * 0.3 - uTime * 0.2);
-            float swell = sin(p.x * 0.9 + p.y * 1.6 + bend - uTime * 0.85);
-            float dashes = smoothstep(0.1, 0.9, sin(p.x * 0.8 - p.y * 0.45 + uTime * 0.25));
-            float crest = smoothstep(0.955, 0.995, swell) * dashes;
-            float trough = smoothstep(0.3, 1.0, -swell) * 0.05;
-            diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - trough), diffuseColor.rgb * 1.15 + 0.07, crest * 0.5);
-          }`);
-    };
-    return m;
+    return toon({ color });
   }
 
   // A see-through piece hovering where you're about to build.
