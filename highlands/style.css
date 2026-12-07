@@ -595,3 +595,8 @@ button.primary { --sett-band: 8px; }
 .fs-hint p { margin: 0 0 10px; }
 :root[data-theme="dark"] .fs-hint { background: #241d2e; color: #f1e9da; }
 .bar { padding-right: 56px; } /* leave room for the corner button */
+
+/* The start screen's "Back to your game?" card: the first thing you see after reopening. */
+.resume-card { box-shadow: 0 0 0 2px var(--oat), 0 6px 24px rgba(0, 0, 0, 0.25); }
+.resume-card h2 { margin: 0; }
+.resume-card p { margin: 0; }

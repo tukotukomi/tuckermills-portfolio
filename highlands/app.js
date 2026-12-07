@@ -33,6 +33,28 @@ const room = params.get("room");
 const role = params.get("board") ? "board" : "player";
 
 let net = null;
+// The table you last sat at, so closing the app (or a crash) never loses your game: the
+// start screen offers it back, and the server has kept your seat. Cleared when you leave
+// the table on purpose, when its game is won, or when it's gone.
+const LAST_KEY = "highlands.lastTable";
+const LAST_MS = 14 * 24 * 3600 * 1000; // as long as the server keeps a quiet table
+function lastTable() {
+  try {
+    const last = JSON.parse(localStorage.getItem(LAST_KEY) || "null");
+    return last && roomCode(last.room) && Date.now() - last.at < LAST_MS ? last : null;
+  } catch (e) {
+    return null;
+  }
+}
+function rememberTable(s) {
+  if (role !== "player" || s.you < 0) return;
+  if (s.t === "game" && s.view.winner !== null) return forgetTable();
+  localStorage.setItem(LAST_KEY, JSON.stringify({ room, at: Date.now(), playing: s.t === "game" }));
+}
+function forgetTable(which = null) {
+  const last = lastTable();
+  if (!which || (last && last.room === which)) localStorage.removeItem(LAST_KEY);
+}
 let snap = null; // last snapshot from the server
 let errorMsg = "";
 let table = null; // the game table, once a game is running
@@ -122,6 +144,7 @@ function avatarPicker(selected, onPick) {
 function leaveTable() {
   // Only someone with a seat has one to hand over; a watcher (or a TV) just goes.
   if (snap && snap.you >= 0) net.send({ t: "leave" });
+  forgetTable(room);
   setTimeout(() => {
     net.close();
     const u = new URL(location.href);
@@ -170,8 +193,22 @@ function home() {
     location.href = u.toString();
   };
   codeIn.addEventListener("input", () => (note.textContent = ""));
+  const last = lastTable();
+  const resume = last && h("section", { class: "card stack resume-card" },
+    h("h2", {}, t("resume.title")),
+    h("p", {}, t(last.playing ? "resume.game" : "resume.lobby", { code: showCode(roomCode(last.room)) })),
+    h("div", { class: "row" },
+      h("button", { class: "primary", onclick: () => {
+        const u = new URL(location.href);
+        u.search = "";
+        u.searchParams.set("room", last.room);
+        u.searchParams.set("join", "1"); // if the table has gone meanwhile, say so rather than start an empty one
+        location.href = u.toString();
+      } }, t("resume.go")),
+      h("button", { onclick: () => { forgetTable(); home(); } }, t("resume.forget"))));
   app.replaceChildren(
     h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, themeToggle()), corner()),
+    resume || "",
     h("section", { class: "card stack stage-card" },
       stageCard([me()]),
       h("h2", {}, t("chooseAvatar")),
@@ -320,6 +357,7 @@ else {
     onMessage(msg) {
       if (msg.t === "nocode") { // a typed code with no table behind it: back to the start, saying so
         net.close();
+        forgetTable(room);
         const u = new URL(location.href);
         u.search = "";
         u.searchParams.set("nocode", roomCode(room) || "");
@@ -342,6 +380,7 @@ else {
         history.replaceState(null, "", u);
       }
       snap = msg;
+      rememberTable(msg);
       render();
     },
   });
