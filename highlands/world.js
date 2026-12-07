@@ -538,7 +538,7 @@ export function createWorld() {
   // no outline or scenery is ever drawn across them.
   const overlay = new THREE.Scene();
   overlay.add(signs);
-  let sea = null, foam = null;
+  let sea = null, foam = null, seaNear = null;
 
   // ----- camera rig: a point on the ground, a distance, a turn and a tilt -----
   const cam = { x: 0, z: 0, dist: 12, yaw: 0, tilt: 0.95, minTilt: 0.12, maxTilt: 1.45, fitDist: 12, bounds: { x0: -5, x1: 5, z0: -5, z1: 5 } };
@@ -629,7 +629,7 @@ export function createWorld() {
   let builtSig = null, numbersKey = "";
   function buildLand(view, keepView = false) {
     for (const g of [land, signs]) for (const c of [...g.children]) { g.remove(c); if (!c.isSprite) c.geometry?.dispose?.(); }
-    if (sea) scene.remove(sea, foam);
+    if (sea) { scene.remove(sea, foam, seaNear); seaNear.geometry.dispose(); }
     buildHaar(view);
     const vb = new VB(0.55);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -674,6 +674,17 @@ export function createWorld() {
     sea.rotation.x = -Math.PI / 2;
     sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
     sea.receiveShadow = true;
+    // The board's own sea (and fog) hexes lie just over the ocean in the lighter colour,
+    // so the open ocean round them reads as deeper water. Same wave shader, so the
+    // swell runs straight across the join.
+    const nv = new VB(0.5);
+    for (const h of view.board.hexes) {
+      if (h.t !== "sea" && h.t !== "fog") continue;
+      const c = hexToPixel(h.q, h.r);
+      nv.hex(1.0, 0.002, c.x, SEA_Y + 0.002, c.y, 0xffffff);
+    }
+    seaNear = new THREE.Mesh(nv.geometry(), seaMaterial(0x4fb4dc));
+    seaNear.receiveShadow = true;
     const fv = new VB(0.4), rnd = seeded(view.board.sig || "sea");
     for (let i = 0; i < 70; i++) {
       const fx = x0 - 6 + rnd() * (x1 - x0 + 12), fz = z0 - 6 + rnd() * (z1 - z0 + 12);
@@ -682,7 +693,7 @@ export function createWorld() {
     }
     foam = fv.mesh(toon({ vertexColors: true }), false);
     foam.layers.set(GLOW_LAYER); // ripples get no ink outline
-    scene.add(sea, foam);
+    scene.add(sea, seaNear, foam);
     // Faint hex lines on the sea, so birlinns and the Black Birlinn have places to be.
     const pts = [];
     for (const h of view.board.hexes) {
@@ -775,7 +786,13 @@ export function createWorld() {
     col("emis", pieceMat.emissive);
     redrawMat.emissive.copy(pieceMat.emissive);
     flagMat.emissive.copy(pieceMat.emissive);
-    if (sea) col("sea", sea.material.color);
+    if (sea) {
+      col("sea", seaNear.material.color);
+      // The open ocean: 15% darker and a touch bluer, as if the water were deeper.
+      const deep = sea.material.color.copy(seaNear.material.color).multiplyScalar(0.85);
+      deep.r *= 0.85;
+      deep.b = Math.min(1, deep.b * 1.06);
+    }
     if (foam) col("ripple", foam.material.color);
     if (seaLines) col("lines", seaLines.material.color);
     col("smoke", smokeMat.uniforms.uColor.value);

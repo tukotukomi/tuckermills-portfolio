@@ -126,7 +126,7 @@ export function createGame({ players, seed, sea = false, knights = false, scenar
       islandBonus: sc.islandBonus || 0,
     },
   };
-  s.board = generateBoard(sc, () => rand(s));
+  s.board = generateBoard(sc, () => rand(s), players.length); // the map grows with the table
   s.board.sig = scenario + ":" + seed;
   s.players = players.map((pl) => ({
     name: String(pl.name || "Player").slice(0, 24),

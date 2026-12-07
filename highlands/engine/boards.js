@@ -4,6 +4,9 @@
 // rows of tokens in "odd-r" offset layout (odd rows sit half a hex to the right):
 //   S = sea, H = land on the home island (setup happens here), O = outlying isle,
 //   F = fog (hidden until someone sails or builds up to it), - = no hex.
+// A digit after a letter (H3, O4, ...) is the fewest players that hex is there for:
+// maps grow with the table. Two players get the smallest; four, the whole map.
+// Terrain, numbers, harbours and the fog's stack are trimmed evenly to fit.
 // Terrain and numbers are dealt at random from each region's pool.
 
 import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
@@ -29,13 +32,13 @@ export const SCENARIOS = {
   ulster: {
     id: "ulster", sea: true, vp: 14, islandBonus: 2, harbors: 8,
     rows: [
-      "S S S S S S S S S S",
-      "S O O S S S H H H S",
-      "S O O S S H H H H S",
-      "S S S S S H H H H S",
-      "S O O S S H H H H S",
-      "S O O O S S H H H S",
-      "S S S S S S S S S S",
+      "S  S  S  S  S  S  S  S  S  S",
+      "S  O4 O  S  S  S  H  H3 H4 S",
+      "S  O3 O  S  S  H  H  H  H3 S",
+      "S  S  S  S  S  H  H  H  H4 S",
+      "S  O3 O  S  S  H  H  H  H  S",
+      "S  O  O  O4 S  S  H  H3 H4 S",
+      "S  S  S  S  S  S  S  S  S  S",
     ],
     home: { pine: 4, glen: 4, rigs: 4, moss: 3, crags: 3 },
     outer: { gold: 2, pine: 1, glen: 2, rigs: 1, moss: 1, crags: 2 },
@@ -45,14 +48,14 @@ export const SCENARIOS = {
   innsegall: {
     id: "innsegall", sea: true, vp: 14, islandBonus: 2, harbors: 8,
     rows: [
-      "S S S S S S S S S S S",
-      "S O S S O O S S H H S",
-      "S O O S S S S H H H S",
-      "S S S S O S S H H H S",
-      "S O S S O S H H H H S",
-      "S O O S S S S H H H S",
-      "S S S S O O S S H H S",
-      "S S S S S S S S S S S",
+      "S  S  S  S  S  S  S  S  S  S  S",
+      "S  O  S  S  O  O4 S  S  H  H4 S",
+      "S  O  O4 S  S  S  S  H  H  H3 S",
+      "S  S  S  S  O3 S  S  H  H  H4 S",
+      "S  O  S  S  O  S  H  H  H  H  S",
+      "S  O  O3 S  S  S  S  H  H  H3 S",
+      "S  S  S  S  O  O4 S  S  H3 H4 S",
+      "S  S  S  S  S  S  S  S  S  S  S",
     ],
     home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
     outer: { gold: 2, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
@@ -63,14 +66,14 @@ export const SCENARIOS = {
   haar: {
     id: "haar", sea: true, vp: 12, harbors: 9, robberOn12: true,
     rows: [
-      "S S S S S S S S S",
-      "S H H H H H S F S",
-      "S H H H H S F F S",
-      "S S F F S F F S S",
-      "S F F S S F F S S",
-      "S S S H H H H S S",
-      "S S H H H H S F S",
-      "S S S S S S S S S",
+      "S  S  S  S  S  S  S  S  S",
+      "S  H4 H  H  H3 H4 S  F3 S",
+      "S  H  H  H  H  S  F  F  S",
+      "S  S  F  F  S  F  F  S  S",
+      "S  F  F  S  S  F  F  S  S",
+      "S  S  S  H  H  H  H3 S  S",
+      "S  S  H3 H  H  H4 S  F3 S",
+      "S  S  S  S  S  S  S  S  S",
     ],
     home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
@@ -80,13 +83,13 @@ export const SCENARIOS = {
   minch: {
     id: "minch", sea: true, vp: 12, harbors: 9, robberOn12: true,
     rows: [
-      "S S S S S S S S S S",
-      "S F F S F S H H H S",
-      "S F F F S H H H H S",
-      "S S F S S H H H H S",
-      "S F F S F S H H H S",
-      "S F F S S H H H S S",
-      "S S S S S S S S S S",
+      "S  S  S  S  S  S  S  S  S  S",
+      "S  F3 F  S  F  S  H  H  H4 S",
+      "S  F  F  F  S  H  H  H  H3 S",
+      "S  S  F  S  S  H  H  H  H4 S",
+      "S  F  F  S  F  S  H  H  H3 S",
+      "S  F3 F  S  S  H  H3 H4 S  S",
+      "S  S  S  S  S  S  S  S  S  S",
     ],
     home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
@@ -96,14 +99,14 @@ export const SCENARIOS = {
   westerocean: {
     id: "westerocean", sea: true, vp: 14, islandBonus: 2, harbors: 8,
     rows: [
-      "S S S S S S S S S S S",
-      "S O O S S S S S H H S",
-      "S O O O S S S H H H S",
-      "S O O O S O S H H H S",
-      "S O O O S S S H H H S",
-      "S O O S S S S H H H S",
-      "S S S S S S S H H H S",
-      "S S S S S S S S S S S",
+      "S  S  S  S  S  S  S  S  S  S  S",
+      "S  O4 O  S  S  S  S  S  H  H4 S",
+      "S  O3 O  O  S  S  S  H  H  H3 S",
+      "S  O  O  O  S  O4 S  H  H  H  S",
+      "S  O3 O  O  S  S  S  H  H  H  S",
+      "S  O4 O  S  S  S  S  H  H  H3 S",
+      "S  S  S  S  S  S  S  H3 H4 H4 S",
+      "S  S  S  S  S  S  S  S  S  S  S",
     ],
     home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
     outer: { gold: 3, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
@@ -125,29 +128,62 @@ function shuffleWith(rnd, a) {
   return a;
 }
 
-function cellsFor(sc) {
+// The classic island loses alternate corners for smaller tables: three for three
+// players (16 land hexes), all six for two (13), keeping its shape even.
+const CORNERS_3 = ["2,0", "-2,2", "0,-2"], CORNERS_2 = ["0,2", "-2,0", "2,-2"];
+function cellsFor(sc, players = 4) {
   const cells = [];
   if (!sc.rows) {
     for (let q = -3; q <= 3; q++)
       for (let r = -3; r <= 3; r++) {
         const d = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-        if (d <= 3) cells.push({ q, r, tok: d <= 2 ? "H" : "S" });
+        if (d > 3) continue;
+        const k = q + "," + r;
+        const gone = (players < 4 && CORNERS_3.includes(k)) || (players < 3 && CORNERS_2.includes(k));
+        cells.push({ q, r, tok: d <= 2 && !gone ? "H" : "S" });
       }
     return cells;
   }
   sc.rows.forEach((line, row) => {
     line.trim().split(/\s+/).forEach((tok, col) => {
       if (tok === "-") return;
-      cells.push({ q: col - (row - (row & 1)) / 2, r: row, tok });
+      const need = +tok.slice(1) || 2; // a hex for bigger tables turns to sea at smaller ones
+      cells.push({ q: col - (row - (row & 1)) / 2, r: row, tok: players >= need ? tok[0] : "S" });
     });
   });
   return cells;
 }
 
+// A pool of kinds cut down to n, evenly: always from whichever kind there's most of.
+function trimPool(pool, n) {
+  const p = { ...(pool || {}) };
+  let total = Object.values(p).reduce((a, b) => a + b, 0);
+  while (total > n) {
+    const k = Object.keys(p).filter((x) => x !== "moor").reduce((a, b) => (p[b] > p[a] ? b : a));
+    p[k]--;
+    total--;
+  }
+  return p;
+}
+// Numbers cut down to n, spread evenly across the range (the list is in order).
+function trimNumbers(list, n) {
+  if (n >= list.length) return list.slice();
+  if (n <= 1) return list.slice(0, n);
+  return Array.from({ length: n }, (_, i) => list[Math.round((i * (list.length - 1)) / (n - 1))]);
+}
+
+// The fog's hidden stack, cut to the number of fog hexes on this table's map.
+function fogStack(sc, n, rnd) {
+  const terrain = shuffleWith(rnd, expand(trimPool(sc.fog, n)));
+  const land = terrain.filter((t) => t !== "sea").length;
+  return { terrain, numbers: shuffleWith(rnd, trimNumbers(sc.numbers.F.slice().sort((a, b) => a - b), land)), found: 0 };
+}
+
 // Deals a board for a scenario. rnd() returns a number in [0, 1).
-export function generateBoard(sc, rnd) {
-  const cells = cellsFor(sc);
-  const pools = { H: shuffleWith(rnd, expand(sc.home)), O: shuffleWith(rnd, expand(sc.outer)) };
+export function generateBoard(sc, rnd, players = 4) {
+  const cells = cellsFor(sc, players);
+  const count = (tok) => cells.filter((c) => c.tok === tok).length;
+  const pools = { H: shuffleWith(rnd, expand(trimPool(sc.home, count("H")))), O: shuffleWith(rnd, expand(trimPool(sc.outer, count("O")))) };
   const used = { H: 0, O: 0 };
   const hexes = cells.map(({ q, r, tok }) => {
     if (tok === "S") return { q, r, t: "sea" };
@@ -162,7 +198,7 @@ export function generateBoard(sc, rnd) {
   for (const region of ["H", "O"]) {
     const targets = hexes.filter((h) => h.t !== "sea" && h.t !== "moor" && h.t !== "fog" && (region === "H") === !!h.home);
     if (!targets.length) continue;
-    const base = sc.numbers[region];
+    const base = trimNumbers(sc.numbers[region].slice().sort((a, b) => a - b), targets.length);
     for (let tries = 0; tries < 500; tries++) {
       const nums = shuffleWith(rnd, targets.map((_, i) => base[i % base.length]));
       targets.forEach((h, i) => (h.n = nums[i]));
@@ -202,17 +238,18 @@ export function generateBoard(sc, rnd) {
     return Math.atan2(h.r - cy, h.q + h.r / 2 - cx);
   };
   coast.sort((a, b) => angle(a) - angle(b) || (a.id < b.id ? -1 : 1));
-  const kinds = shuffleWith(rnd, STD_HARBORS.slice()).slice(0, sc.harbors);
+  const harborCount = Math.max(5, sc.harbors - (4 - players)); // one fewer harbour per missing player
+  const kinds = shuffleWith(rnd, STD_HARBORS.slice()).slice(0, harborCount);
   // Keep all five specific harbours when there are fewer than nine.
-  while (kinds.filter((k) => k !== "any").length < Math.min(5, sc.harbors)) {
+  while (kinds.filter((k) => k !== "any").length < Math.min(5, harborCount)) {
     const missing = ["timber", "turf", "wool", "oats", "stone"].find((k) => !kinds.includes(k));
     kinds[kinds.indexOf("any")] = missing;
   }
   const harbors = [];
   const taken = new Set();
   const offset = Math.floor(rnd() * coast.length);
-  for (let i = 0; i < sc.harbors; i++) {
-    let idx = Math.floor((i * coast.length) / sc.harbors + offset);
+  for (let i = 0; i < harborCount; i++) {
+    let idx = Math.floor((i * coast.length) / harborCount + offset);
     for (let step = 0; step < coast.length; step++, idx++) {
       const e = coast[idx % coast.length];
       if (e.v.some((v) => taken.has(v))) continue;
@@ -232,6 +269,6 @@ export function generateBoard(sc, rnd) {
     robber: robberAt ? hexKey(robberAt.q, robberAt.r) : null,
     pirate: null,
     // What the fog hides, dealt now and kept secret (viewFor shows only how much is left).
-    fog: sc.fog ? { terrain: shuffleWith(rnd, expand(sc.fog)), numbers: shuffleWith(rnd, sc.numbers.F.slice()), found: 0 } : null,
+    fog: sc.fog ? fogStack(sc, count("F"), rnd) : null,
   };
 }
