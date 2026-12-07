@@ -475,3 +475,29 @@ button.primary { --sett-band: 8px; }
 .fly-card.secret { background-color: #6e2430; color: #fff8e6; background-image: var(--twill), var(--tartan-warp), var(--tartan-weft); --sett-band: 5px; }
 @keyframes bump { 30% { transform: scale(1.15); } 100% { transform: none; } }
 .bump { animation: bump 0.35s ease-out; }
+
+/* ---------- characters: the 3D stage and the picker ---------- */
+.stage-card { max-width: 720px; }
+.lobby .stage-card.wide { grid-column: 1 / -1; }
+.lobby-stage { position: relative; width: 100%; height: clamp(220px, 42vh, 380px); border-radius: 12px; overflow: hidden; background: #2b2a52; }
+.lobby-stage canvas { display: block; width: 100%; height: 100%; }
+.stage-tags { position: absolute; inset: 0; pointer-events: none; }
+.stage-tag {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap;
+  padding: 2px 8px 2px 4px; border-radius: 99px; font-size: 0.78rem;
+  background: rgba(30, 24, 40, 0.88); color: #f1e9da; border: 2px solid #0d0a12;
+}
+.stage-tag .st-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pc); border: 2px solid #fff8e6; }
+.stage-tag small { opacity: 0.75; }
+.stage-tag.ready small { color: #9be27a; opacity: 1; }
+.stage-tag.me b { color: var(--oat); }
+.picker-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.av-btn { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px; min-width: 78px; font-size: 0.78rem; }
+.av-btn.on { outline: 3px solid var(--oat); outline-offset: -1px; }
+.av-dots { width: 30px; height: 18px; border-radius: 9px; border: 2px solid #2b1d33; background: linear-gradient(90deg, var(--major) 0 60%, var(--minor) 60%); }
+.ready-btn { font-size: 1.05rem; padding: 12px 18px; }
+.seats .av-of { color: var(--muted); font-size: 0.8em; }
+.tag.ok { background: #4f8a4a; color: #fff; }
+.stage-tag { flex-direction: column; gap: 0; padding: 3px 8px; border-radius: 10px; text-align: center; line-height: 1.15; }
+.stage-tag b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+.stage-tag .st-dot { position: absolute; left: -6px; top: 50%; transform: translateY(-50%); }

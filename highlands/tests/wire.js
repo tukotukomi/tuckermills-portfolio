@@ -81,6 +81,8 @@ async function main() {
   if (refusal.t !== "error") fail("a non-host could start the game");
   host.send({ t: "setRules", rules: { sea: true, knights: true, scenario: "innsegall" } });
   await until(tv, (m) => m.t === "lobby" && m.rules.scenario === "innsegall");
+  for (const c of ppl) c.send({ t: "ready", ready: true });
+  await until(tv, (m) => m.t === "lobby" && m.seats.every((st) => st.ready));
   host.send({ t: "start" });
   await until(tv, (m) => m.t === "game");
   await Promise.all(ppl.map((c) => until(c, (m) => m.t === "game")));
@@ -147,6 +149,8 @@ async function main() {
   solo.send({ t: "addBot" });
   solo.send({ t: "addBot" });
   await until(solo, (m) => m.t === "lobby" && m.seats.length === 3);
+  solo.send({ t: "ready", ready: true });
+  await until(solo, (m) => m.t === "lobby" && m.seats.every((st) => st.ready));
   solo.send({ t: "start" });
   let s = await until(solo, (m) => m.t === "game");
   const t0 = Date.now();

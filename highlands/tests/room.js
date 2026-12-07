@@ -35,6 +35,15 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
   room.message(ann, { t: "addBot" });
   room.message(ann, { t: "addBot" });
   expectError(() => room.message(ann, { t: "addBot" }), "table full");
+  // Characters and ready-up: nobody can start until every person is ready.
+  room.message(bea, { t: "setAvatar", avatar: "pumpking" });
+  expectError(() => room.message(bea, { t: "setAvatar", avatar: "nobody" }), "unknown character");
+  room.message(ann, { t: "ready", ready: true });
+  expectError(() => room.message(ann, { t: "start" }), "Bea isn't ready");
+  room.message(bea, { t: "ready", ready: true });
+  const lob = room.snapshotFor(ann, [], new Set([ann.pid, bea.pid]));
+  if (lob.seats.some((st) => !st.avatar || !st.color || !st.ready)) fail("lobby seats need avatar, colour and ready");
+  if (new Set(lob.seats.map((st) => st.color)).size !== lob.seats.length) fail("two seats share a colour");
   room.message(ann, { t: "start" });
   if (!room.d.game) fail("no game");
   const seatOf = (c) => room.seatOf(c.pid);

@@ -220,6 +220,7 @@ function decorate(vb, h, cx, cz) {
 // ---------- pieces ----------
 const modelCache = new Map();
 function model(key, build) {
+  key += "|" + PIECE_COLORS.join(); // the same piece in another player's colours is another model
   if (!modelCache.has(key)) {
     const vb = new VB(0.7);
     build(vb);
@@ -227,9 +228,9 @@ function model(key, build) {
   }
   return modelCache.get(key);
 }
-// The 3D island's player colours: brighter and more saturated than the flat board's,
-// so pieces read clearly against the land in both looks.
-const PIECE_COLORS = ["#e8402f", "#2f7cf0", "#fbf8ee", "#ff9a1f"];
+// Each player's piece colour: from their Farm Hop character (see avatar-list.js),
+// set per game with world.setColors. These are only the defaults.
+let PIECE_COLORS = ["#e8402f", "#2f7cf0", "#fbf8ee", "#ff9a1f"];
 const pc = (i) => PIECE_COLORS[i] || "#888888";
 // Every building stands on a disc of its owner's colour with a pale rim.
 function plinth(v, owner, r) {
@@ -397,7 +398,7 @@ function harbourSign(kind) {
 }
 
 // ---------- outline pass ----------
-function makePost(rtColor, rtNormal) {
+export function makePost(rtColor, rtNormal) {
   return new THREE.ShaderMaterial({
     uniforms: {
       tColor: { value: rtColor.texture },
@@ -1084,6 +1085,14 @@ export function createWorld() {
     el,
     setMood,
     focusSpot,
+    // The players' piece colours, in seat order (from their characters).
+    setColors(cols) {
+      const next = (cols || []).filter(Boolean);
+      if (!next.length || next.join() === PIECE_COLORS.join()) return;
+      PIECE_COLORS = next;
+      modelCache.clear();
+      if (lastView) publicUpdate(lastView, select);
+    },
     // Where a hex's centre is on screen (client pixels), e.g. for cards flying out of it.
     hexOnScreen(key) {
       const [q, r] = key.split(",").map(Number), c = hexToPixel(q, r);

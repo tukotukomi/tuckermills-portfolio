@@ -11,6 +11,16 @@ import { t } from "./lang.js";
 const NS = "http://www.w3.org/2000/svg";
 export const PLAYER_COLORS = ["#b8352f", "#2f5fa8", "#efe8d6", "#d9822b"];
 const PLAYER_EDGE = ["#5d1712", "#142f5c", "#6b6355", "#6d3d0c"];
+// Each game's colours come from the players' characters (see avatar-list.js). The arrays
+// are changed in place, so everything that reads them (chips, the flat board) follows.
+export function setPlayerColors(cols) {
+  (cols || []).forEach((c, i) => {
+    if (!c) return;
+    PLAYER_COLORS[i] = c;
+    const n = parseInt(c.slice(1), 16), d = (v) => Math.round(v * 0.45);
+    PLAYER_EDGE[i] = "#" + ((d(n >> 16) << 16) | (d((n >> 8) & 255) << 8) | d(n & 255)).toString(16).padStart(6, "0");
+  });
+}
 const TERRAIN = {
   pine: "#3f6b3a", moss: "#7b5b3c", glen: "#9cc06a", rigs: "#e4c15e", crags: "#8b9096",
   moor: "#a98bb0", gold: "#d8a821", sea: "#3d5a6c",

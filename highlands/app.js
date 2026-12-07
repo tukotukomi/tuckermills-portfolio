@@ -7,10 +7,13 @@ import { t } from "./lang.js";
 import { createTable } from "./table.js";
 import { createAudio } from "./audio.js";
 import { applyTheme, getTheme, setTheme } from "./theme.js";
+import { AVATARS, avatarById } from "./avatar-list.js";
 
 applyTheme();
 
 const NAME_KEY = "highlands.name";
+const AVATAR_KEY = "highlands.avatar";
+const myAvatar = () => avatarById(localStorage.getItem(AVATAR_KEY) || "betty").id;
 const app = document.getElementById("app");
 const statusEl = document.getElementById("status");
 const params = new URLSearchParams(location.search);
@@ -73,6 +76,36 @@ function themeToggle() {
   return h("button", { class: "small theme-toggle", onclick: () => { setTheme(next); render(); if (!room) home(); } }, t("theme." + next));
 }
 
+// ---------- the 3D stage and the character picker ----------
+// The stage (lobby3d.js, with three.js) loads in the background; until it's ready, or
+// without WebGL, the picker and seat list still work on their own.
+let stage = null, stageFailed = false;
+import("./lobby3d.js").then((m) => {
+  try { stage = m.createLobbyStage(); } catch (e) { stageFailed = true; console.warn("3D lobby unavailable", e); }
+  if (!room) home(); else render();
+}).catch((e) => { stageFailed = true; console.warn("3D lobby unavailable", e); });
+
+function stageCard(people) {
+  if (!stage) return null;
+  stage.set(people);
+  return stage.el;
+}
+let pickerScroll = null; // keep the row where the player left it between redraws
+function avatarPicker(selected, onPick) {
+  const row = h("div", { class: "picker-row", role: "radiogroup", "aria-label": t("chooseAvatar"), onscroll: () => (pickerScroll = row.scrollLeft) });
+  setTimeout(() => {
+    const on = row.querySelector(".on");
+    if (pickerScroll != null) row.scrollLeft = pickerScroll;
+    else if (on) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.clientWidth / 2;
+  });
+  row.append(...AVATARS.map((av) =>
+    h("button", {
+      class: "av-btn" + (av.id === selected ? " on" : ""), role: "radio", "aria-checked": String(av.id === selected),
+      style: `--major:${av.major};--minor:${av.minor}`, onclick: () => onPick(av.id),
+    }, h("span", { class: "av-dots", "aria-hidden": "true" }), h("span", { class: "av-name" }, av.name))));
+  return row;
+}
+
 // ---------- screens ----------
 function home() {
   const name = h("input", { id: "name", maxlength: 24, autocomplete: "nickname", value: localStorage.getItem(NAME_KEY) || "" });
@@ -84,8 +117,19 @@ function home() {
     if (asBoard) u.searchParams.set("board", "1");
     location.href = u.toString();
   };
+  const me = () => ({ key: "me", avatar: myAvatar(), name: name.value.trim() || t("you"), ready: null, color: avatarById(myAvatar()).major, me: true });
+  const pick = (id) => {
+    localStorage.setItem(AVATAR_KEY, id);
+    if (name.value.trim()) localStorage.setItem(NAME_KEY, name.value.trim());
+    home();
+  };
+  name.addEventListener("change", () => stage && stage.set([me()]));
   app.replaceChildren(
     h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), themeToggle()),
+    h("section", { class: "card stack stage-card" },
+      stageCard([me()]),
+      h("h2", {}, t("chooseAvatar")),
+      avatarPicker(myAvatar(), pick)),
     h("section", { class: "card stack" },
       h("label", { for: "name" }, t("yourName")), name,
       h("button", { class: "primary", onclick: () => go(false) }, t("newTable")),
@@ -94,13 +138,14 @@ function home() {
       h("p", { class: "hint" }, t("boardScreenHint")),
     ),
   );
-  name.focus();
+  if (!name.value) name.focus();
 }
 
 function seatList(s) {
   return h("ul", { class: "seats" }, s.seats.map((seat, i) => h("li", { class: seat.online ? "" : "away" },
-    h("span", { class: "dot", "aria-hidden": "true" }),
-    h("span", { class: "who" }, seat.name),
+    h("span", { class: "dot", "aria-hidden": "true", style: seat.color ? "background:" + seat.color : null }),
+    h("span", { class: "who" }, seat.name, h("small", { class: "av-of" }, " · " + avatarById(seat.avatar).name)),
+    h("span", { class: "tag" + (seat.ready ? " ok" : "") }, seat.ready ? "✓ " + t("ready.yes") : t("ready.no")),
     i === s.host && h("span", { class: "tag" }, t("host")),
     seat.bot && h("span", { class: "tag" }, t("bot")),
     i === s.you && h("span", { class: "tag me" }, t("you")),
@@ -141,20 +186,32 @@ function lobby(s) {
       copyBtn.textContent = t("copied");
     } catch (e) {}
   } }, t("copyLink"));
+  const allReady = s.seats.every((st) => st.ready);
+  const mine = s.you >= 0 ? s.seats[s.you] : null;
+  const people = s.seats.map((st, i) => ({ key: st.name + (st.bot ? ":bot" : ""), avatar: st.avatar, name: st.name, ready: st.ready, color: st.color, me: i === s.you }));
   app.replaceChildren(
     h("header", { class: "bar" }, h("h1", {}, t("title")), themeToggle()),
     h("div", { class: "lobby" + (role === "board" ? " board" : "") },
+      h("section", { class: "card stack stage-card wide" },
+        stageCard(people),
+        mine && h("h2", {}, t("chooseAvatar")),
+        mine && avatarPicker(mine.avatar, (id) => {
+          localStorage.setItem(AVATAR_KEY, id);
+          net.send({ t: "setAvatar", avatar: id });
+        }),
+        mine && h("button", { class: "ready-btn" + (mine.ready ? "" : " primary"), "aria-pressed": String(!!mine.ready),
+          onclick: () => net.send({ t: "ready", ready: !mine.ready }) }, mine.ready ? t("unready") : "✓ " + t("readyUp"))),
       h("section", { class: "card join" }, h("h2", {}, t("joinHint")), qrBox(link), h("p", { class: "link" }, h("code", {}, link), " ", copyBtn)),
       h("section", { class: "card stack" },
         h("h2", {}, t("seats")),
         seatList(s),
         role === "player" && s.you < 0 && (s.seats.length < 4
-          ? h("button", { onclick: () => net.send({ t: "sit", name: localStorage.getItem(NAME_KEY) || "" }) }, t("sit"))
+          ? h("button", { onclick: () => net.send({ t: "sit", name: localStorage.getItem(NAME_KEY) || "", avatar: myAvatar() }) }, t("sit"))
           : h("p", { class: "hint" }, t("watching"))),
         isHost && s.seats.length < 4 && h("button", { onclick: () => net.send({ t: "addBot" }) }, t("addBot")),
         isHost
-          ? h("button", { class: "primary", disabled: s.seats.length < 2, onclick: () => net.send({ t: "start" }) },
-            s.seats.length < 2 ? t("needTwo") : t("start"))
+          ? h("button", { class: "primary", disabled: s.seats.length < 2 || !allReady, onclick: () => net.send({ t: "start" }) },
+            s.seats.length < 2 ? t("needTwo") : !allReady ? t("needReady") : t("start"))
           : h("p", { class: "hint" }, t("waitHost", { name: hostName })),
       ),
       rulesBox(s),
@@ -197,6 +254,7 @@ else {
     room,
     role,
     name: localStorage.getItem(NAME_KEY) || "",
+    avatar: myAvatar,
     onStatus: setStatus,
     onMessage(msg) {
       if (msg.t === "error") {

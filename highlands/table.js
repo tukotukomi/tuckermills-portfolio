@@ -4,7 +4,7 @@
 //   const table = createTable(root, { send, role });
 //   table.update(snapshot);     // { t:"game", view, events, seats, you, host }
 
-import { renderBoard, PLAYER_COLORS } from "./board.js";
+import { renderBoard, PLAYER_COLORS, setPlayerColors } from "./board.js";
 import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
 import { ICONS } from "./icons.js";
@@ -701,6 +701,10 @@ export function createTable(root, { send, role, audio = null }) {
 
     // The island fills the screen (the flat board stands in until 3D is ready).
     const w3 = board3d();
+    // Everyone's colours come from their characters (worked out by the server).
+    const cols = s.seats.map((st) => st.color);
+    setPlayerColors(cols);
+    if (w3) w3.setColors(cols);
     if (w3) w3.update(view, boardSel, preview);
     const flatSel = boardSel && boardSel.kind === "mixed" ? null : boardSel; // the flat board picks one kind at a time
     const stage = w3 ? h("div", { class: "stage" }, w3.el) : h("div", { class: "stage flat" },

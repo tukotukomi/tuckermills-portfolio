@@ -96,7 +96,7 @@ export class Table {
     }
     this.state.acceptWebSocket(server);
     server.serializeAttachment({ pid, role });
-    this.core.hello({ pid, role }, url.searchParams.get("name"));
+    this.core.hello({ pid, role }, url.searchParams.get("name"), url.searchParams.get("avatar"));
     await this.save();
     this.broadcast([]);
     await this.schedule();

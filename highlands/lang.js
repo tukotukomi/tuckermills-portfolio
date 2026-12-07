@@ -140,6 +140,8 @@ const STRINGS = {
     "card.vpNote": "Counts toward your points. It stays hidden until the end.",
     "confirm.title": "Build here?", "confirm.here": "Here", "confirm.tower": "Raise a tower",
     "sound": "Sound", "sound.music": "Music", "sound.sfx": "Sounds", "sound.volume": "Music volume",
+    "chooseAvatar": "Choose your character", "ready.yes": "Ready", "ready.no": "Not ready",
+    "readyUp": "I'm ready", "unready": "Not ready yet", "needReady": "Waiting for everyone to be ready",
     "theme": "Look", "theme.dark": "Gloaming", "theme.light": "Daylight",
     "vpGoal": "First to {n} points",
   },

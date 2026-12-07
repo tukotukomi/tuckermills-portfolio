@@ -10,11 +10,13 @@
 import { createGame, apply, viewFor, eventsFor, waitingOn, RuleError } from "../engine/game.js";
 import { botStep, respondToOffer, makeRandom } from "../engine/bot.js";
 import { SCENARIOS } from "../engine/boards.js";
+import { AVATAR_IDS, pieceColors } from "../avatar-list.js";
 
 export const MAX_SEATS = 4;
 const NAME_MAX = 24;
 const BOT_NAMES = ["Morag", "Eòghann", "Sorcha", "Tormod", "Ailsa", "Ruairidh"];
 
+const cleanAvatar = (a, fallback = "betty") => (AVATAR_IDS.includes(a) ? a : fallback);
 const cleanName = (n, fallback) => {
   const s = String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, NAME_MAX);
   return s || fallback;
@@ -23,7 +25,7 @@ const cleanName = (n, fallback) => {
 export class RoomCore {
   constructor(data) {
     this.d = data || {
-      seats: [], // { pid, name, bot }
+      seats: [], // { pid, name, bot, avatar, ready }
       host: null, // pid
       rules: { sea: false, knights: false, scenario: "base" },
       game: null,
@@ -40,15 +42,18 @@ export class RoomCore {
     return this.d.seats.findIndex((s) => !s.bot && s.pid === pid);
   }
 
-  // A connection arrived. Takes a free seat while in the lobby.
-  hello(conn, name) {
+  // A connection arrived. Takes a free seat while in the lobby (with the character the
+  // device last chose).
+  hello(conn, name, avatar) {
     this.d.active = Date.now();
     if (conn.role !== "player") return;
     const i = this.seatOf(conn.pid);
     if (i >= 0) {
-      if (!this.d.game && name) this.d.seats[i].name = cleanName(name, this.d.seats[i].name);
+      const seat = this.d.seats[i];
+      if (!this.d.game && name) seat.name = cleanName(name, seat.name);
+      if (!this.d.game && avatar) seat.avatar = cleanAvatar(avatar, seat.avatar);
     } else if (!this.d.game && this.d.seats.length < MAX_SEATS) {
-      this.d.seats.push({ pid: conn.pid, name: cleanName(name, "Player " + (this.d.seats.length + 1)), bot: false });
+      this.d.seats.push({ pid: conn.pid, name: cleanName(name, "Player " + (this.d.seats.length + 1)), bot: false, avatar: cleanAvatar(avatar), ready: false });
     }
     if (!this.d.host || this.seatOf(this.d.host) < 0) {
       const first = this.d.seats.find((s) => !s.bot);
@@ -75,8 +80,17 @@ export class RoomCore {
       case "sit":
         need(conn.role === "player" && lobby && seat < 0, "Can't sit down now");
         need(d.seats.length < MAX_SEATS, "The table is full");
-        d.seats.push({ pid: conn.pid, name: cleanName(msg.name, "Player " + (d.seats.length + 1)), bot: false });
+        d.seats.push({ pid: conn.pid, name: cleanName(msg.name, "Player " + (d.seats.length + 1)), bot: false, avatar: cleanAvatar(msg.avatar), ready: false });
         if (!d.host) d.host = conn.pid;
+        return { events: [] };
+      case "setAvatar":
+        need(seat >= 0 && lobby, "Not now");
+        need(AVATAR_IDS.includes(msg.avatar), "Unknown character");
+        d.seats[seat].avatar = msg.avatar;
+        return { events: [] };
+      case "ready":
+        need(seat >= 0 && lobby, "Not now");
+        d.seats[seat].ready = !!msg.ready;
         return { events: [] };
       case "setRules": {
         need(isHost && lobby, "Only the host can change the rules");
@@ -84,7 +98,10 @@ export class RoomCore {
         const sea = !!r.sea, knights = !!r.knights;
         let scenario = String(r.scenario || (sea ? "ulster" : "base"));
         need(SCENARIOS[scenario] && !!SCENARIOS[scenario].sea === sea, "That map doesn't fit those rules");
+        const changed = JSON.stringify(d.rules) !== JSON.stringify({ sea, knights, scenario });
         d.rules = { sea, knights, scenario };
+        // New rules: everyone looks again before saying they're ready.
+        if (changed) for (const st of d.seats) if (!st.bot) st.ready = false;
         return { events: [] };
       }
       case "addBot": {
@@ -92,7 +109,10 @@ export class RoomCore {
         need(d.seats.length < MAX_SEATS, "The table is full");
         const used = new Set(d.seats.map((s) => s.name));
         const name = BOT_NAMES.find((n) => !used.has(n + " (bot)")) || "Bot";
-        d.seats.push({ pid: "bot" + d.seats.length + "-" + Date.now(), name: name + " (bot)", bot: true });
+        // Bots pick a character nobody at the table has yet, and are always ready.
+        const free = AVATAR_IDS.filter((a) => !d.seats.some((st) => st.avatar === a));
+        const avatar = (free.length ? free : AVATAR_IDS)[Math.floor(Math.random() * (free.length || AVATAR_IDS.length))];
+        d.seats.push({ pid: "bot" + d.seats.length + "-" + Date.now(), name: name + " (bot)", bot: true, avatar, ready: true });
         return { events: [] };
       }
       case "removeSeat": {
@@ -109,6 +129,7 @@ export class RoomCore {
       case "start": {
         need(isHost && lobby, "Only the host can start");
         need(d.seats.length >= 2, "You need at least two players");
+        need(d.seats.every((st) => st.bot || st.ready), "Everyone needs to be ready");
         // Random seating order, so the host isn't always first.
         const seed = Math.floor(Math.random() * 2 ** 32);
         const order = d.seats.map((s, i) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -129,6 +150,7 @@ export class RoomCore {
       case "newGame":
         need(isHost && d.game && d.game.winner !== null, "Only after a game ends");
         d.game = null;
+        for (const st of d.seats) if (!st.bot) st.ready = false;
         return { events: [] };
       default:
         need(false, "Unknown message");
@@ -175,7 +197,11 @@ export class RoomCore {
   snapshotFor(conn, events, online) {
     const d = this.d;
     const seat = conn.role === "player" ? this.seatOf(conn.pid) : -1;
-    const seats = d.seats.map((s) => ({ name: s.name, bot: s.bot, online: s.bot || online.has(s.pid) }));
+    const colors = pieceColors(d.seats.map((s) => cleanAvatar(s.avatar)));
+    const seats = d.seats.map((s, i) => ({
+      name: s.name, bot: s.bot, online: s.bot || online.has(s.pid),
+      avatar: cleanAvatar(s.avatar), ready: !!(s.bot || s.ready), color: colors[i],
+    }));
     const base = { seats, host: this.seatOf(d.host), you: seat, rules: d.rules };
     if (!d.game) return { t: "lobby", ...base };
     return { t: "game", ...base, view: viewFor(d.game, seat), events: eventsFor(events || [], seat) };
