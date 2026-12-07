@@ -8,8 +8,9 @@ import { renderBoard, PLAYER_COLORS } from "./board.js";
 import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
 import { ICONS } from "./icons.js";
-import { hexKey } from "./engine/hex.js";
-import { RES, COMM, COST, TRACKS, LIMITS } from "./engine/data.js";
+import { hexKey, hexCorners } from "./engine/hex.js";
+import { PRODUCES, COMMODITY } from "./engine/boards.js";
+import { RES, COMM, COST, TRACKS, LIMITS, PROGRESS } from "./engine/data.js";
 import {
   legalSpots, piecesLeft, bankRate, knightReach, freeTowerFor, openEdge, waitingOn, topo, shipOk,
 } from "./engine/game.js";
@@ -60,7 +61,7 @@ const worldReady = import("./world.js").then((m) => (worldMod = m)).catch((e) =>
   console.warn("3D board unavailable", e);
 });
 
-export function createTable(root, { send, role }) {
+export function createTable(root, { send, role, audio = null }) {
   let snap = null;
   let world = null;
   worldReady.then(() => draw());
@@ -87,6 +88,7 @@ export function createTable(root, { send, role }) {
     ui.bankGive = null;
     ui.sheet = null;
     ui.confirm = null;
+    ui.place = null;
     send({ t: "act", action });
     draw();
   };
@@ -136,16 +138,29 @@ export function createTable(root, { send, role }) {
       const st = view.setup;
       if (st.step === "croft") {
         const second = st.i >= view.players.length;
-        return { mode: pick("vertex", legalSpots(view, me, "croft"), (v) => act({ type: "build", what: "croft", at: v }),
-          t(view.rules.knights && second ? "p.setupTower" : "p.setupCroft")) };
+        const tower = view.rules.knights && second; // the second placement is a tower with the knights rules
+        return { mode: placePick("vertex", legalSpots(view, me, "croft"), (v) => [{ what: "croft", at: v, ghost: tower ? "tower" : "croft" }],
+          t(tower ? "p.setupTower" : "p.setupCroft"), true) };
       }
-      const roads = legalSpots(view, me, "road").map((e) => ["road", e]);
-      const ships = view.rules.sea ? legalSpots(view, me, "ship").map((e) => ["ship", e]) : [];
-      const byEdge = new Map([...ships, ...roads].map(([w, e]) => [e, w]));
-      return { mode: pick("edge", byEdge.keys(), (e) => act({ type: "build", what: byEdge.get(e), at: e }),
-        t(view.rules.sea ? "p.setupRoad" : "p.setupRoadOnly")) };
+      return { mode: edgePlacePick(view, me, legalSpots(view, me, "road"), view.rules.sea ? legalSpots(view, me, "ship") : [],
+        t(view.rules.sea ? "p.setupRoad" : "p.setupRoadOnly"), true) };
     }
     return null;
+  }
+
+  // Picking a spot for a new piece: the tap opens "Build here?" with a ghost of the
+  // piece, and only the button builds it (no accidental placements).
+  function placePick(kind, ids, optionsFor, label, free = false) {
+    return pick(kind, ids, (id) => {
+      if (world) world.focusSpot((kind === "vertex" ? "v:" : "e:") + id);
+      setUI({ place: { id, options: optionsFor(id), free } });
+    }, label, { buildPick: true });
+  }
+  // Roads and birlinns: a coast edge can take either, so both are offered there.
+  function edgePlacePick(view, me, roads, ships, label, free = false) {
+    const rs = new Set(roads), ss = new Set(ships);
+    return placePick("edge", [...new Set([...roads, ...ships])], (e) =>
+      [rs.has(e) && { what: "road", at: e }, ss.has(e) && { what: "ship", at: e }].filter(Boolean), label, free);
   }
 
   function pendingPrompt(view, me, pd) {
@@ -175,9 +190,8 @@ export function createTable(root, { send, role }) {
         const left = piecesLeft(view, me);
         const roads = pd.only !== "ship" && left.road > 0 ? legalSpots(view, me, "road").filter((e) => e !== pd.removed) : [];
         const ships = pd.only !== "road" && left.ship > 0 ? legalSpots(view, me, "ship").filter((e) => e !== pd.removed) : [];
-        const byEdge = new Map([...ships.map((e) => [e, "ship"]), ...roads.map((e) => [e, "road"])]);
         return {
-          mode: pick("edge", byEdge.keys(), (e) => act({ type: "build", what: byEdge.get(e), at: e }), t("p.freeRoads", { n: pd.n })),
+          mode: edgePlacePick(view, me, roads, ships, t("p.freeRoads", { n: pd.n }), true),
           panel: choice("", [[t("skip"), () => act({ type: "skipFree" })]]),
         };
       }
@@ -262,7 +276,7 @@ export function createTable(root, { send, role }) {
       const spots = legalSpots(view, me, what);
       const piecesOk = what === "knight" ? Object.values(view.pieces.k).filter((k) => k.owner === me && k.level === 1).length < LIMITS.knightPerLevel : left[what] > 0;
       const ok = canAfford(pl, COST[what]) && spots.length && piecesOk;
-      return h("button", { class: "build", disabled: !ok, onclick: () => setUI({ mode: pick(kind, spots, (at) => act({ type: "build", what, at }), t("piece." + what)) }) },
+      return h("button", { class: "build", disabled: !ok, onclick: () => setUI({ sheet: null, mode: placePick(kind, spots, (at) => [{ what, at }], t("piece." + what)) }) },
         h("span", {}, t("piece." + what)), chips(COST[what]));
     });
   }
@@ -479,6 +493,7 @@ export function createTable(root, { send, role }) {
     const cur = view.setup ? view.setup.order[view.setup.i] : view.turn ? view.turn.player : -1;
     return h("ul", { class: "pstrip" }, view.players.map((p, i) => h("li", {
       class: "pchip" + (i === cur ? " current" : "") + (i === s.you ? " me" : "") + (s.seats[i] && !s.seats[i].online ? " away" : ""),
+      "data-p": i,
       style: "--pc:" + PLAYER_COLORS[i],
       title: p.name,
     },
@@ -530,6 +545,13 @@ export function createTable(root, { send, role }) {
         h("span", {}, t("theme") + ":"),
         ["dark", "light"].map((name) => h("button", { class: "small" + (theme === name ? " on" : ""), "aria-pressed": String(theme === name),
           onclick: () => { setTheme(name); draw(); } }, t("theme." + name)))),
+      audio && h("div", { class: "row", role: "group", "aria-label": t("sound") },
+        h("button", { class: "small" + (audio.prefs.music ? " on" : ""), "aria-pressed": String(audio.prefs.music),
+          onclick: () => { audio.setMusic(!audio.prefs.music); draw(); } }, "♫ " + t("sound.music")),
+        h("input", { type: "range", min: 0, max: 100, value: Math.round(audio.prefs.volume * 100), "aria-label": t("sound.volume"),
+          oninput: (e) => audio.setVolume(e.target.value / 100) }),
+        h("button", { class: "small" + (audio.prefs.sfx ? " on" : ""), "aria-pressed": String(audio.prefs.sfx),
+          onclick: () => { audio.setSfx(!audio.prefs.sfx); draw(); } }, "♪ " + t("sound.sfx"))),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
       pl && view.rules.knights && h("p", {}, Object.keys(TRACKS).map((tr) => t("track." + tr) + " " + pl.track[tr]).join(" · ")),
       h("h3", {}, t("log")),
@@ -576,21 +598,65 @@ export function createTable(root, { send, role }) {
     return out;
   }
 
+  // ---------- your lore / progress cards, always in your hand ----------
+  const deckOf = (c) => Object.keys(PROGRESS).find((tr) => PROGRESS[tr][c]);
+  function cardList(view, me) {
+    const pl = view.players[me];
+    if (view.rules.knights) return (Array.isArray(pl.progress) ? pl.progress : []).map((k, i) => ({ kind: "pc", k, i, deck: deckOf(k) }));
+    const n = view.turn ? view.turn.n : 0;
+    return (Array.isArray(pl.dev) ? pl.dev : []).map((d, i) => ({ kind: "dev", k: d.k, i, fresh: d.k !== "vp" && d.t >= n }));
+  }
+  function handCards(view, me) {
+    const list = cardList(view, me);
+    if (!list.length) return null;
+    return h("div", { class: "hand-cards", role: "list", "aria-label": t(view.rules.knights ? "cards.progress" : "cards.dev") }, list.map((c) =>
+      h("button", {
+        class: `mini-card ${c.kind} k-${c.k}` + (c.deck ? " d-" + c.deck : "") + (c.fresh ? " fresh" : "") + (ui.card === c.i ? " on" : ""),
+        role: "listitem", title: t((c.kind === "pc" ? "pcText." : "devText.") + c.k),
+        onclick: () => setUI({ card: ui.card === c.i ? null : c.i, sheet: null, panel: null, confirm: null, place: null }),
+      }, h("span", { class: "mc-name" }, t((c.kind === "pc" ? "pc." : "dev.") + c.k)))));
+  }
+  // One card, opened: what it does, and Play (only when it can be played now).
+  function cardSheet(view, me, i) {
+    const c = cardList(view, me)[i];
+    if (!c) return null;
+    const myTurn = !view.setup && view.turn && view.turn.player === me && !view.pending.length && view.winner === null;
+    let play = null, note = null, extra = null;
+    if (c.kind === "pc") {
+      const timing = c.k === "chooseDice" ? !view.turn.rolled : view.turn.rolled;
+      play = myTurn && timing ? () => { setUI({ card: null }); playProgress(view, me, c.k); } : null;
+      if (view.players[me].progress.length > 4 && myTurn && view.turn.rolled)
+        extra = h("button", { onclick: () => act({ type: "discardProgress", card: c.k }) }, t("card.discard"));
+    } else if (c.k === "vp") note = t("card.vpNote");
+    else if (c.fresh) note = t("card.fresh");
+    else play = myTurn && !view.turn.devPlayed ? () => { setUI({ card: null }); playDev(view, c.k); } : null;
+    return {
+      title: t((c.kind === "pc" ? "pc." : "dev.") + c.k),
+      body: h("div", { class: "stack card-detail" + (c.deck ? " d-" + c.deck : "") },
+        h("p", {}, t((c.kind === "pc" ? "pcText." : "devText.") + c.k)),
+        note && h("p", { class: "hint" }, note),
+        h("div", { class: "row" },
+          c.k !== "vp" && h("button", { class: "primary", disabled: !play, onclick: play }, t("play")),
+          extra)),
+    };
+  }
+
   // "Build here?" — one tap on the island, one more on a button to confirm.
-  function confirmSheet(view, me, options) {
+  function confirmSheet(view, me, options, free = false) {
     const label = { croft: t("piece.croft"), tower: t("confirm.tower"), wall: t("piece.wall"), knight: t("knight.1"), road: t("piece.road"), ship: t("piece.ship") };
     return h("div", { class: "confirm" }, h("div", { class: "row wrap" }, options.map((o) => {
       if (o.what === "knightMenu") return h("button", { onclick: () => setUI({ confirm: null, knight: o.at }) }, t("knightActions"));
       if (o.what === "sail") return h("button", { onclick: () => sailFrom(view, me, o.at) }, t("moveShip"));
+      const name = o.ghost === "tower" ? t("piece.tower") : label[o.what];
       return h("button", { class: "primary confirm-btn", onclick: () => act({ type: "build", what: o.what, at: o.at }) },
-        h("span", {}, label[o.what]), chips(COST[o.what]));
+        h("span", {}, name), free ? h("small", { class: "free" }, t("free")) : chips(COST[o.what]));
     })));
   }
   function previewOf(view, me, options) {
     const o = options.find((x) => !["knightMenu", "sail"].includes(x.what));
     if (!o) return null;
     const b = view.pieces.v[o.at];
-    return { what: o.what, at: o.at, owner: me, wall: !!(b && b.wall), metro: !!(b && b.metro) };
+    return { what: o.ghost || o.what, at: o.at, owner: me, wall: !!(b && b.wall), metro: !!(b && b.metro) };
   }
 
   // ---------- the whole screen ----------
@@ -612,8 +678,12 @@ export function createTable(root, { send, role }) {
     else if (myTurn) headline = t("you.turn");
     else headline = t("p.waitOthers", { names: waiting.map((i) => view.players[i].name).join(", ") });
 
+    // A spot picked for a new piece waits for the "Build here?" button.
+    const placing = mode && mode.buildPick && ui.place && mode.ids.has(ui.place.id) ? ui.place : null;
+    if (mode && mode.buildPick) mode.picked = new Set(placing ? [placing.id] : []);
+
     // On your turn, with nothing else open, any spot where you can build is tappable.
-    let boardSel = mode, preview = null, confirmOpts = null;
+    let boardSel = mode, preview = placing ? previewOf(view, me, placing.options) : null, confirmOpts = null;
     if (!mode && myTurn && view.turn.rolled && !ui.sheet && !ui.panel && !ui.knight) {
       const taps = tapOptions(view, me);
       confirmOpts = ui.confirm ? taps.get(ui.confirm) || null : null;
@@ -638,22 +708,27 @@ export function createTable(root, { send, role }) {
 
     // What slides up from the bottom: a question from the rules first, then whatever you opened.
     let sheet = null, sheetTitle = null, closable = true;
-    if (confirmOpts) {
+    if (placing) {
+      sheet = confirmSheet(view, me, placing.options, placing.free);
+      sheetTitle = t("confirm.title");
+    } else if (confirmOpts) {
       sheet = confirmSheet(view, me, confirmOpts);
       sheetTitle = confirmOpts.some((o) => !["knightMenu", "sail"].includes(o.what)) ? t("confirm.title") : t("confirm.here");
     } else if (!mode) {
+      const cs = isPlayer && ui.card != null && !(p && p.panel) ? cardSheet(view, me, ui.card) : null;
+      if (!cs) ui.card = null;
       if (p && p.panel) { sheet = p.panel; closable = false; }
+      else if (cs) { sheet = cs.body; sheetTitle = cs.title; }
       else if (ui.panel) sheet = typeof ui.panel === "function" ? ui.panel() : ui.panel;
       else if (ui.knight && myTurn) sheet = knightPanel(view, me);
       else if (ui.sheet === "build" && myTurn && view.turn.rolled) { sheet = buildSheet(view, me); sheetTitle = t("build"); }
       else if (ui.sheet === "trade" && myTurn && view.turn.rolled) { sheet = tradePanel(view, me); sheetTitle = t("trade"); }
-      else if (ui.sheet === "cards" && isPlayer) { sheet = h("div", { class: "stack" }, devCards(view, me), progressCards(view, me)) ; sheetTitle = view.rules.knights ? t("cards.progress") : t("cards.dev"); }
       else if (ui.sheet === "menu") { sheet = menuSheet(view, s); sheetTitle = t("log"); }
     } else if (p && p.panel && !ui.mode) {
       sheet = p.panel; // e.g. "Skip" under a free-road pick
       closable = false;
     }
-    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, bag: {}, bag2: {}, bankGive: null });
+    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, place: null, card: null, bag: {}, bag2: {}, bankGive: null });
 
     // Offers: yours waiting for replies, or someone's offer to you.
     const offerBits = [];
@@ -664,24 +739,18 @@ export function createTable(root, { send, role }) {
     // Dock buttons for your turn.
     let dockBtns = null;
     if (isPlayer && view.winner === null) {
-      const cardCount = Array.isArray(pl.dev) ? pl.dev.length : Array.isArray(pl.progress) ? pl.progress.length : 0;
-      const hasCards = view.rules.knights ? (pl.progress || []).length : (pl.dev || []).length;
       const tab = (key, label, extraCls = "", disabled = false) => h("button", {
         class: "dock-btn " + extraCls + (ui.sheet === key ? " on" : ""), disabled,
-        onclick: () => setUI({ sheet: ui.sheet === key ? null : key, panel: null, knight: null, mode: null, confirm: null }),
+        onclick: () => setUI({ sheet: ui.sheet === key ? null : key, panel: null, knight: null, mode: null, confirm: null, place: null, card: null }),
       }, label);
       if (myTurn && !view.turn.rolled) {
         dockBtns = h("div", { class: "dock-btns" },
-          hasCards ? tab("cards", t(view.rules.knights ? "cards.progress" : "cards.dev") + " " + cardCount) : null,
           h("button", { class: "dock-btn primary roll", onclick: () => act({ type: "roll" }) }, "🎲 " + t("roll")));
       } else if (myTurn) {
         dockBtns = h("div", { class: "dock-btns" },
           tab("build", "🔨 " + t("build")),
           tab("trade", "⚖ " + t("trade")),
-          hasCards ? tab("cards", "🂠 " + cardCount) : null,
           h("button", { class: "dock-btn primary", onclick: () => act({ type: "endTurn" }) }, t("endTurn")));
-      } else if (hasCards) {
-        dockBtns = h("div", { class: "dock-btns" }, tab("cards", "🂠 " + cardCount));
       }
     }
 
@@ -697,7 +766,7 @@ export function createTable(root, { send, role }) {
       h("div", { class: "banner" + (myTurn || (mode && isPlayer) || (p && isPlayer) ? " mine" : "") },
         diceChips(view),
         h("span", {}, headline),
-        ui.mode && h("button", { class: "small", onclick: () => setUI({ mode: null, knight: null }) }, t("cancel")),
+        ui.mode && h("button", { class: "small", onclick: () => setUI({ mode: null, knight: null, place: null }) }, t("cancel")),
         view.winner !== null && s.you === s.host && h("button", { class: "small primary", onclick: () => send({ t: "newGame" }) }, t("newGame"))),
       recent.length > 0 && h("ul", { class: "toasts", "aria-live": "polite" }, recent.map((x) =>
         h("li", { style: "animation-delay:" + -Math.round(nowMs - x.at) + "ms" }, x.text))),
@@ -706,7 +775,7 @@ export function createTable(root, { send, role }) {
         sheet && h("section", { class: "sheet", role: "dialog", "aria-label": sheetTitle || headline },
           (sheetTitle || closable) && h("header", {}, h("h2", {}, sheetTitle || ""), closable && h("button", { class: "icon-btn", "aria-label": t("cancel"), onclick: closeSheet }, "✕")),
           h("div", { class: "sheet-body" }, sheet)),
-        isPlayer && h("div", { class: "dock" }, handTiles(view, pl), dockBtns)),
+        isPlayer && h("div", { class: "dock" }, handCards(view, me), handTiles(view, pl), dockBtns)),
     );
 
     root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud));
@@ -727,8 +796,123 @@ export function createTable(root, { send, role }) {
       while (toasts.length > 6) toasts.shift();
       while (log.length > LOG_MAX) log.shift();
       // A new turn or a new question: drop any half-made choice.
-      if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: null, confirm: null, bag: {}, bag2: {} };
+      if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: null, confirm: null, place: null, card: null, bag: {}, bag2: {} };
       draw();
+      flyCards(next.events || [], next.view, next.you);
+      if (audio) soundFor(next.events || [], next.you);
     },
   };
+
+  // ---------- sounds for what happened ----------
+  function soundFor(events, me) {
+    let built = false, traded = false, played = false;
+    for (const e of events) {
+      if (e.t === "roll") audio.roll();
+      else if (e.t === "build" && !built) { built = true; audio.build(); }
+      else if (e.t === "robber" || e.t === "pirate") audio.reiver();
+      else if (e.t === "longships") audio.longships();
+      else if (e.t === "attack") audio.attack();
+      else if (e.t === "win") audio.win();
+      else if ((e.t === "playDev" || e.t === "playProgress") && !played) { played = true; audio.playCard(); }
+      else if ((e.t === "trade" || e.t === "bankTrade") && !traded) { traded = true; audio.trade(); }
+      else if (e.t === "turn" && e.p === me && role === "player") setTimeout(() => audio.yourTurn(), 250);
+    }
+  }
+
+  // ---------- cards flying round the table ----------
+  // Everyone sees what visible cards others receive: harvests fly from the hex that
+  // produced them, trades between players, robberies as "?" (only the two players
+  // involved learn what was taken), hidden cards (lore, progress) always as "?".
+  function flyCards(events, view, me) {
+    if (!events.length || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const w = world, flights = [];
+    const center = () => ({ x: innerWidth / 2, y: innerHeight * 0.32 });
+    const chip = (p) => {
+      const el = document.querySelector(`.pchip[data-p="${p}"]`);
+      if (!el) return center();
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
+    };
+    // Your own cards land in your hand; others' on their chip.
+    const target = (p, k) => {
+      if (p === me && role === "player") {
+        const el = k ? document.querySelector(`.dock .tile.c-${k}`) : document.querySelector(".dock .hand-cards") || document.querySelector(".dock");
+        if (el) {
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
+        }
+      }
+      return chip(p);
+    };
+    const add = (from, to, k, n = 1) => {
+      for (let i = 0; i < Math.min(n, 6); i++) flights.push({ from, to, k });
+    };
+    for (const e of events) {
+      if (e.t === "produce") {
+        const total = view.turn && view.turn.dice && view.turn.dice.total;
+        const left = e.got.map((g) => ({ ...g }));
+        for (const h of view.board.hexes) {
+          const key = hexKey(h.q, h.r);
+          if (h.n !== total || key === view.board.robber || !PRODUCES[h.t]) continue;
+          const from = w ? w.hexOnScreen(key) : center();
+          for (const v of hexCorners(h.q, h.r)) {
+            const b = view.pieces.v[v];
+            if (!b) continue;
+            const res = PRODUCES[h.t], comm = view.rules.knights && b.kind === "tower" ? COMMODITY[h.t] : null;
+            const want = [[res, b.kind === "tower" && !comm ? 2 : 1], ...(comm ? [[comm, 1]] : [])];
+            for (const [k, n] of want) {
+              const m = Math.min(n, left[b.owner][k] || 0);
+              left[b.owner][k] = (left[b.owner][k] || 0) - m;
+              add(from, target(b.owner, k), k, m);
+            }
+          }
+        }
+      } else if (e.t === "gold") {
+        const total = view.turn && view.turn.dice && view.turn.dice.total;
+        const g = view.board.hexes.find((h) => h.t === "gold" && h.n === total);
+        const from = g && w ? w.hexOnScreen(hexKey(g.q, g.r)) : center();
+        for (const [k, n] of Object.entries(e.pick || {})) add(from, target(e.p, k), k, n);
+      } else if (e.t === "steal" && e.from != null) {
+        const known = e.card && e.card !== "resource" && e.card !== "commodity" ? e.card : null;
+        add(chip(e.from), target(e.p, known), known);
+      } else if (e.t === "trade") {
+        for (const [k, n] of Object.entries(e.give || {})) add(chip(e.p), target(e.with, k), k, n);
+        for (const [k, n] of Object.entries(e.get || {})) add(chip(e.with), target(e.p, k), k, n);
+      } else if (e.t === "bankTrade") {
+        for (const [k, n] of Object.entries(e.give || {})) add(target(e.p, k), center(), k, n);
+        for (const [k, n] of Object.entries(e.get || {})) add(center(), target(e.p, k), k, n);
+      } else if (e.t === "buyDev" || e.t === "progressDraw") {
+        add(center(), target(e.p, null), null);
+      } else if (e.t === "discard") {
+        add(chip(e.p), center(), null, e.n);
+      }
+    }
+    flights.slice(0, 24).forEach((f, i) => launch(f, i * 70, i));
+  }
+
+  function launch({ from, to, k }, delay, i = 0) {
+    const el = document.createElement("div");
+    el.className = "fly-card" + (k ? " c-" + k : " secret");
+    if (k && ICONS[k]) el.innerHTML = ICONS[k];
+    else el.textContent = "?";
+    el.setAttribute("aria-hidden", "true");
+    document.body.append(el);
+    const dx = to.x - from.x, dy = to.y - from.y, lift = -Math.min(120, 40 + Math.hypot(dx, dy) * 0.25);
+    const anim = el.animate([
+      { transform: `translate(${from.x}px, ${from.y}px) translate(-50%, -50%) scale(0.4)`, opacity: 0 },
+      { transform: `translate(${from.x + dx * 0.15}px, ${from.y + dy * 0.15 + lift * 0.4}px) translate(-50%, -50%) scale(1.1)`, opacity: 1, offset: 0.18 },
+      { transform: `translate(${from.x + dx * 0.55}px, ${from.y + dy * 0.55 + lift}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${to.x}px, ${to.y}px) translate(-50%, -50%) scale(0.6)`, opacity: 0.9 },
+    ], { duration: 820, delay, easing: "cubic-bezier(.4,.1,.3,1)", fill: "both" });
+    anim.onfinish = () => {
+      if (audio) audio.card(i); // each landing card plucks the next note up
+      el.remove();
+      const t2 = to.el && document.contains(to.el) ? to.el : null;
+      if (t2) {
+        t2.classList.remove("bump");
+        void t2.offsetWidth; // restart the little bounce
+        t2.classList.add("bump");
+      }
+    };
+  }
 }

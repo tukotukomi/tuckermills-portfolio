@@ -1,0 +1,404 @@
+// Hearth & Highlands sound: an original pipe air and the game's sound effects,
+// synthesized live with WebAudio (no audio files), in the manner of Farm Hop's music.js.
+//
+// The music: a slow air in 3/4 on the Great Highland pipe's nine-note scale (low G to
+// high A, Mixolydian on A), played by a chanter that never stops sounding (like real
+// pipes) with high-G gracenotes, over three drones (bass A and two tenors), a soft harp
+// (clarsach) and a gentle bodhran. 96 BPM, 48 bars = 90 s, on a loop:
+//   A (theme) · A' (variation) · B (rising) · B' · A (with harp) · coda (fades to drones).
+//
+// Browsers only allow sound after a tap or key press, so nothing plays until then.
+
+const KEY = "highlands.audio";
+const prefs = (() => {
+  try { return { music: true, sfx: true, volume: 0.6, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
+  catch { return { music: true, sfx: true, volume: 0.6 }; }
+})();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// ---------- the tune ----------
+// Pipe scale as MIDI: low G 67, A 69, B 71, C# 73, D 74, E 76, F# 78, high G 79, high A 81.
+// Per bar: [eighth (0-5), note, length in eighths]. An empty bar is a rest.
+const T = (...notes) => notes;
+const A1 = [
+  T([0, 69, 4], [4, 71, 1], [5, 73, 1]), T([0, 76, 3], [3, 74, 1], [4, 73, 2]), T([0, 71, 2], [2, 69, 2], [4, 67, 2]), T([0, 69, 6]),
+  T([0, 73, 2], [2, 76, 2], [4, 81, 2]), T([0, 78, 3], [3, 76, 1], [4, 74, 2]), T([0, 73, 2], [2, 71, 2], [4, 73, 1], [5, 76, 1]), T([0, 69, 6]),
+];
+const A2 = [
+  T([0, 69, 2], [2, 73, 2], [4, 76, 2]), T([0, 78, 4], [4, 76, 2]), T([0, 74, 2], [2, 73, 2], [4, 71, 2]), T([0, 73, 4], [4, 69, 2]),
+  T([0, 67, 2], [2, 71, 2], [4, 74, 2]), T([0, 76, 3], [3, 74, 1], [4, 73, 2]), T([0, 71, 2], [2, 69, 1], [3, 71, 1], [4, 67, 2]), T([0, 69, 6]),
+];
+const B1 = [
+  T([0, 76, 2], [2, 81, 4]), T([0, 79, 2], [2, 78, 2], [4, 76, 2]), T([0, 78, 4], [4, 74, 2]), T([0, 76, 6]),
+  T([0, 81, 2], [2, 79, 2], [4, 78, 2]), T([0, 76, 2], [2, 73, 2], [4, 76, 2]), T([0, 74, 2], [2, 71, 2], [4, 73, 1], [5, 74, 1]), T([0, 76, 6]),
+];
+const B2 = [
+  T([0, 76, 2], [2, 81, 3], [5, 79, 1]), T([0, 78, 2], [2, 81, 2], [4, 78, 2]), T([0, 76, 3], [3, 73, 1], [4, 69, 2]), T([0, 71, 6]),
+  T([0, 73, 2], [2, 74, 2], [4, 76, 2]), T([0, 78, 2], [2, 76, 2], [4, 73, 2]), T([0, 71, 2], [2, 67, 2], [4, 71, 2]), T([0, 69, 6]),
+];
+const CODA = [T([0, 81, 6]), T([0, 79, 3], [3, 76, 3]), T([0, 73, 6]), T([0, 69, 6]), T(), T(), T(), T()];
+const TUNE = [...A1, ...A2, ...B1, ...B2, ...A1, ...CODA];
+const BARS = TUNE.length; // 48
+// Harp chord per bar: a root (MIDI, low) and whether it's major (3rd above) or minor.
+const chordFor = (bar) => {
+  const first = (TUNE[bar][0] || [0, 69])[1] % 12;
+  // A / C# / E -> A major; B / G / D -> G major; F# -> D major; otherwise A
+  return { 9: [45, 4], 1: [45, 4], 4: [45, 4], 11: [43, 4], 7: [43, 4], 2: [50, 4], 6: [50, 4] }[first] || [45, 4];
+};
+
+export function createAudio() {
+  let ctx = null, master, musicBus, sfxBus, verb, started = false, playing = false;
+  let chanter = null, timer = null, step = 0, next = 0;
+  const BPM = 96, STEP = 60 / BPM / 2; // one eighth note
+
+  function ensure() {
+    if (ctx) return ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.9;
+    const comp = ctx.createDynamicsCompressor(); // keeps sudden drums from clipping on phones
+    comp.threshold.value = -14;
+    comp.ratio.value = 4;
+    master.connect(comp).connect(ctx.destination);
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0;
+    sfxBus = ctx.createGain();
+    sfxBus.gain.value = prefs.sfx ? 0.8 : 0;
+    musicBus.connect(master);
+    sfxBus.connect(master);
+    verb = ctx.createConvolver();
+    verb.buffer = impulse(ctx, 2.2);
+    const verbOut = ctx.createGain();
+    verbOut.gain.value = 0.32;
+    verb.connect(verbOut).connect(master);
+    return ctx;
+  }
+  const out = (bus, wet = 0.25) => {
+    const g = ctx.createGain();
+    g.connect(bus);
+    if (wet) {
+      const s = ctx.createGain();
+      s.gain.value = wet;
+      g.connect(s).connect(verb);
+    }
+    return g;
+  };
+
+  // ---------- voices ----------
+  // The chanter: a bright reed (saw + square) through two vowel-like resonances.
+  function makeChanter(dest, level = 0.11) {
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+    o1.type = "sawtooth";
+    o2.type = "square";
+    o2.detune.value = 4;
+    const mix = ctx.createGain();
+    mix.gain.value = 0.5;
+    const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+    f1.type = "peaking"; f1.frequency.value = 1150; f1.Q.value = 1.4; f1.gain.value = 9;
+    f2.type = "peaking"; f2.frequency.value = 2600; f2.Q.value = 2; f2.gain.value = 6;
+    lp.type = "lowpass"; lp.frequency.value = 3600;
+    const amp = ctx.createGain();
+    amp.gain.value = 0;
+    o1.connect(mix); o2.connect(mix);
+    mix.connect(f1).connect(f2).connect(lp).connect(amp).connect(dest);
+    const t = ctx.currentTime;
+    o1.start(t); o2.start(t);
+    return {
+      note(m, at) { for (const o of [o1, o2]) o.frequency.setValueAtTime(hz(m), at); },
+      // A gracenote: a flick up to high G (or high A over G) just before the note.
+      grace(m, at) {
+        const g = m >= 79 ? 81 : 79;
+        for (const o of [o1, o2]) { o.frequency.setValueAtTime(hz(g), at - 0.045); o.frequency.setValueAtTime(hz(m), at); }
+      },
+      level(v, at, tc = 0.08) { amp.gain.setTargetAtTime(v * level, at, tc); },
+      stop(at) { amp.gain.setTargetAtTime(0, at, 0.1); o1.stop(at + 1); o2.stop(at + 1); },
+    };
+  }
+  function makeDrones(dest, level = 0.045) {
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = 900;
+    lp.connect(g).connect(dest);
+    const os = [[45, 0], [57, -3], [57, 3]].map(([m, d]) => {
+      const o = ctx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.value = hz(m);
+      o.detune.value = d;
+      o.connect(lp);
+      o.start();
+      return o;
+    });
+    return {
+      level(v, at, tc = 0.6) { g.gain.setTargetAtTime(v * level, at, tc); },
+      stop(at) { g.gain.setTargetAtTime(0, at, 0.2); os.forEach((o) => o.stop(at + 1.5)); },
+    };
+  }
+  function pluck(m, at, dest, vol = 0.12, decay = 1.4, type = "triangle") {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.value = hz(m);
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + decay);
+    o.connect(g).connect(dest);
+    o.start(at);
+    o.stop(at + decay + 0.05);
+  }
+  let noise = null;
+  function noiseBuf() {
+    if (noise) return noise;
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return noise;
+  }
+  function burst(at, dest, { vol = 0.2, dur = 0.08, freq = 1800, q = 0.8, type = "bandpass" } = {}) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf();
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, at);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
+    s.connect(f).connect(g).connect(dest);
+    s.start(at, Math.random() * 0.5);
+    s.stop(at + dur + 0.02);
+  }
+  function thump(at, dest, { vol = 0.5, from = 120, to = 45, dur = 0.35 } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(from, at);
+    o.frequency.exponentialRampToValueAtTime(to, at + dur * 0.8);
+    g.gain.setValueAtTime(vol, at);
+    g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
+    o.connect(g).connect(dest);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  }
+
+  // ---------- the music ----------
+  let mOut = null, drones = null, harpOut = null, drumOut = null;
+  function playStep(k, at) {
+    const bar = Math.floor(k / 6) % BARS, e = k % 6;
+    const notes = TUNE[bar];
+    // Chanter: sound through the tune, rest in the empty bars of the coda.
+    const n = notes.find((x) => x[0] === e);
+    if (n) {
+      chanter.level(1, at - 0.02);
+      const prev = e === 0 ? (TUNE[(bar + BARS - 1) % BARS].slice(-1)[0] || [])[1] : (notes.find((x) => x[0] + x[2] === e) || [])[1];
+      if (prev === n[1] || e === 0) chanter.grace(n[1], at); // repeated notes are split with a gracenote
+      else chanter.note(n[1], at);
+    } else if (!notes.length && e === 0) chanter.level(0, at, 0.4);
+    // Harp: a rolling arpeggio, louder in the theme's return and the coda.
+    const [root] = chordFor(bar);
+    const arp = [0, 7, 12, 16, 12, 7][e];
+    const harpVol = bar >= 32 ? 0.07 : bar >= 8 ? 0.045 : 0.03;
+    pluck(root + arp, at, harpOut, harpVol, 1.6);
+    // Bodhran: a soft heartbeat on the first beat, a lighter tap on the third.
+    if (bar < 44) {
+      if (e === 0) thump(at, drumOut, { vol: 0.16, from: 95, to: 50, dur: 0.4 });
+      if (e === 4) thump(at, drumOut, { vol: 0.07, from: 140, to: 70, dur: 0.2 });
+    }
+  }
+  function tick() {
+    if (next < ctx.currentTime - 0.2) next = ctx.currentTime + 0.05; // fell behind (tab hidden): carry on from now
+    while (next < ctx.currentTime + 0.3) {
+      playStep(step, next);
+      next += STEP;
+      step = (step + 1) % (BARS * 6);
+    }
+  }
+  function startMusic() {
+    if (playing || !ensure() || !prefs.music) return;
+    playing = true;
+    mOut = out(musicBus, 0.35);
+    harpOut = out(musicBus, 0.45);
+    drumOut = out(musicBus, 0.1);
+    chanter = makeChanter(mOut);
+    drones = makeDrones(mOut);
+    drones.level(1, ctx.currentTime);
+    musicBus.gain.setTargetAtTime(prefs.volume * 0.55, ctx.currentTime, 1.5);
+    step = 0;
+    next = ctx.currentTime + 0.4;
+    timer = setInterval(tick, 50);
+    tick();
+  }
+  function stopMusic() {
+    if (!playing) return;
+    playing = false;
+    clearInterval(timer);
+    const t = ctx.currentTime;
+    musicBus.gain.setTargetAtTime(0, t, 0.3);
+    chanter.stop(t + 0.6);
+    drones.stop(t + 0.6);
+  }
+  // Duck the music under a big moment.
+  function duck(secs) {
+    if (!playing) return;
+    const t = ctx.currentTime, v = prefs.volume * 0.55;
+    musicBus.gain.setTargetAtTime(v * 0.25, t, 0.05);
+    musicBus.gain.setTargetAtTime(v, t + secs, 0.6);
+  }
+
+  // ---------- sound effects ----------
+  const fx = () => (ctx && prefs.sfx && started ? out(sfxBus, 0.2) : null);
+  const SFX = {
+    tap() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      pluck(84, t, d, 0.05, 0.07, "sine");
+      burst(t, d, { vol: 0.03, dur: 0.02, freq: 3000 });
+    },
+    // One card landing; i makes a run of them climb the pentatonic scale.
+    card(i = 0) {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime, pent = [69, 71, 73, 76, 78, 81, 83, 85];
+      burst(t, d, { vol: 0.05, dur: 0.04, freq: 2400, q: 1.5 });
+      pluck(pent[i % pent.length] + 12, t + 0.01, d, 0.06, 0.5, "triangle");
+    },
+    roll() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      for (let i = 0; i < 7; i++) burst(t + i * 0.045 + Math.random() * 0.02, d, { vol: 0.12, dur: 0.03, freq: 2500 + Math.random() * 1500, q: 2 });
+      for (const k of [0.38, 0.47]) { burst(t + k, d, { vol: 0.2, dur: 0.06, freq: 900, q: 1 }); thump(t + k, d, { vol: 0.12, from: 300, to: 160, dur: 0.08 }); }
+    },
+    build() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      thump(t, d, { vol: 0.35, from: 220, to: 110, dur: 0.12 });
+      burst(t, d, { vol: 0.15, dur: 0.06, freq: 700, q: 1.2 });
+      thump(t + 0.11, d, { vol: 0.25, from: 200, to: 100, dur: 0.1 });
+      pluck(88, t + 0.2, d, 0.05, 0.9, "sine");
+      pluck(95, t + 0.2, d, 0.025, 0.7, "sine");
+    },
+    yourTurn() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      pluck(76, t, d, 0.1, 1.2);
+      pluck(81, t + 0.14, d, 0.1, 1.6);
+    },
+    playCard() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      burst(t, d, { vol: 0.08, dur: 0.25, freq: 4000, q: 0.5, type: "highpass" });
+      [81, 85, 88, 93].forEach((m, i) => pluck(m, t + i * 0.06, d, 0.05, 0.8, "sine"));
+    },
+    trade() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      for (const [k, f] of [[0, 2600], [0.07, 3500]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.06, t + k);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + k + 0.25);
+        o.connect(g).connect(d);
+        o.start(t + k);
+        o.stop(t + k + 0.3);
+      }
+    },
+    error() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      thump(t, d, { vol: 0.12, from: 230, to: 170, dur: 0.14 });
+    },
+    // The Reiver rides: a snare roll and a short battle phrase on the pipes.
+    reiver() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      duck(2.2);
+      for (let i = 0; i < 14; i++) burst(t + i * 0.04 * (1 - i / 30), d, { vol: 0.07 + i * 0.006, dur: 0.05, freq: 1800, q: 0.7 });
+      const c = makeChanter(d, 0.13), dr = makeDrones(d, 0.05);
+      dr.level(1, t, 0.05);
+      [[81, 0.5], [79, 0.72], [76, 0.86], [81, 1.0], [69, 1.25]].forEach(([m, k]) => (k === 0.5 ? c.note(m, t + k) : c.grace(m, t + k)));
+      c.level(1, t + 0.48, 0.02);
+      c.stop(t + 1.9);
+      dr.stop(t + 1.9);
+      thump(t + 0.5, d, { vol: 0.4 });
+    },
+    // The longships move one closer: a low horn.
+    longships() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(hz(45), t);
+      o.frequency.linearRampToValueAtTime(hz(45) * 1.01, t + 1.2);
+      f.type = "lowpass"; f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(900, t + 0.6);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.3);
+      g.gain.setTargetAtTime(0, t + 0.9, 0.25);
+      o.connect(f).connect(g).connect(d);
+      o.start(t);
+      o.stop(t + 2);
+    },
+    // The longships land: war drums and a horn call.
+    attack() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      duck(3.5);
+      [0, 0.45, 0.9, 1.15, 1.4].forEach((k, i) => thump(t + k, d, { vol: i < 3 ? 0.6 : 0.45, from: 110, to: 40, dur: 0.5 }));
+      for (let i = 0; i < 16; i++) burst(t + 1.6 + i * 0.035, d, { vol: 0.06 + i * 0.006, dur: 0.05, freq: 1600 });
+      SFX.longships();
+      setTimeout(() => SFX.longships(), 1700);
+    },
+    win() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      duck(4);
+      const c = makeChanter(d, 0.13), dr = makeDrones(d, 0.06);
+      dr.level(1, t, 0.05);
+      [[69, 0], [73, 0.35], [76, 0.7], [81, 1.05], [79, 1.6], [81, 1.8]].forEach(([m, k]) => c.grace(m, t + 0.1 + k));
+      c.level(1, t + 0.05, 0.02);
+      c.stop(t + 3.4);
+      dr.stop(t + 3.6);
+      [0, 0.35, 0.7, 1.05].forEach((k) => thump(t + 0.1 + k, d, { vol: 0.4 }));
+    },
+  };
+
+  // Sound starts with the first tap or key press anywhere.
+  const unlock = () => {
+    if (started) return;
+    if (!ensure()) return;
+    started = true;
+    ctx.resume();
+    if (prefs.music) startMusic();
+  };
+  addEventListener("pointerdown", unlock, { capture: true });
+  addEventListener("keydown", unlock, { capture: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend(); else ctx.resume();
+  });
+
+  return {
+    ...SFX,
+    get prefs() { return { ...prefs }; },
+    setMusic(on) {
+      prefs.music = !!on;
+      save();
+      if (on && started) startMusic(); else stopMusic();
+    },
+    setSfx(on) {
+      prefs.sfx = !!on;
+      save();
+      if (ctx) sfxBus.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05);
+    },
+    setVolume(v) {
+      prefs.volume = Math.max(0, Math.min(1, v));
+      save();
+      if (ctx && playing) musicBus.gain.setTargetAtTime(prefs.volume * 0.55, ctx.currentTime, 0.2);
+    },
+  };
+}
+
+// A soft stereo reverb tail: decaying noise, like a stone hall.
+function impulse(ctx, secs) {
+  const len = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+  }
+  return b;
+}

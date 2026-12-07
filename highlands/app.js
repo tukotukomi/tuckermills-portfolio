@@ -5,6 +5,7 @@ import { connect, randomId } from "./net.js";
 import { SERVER } from "./config.js";
 import { t } from "./lang.js";
 import { createTable } from "./table.js";
+import { createAudio } from "./audio.js";
 import { applyTheme, getTheme, setTheme } from "./theme.js";
 
 applyTheme();
@@ -20,6 +21,9 @@ let net = null;
 let snap = null; // last snapshot from the server
 let errorMsg = "";
 let table = null; // the game table, once a game is running
+const audio = createAudio(); // music and sounds (silent until the first tap)
+// A soft click for every button.
+app.addEventListener("click", (e) => { if (e.target.closest("button")) audio.tap(); });
 
 // ---------- tiny DOM helper ----------
 function h(tag, attrs = {}, ...kids) {
@@ -161,7 +165,7 @@ function lobby(s) {
 function gameScreen(s) {
   if (!table) {
     app.replaceChildren();
-    table = createTable(app, { send: (o) => net.send(o), role });
+    table = createTable(app, { send: (o) => net.send(o), role, audio });
   }
   table.update(s);
 }
@@ -197,6 +201,7 @@ else {
     onMessage(msg) {
       if (msg.t === "error") {
         errorMsg = msg.msg;
+        audio.error();
         render();
         setTimeout(() => {
           errorMsg = "";

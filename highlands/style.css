@@ -443,3 +443,35 @@ button.primary { --sett-band: 8px; }
 .confirm-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 120px; min-height: 56px; }
 .confirm-btn .chips { justify-content: center; }
 .confirm-btn .chip { background: rgba(255, 248, 230, 0.92); color: #231c1a; }
+
+/* ---------- your cards, always in hand ---------- */
+.hand-cards { display: flex; gap: 5px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
+.hand-cards::-webkit-scrollbar { display: none; }
+.mini-card {
+  flex: 0 0 auto; width: 70px; min-height: 46px; padding: 4px 5px 4px 9px; border-radius: 7px; text-align: left;
+  background: #fbf3df; color: #231c1a; border: 2px solid #2b1d33; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  font-size: 0.68rem; line-height: 1.1; position: relative; overflow: hidden; cursor: pointer;
+}
+.mini-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--deck, #6e4a7e); }
+.mini-card .mc-name { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mini-card.on { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--oat), 0 4px 0 rgba(0, 0, 0, 0.4); }
+.mini-card.fresh { opacity: 0.7; }
+.mini-card.d-learning, .card-detail.d-learning { --deck: #4f8a4a; }
+.mini-card.d-trade, .card-detail.d-trade { --deck: #d6a72a; }
+.mini-card.d-clan, .card-detail.d-clan { --deck: #3a64a8; }
+.mini-card.k-knight { --deck: #9a2c2c; } .mini-card.k-vp { --deck: #d6b254; } .mini-card.k-roads { --deck: #8a5a33; }
+.mini-card.k-plenty { --deck: #6f9a4c; } .mini-card.k-monopoly { --deck: #2b2233; }
+.card-detail { border-left: 5px solid var(--deck, #6e4a7e); padding-left: 10px; }
+.confirm-btn .free { font-size: 0.8rem; opacity: 0.9; }
+
+/* ---------- cards flying round the table ---------- */
+.fly-card {
+  position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none;
+  width: 30px; height: 40px; border-radius: 6px; padding: 5px 3px;
+  background: #fffaf0; border: 2px solid #2b1d33; box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+  display: grid; place-items: center; font: 900 1.1rem Georgia, serif; color: #2b1d33;
+}
+.fly-card svg { width: 22px; height: 22px; }
+.fly-card.secret { background-color: #6e2430; color: #fff8e6; background-image: var(--twill), var(--tartan-warp), var(--tartan-weft); --sett-band: 5px; }
+@keyframes bump { 30% { transform: scale(1.15); } 100% { transform: none; } }
+.bump { animation: bump 0.35s ease-out; }

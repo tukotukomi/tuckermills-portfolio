@@ -141,10 +141,20 @@ function rock(vb, x, z, s, col) {
 // Scenery for one land hex, centred on (cx, cz); keeps the middle clear for the number sign.
 function decorate(vb, h, cx, cz) {
   const r = seeded(h.q + "," + h.r + h.t);
+  // Scenery stays clear of the six corners, where crofts, towers and knights stand.
+  const nearCorner = (a, d) => {
+    for (let k = 0; k < 6; k++) {
+      const ca = -Math.PI / 2 + (k * Math.PI) / 3; // pointy-top corners: N, then every 60 degrees
+      if (Math.hypot(Math.cos(a) * d - Math.cos(ca), Math.sin(a) * d - Math.sin(ca)) < 0.48) return true;
+    }
+    return false;
+  };
   const spots = (n, minR = 0.32, maxR = 0.74) => {
     const out = [];
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + r() * 0.8, d = minR + r() * (maxR - minR);
+      const a = (i / n) * Math.PI * 2 + r() * 0.8;
+      let d = minR + r() * (maxR - minR);
+      while (d > minR && nearCorner(a, d)) d -= 0.05;
       out.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d]);
     }
     return out;
@@ -217,11 +227,21 @@ function model(key, build) {
   }
   return modelCache.get(key);
 }
-const pc = (i) => PLAYER_COLORS[i] || "#888888";
+// The 3D island's player colours: brighter and more saturated than the flat board's,
+// so pieces read clearly against the land in both looks.
+const PIECE_COLORS = ["#e8402f", "#2f7cf0", "#fbf8ee", "#ff9a1f"];
+const pc = (i) => PIECE_COLORS[i] || "#888888";
+// Every building stands on a disc of its owner's colour with a pale rim.
+function plinth(v, owner, r) {
+  v.cyl(r + 0.03, r + 0.03, 0.03, 0, 0.012, 0, 0xfff8e6);
+  v.cyl(r, r, 0.045, 0, 0.022, 0, pc(owner));
+}
+const BIG = 1.3; // buildings are drawn this much larger than life, to read at a glance
 
 function croftModel(owner) {
   return model("croft" + owner, (v) => {
     const col = pc(owner);
+    plinth(v, owner, 0.25);
     v.rbox(0.34, 0.16, 0.24, 0, 0.08, 0, 0xeee6d2, 0.05); // limewashed dry-stone walls
     v.roof(0.3, 0.38, 0.55, 0, 0.16 + 0.3 / Math.sqrt(3) / 2 * 0.55, 0, col); // thatch in the clan's colour
     v.rbox(0.07, 0.11, 0.02, 0.05, 0.055, 0.12, 0x5a3a26, 0.015); // door
@@ -232,7 +252,9 @@ function croftModel(owner) {
 function towerModel(owner, wall, metro) {
   return model(`tower${owner}${wall ? "w" : ""}${metro ? "m" : ""}`, (v) => {
     const col = pc(owner);
+    plinth(v, owner, 0.24);
     v.rbox(0.27, 0.56, 0.27, 0, 0.28, 0, 0xd6cfbf, 0.04); // the peel tower
+    v.rbox(0.285, 0.07, 0.285, 0, 0.47, 0, col, 0.02); // a band in the clan's colour
     for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) v.rbox(0.08, 0.08, 0.08, x, 0.6, z, 0xd6cfbf, 0.015); // battlements
     v.cone(0.13, 0.2, 0, 0.68, 0, col); // cap house roof
     for (const y of [0.2, 0.4]) v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, 0x2b2233, 0.01); // window slits
@@ -255,8 +277,8 @@ function towerModel(owner, wall, metro) {
 function roadModel(owner) {
   return model("road" + owner, (v) => {
     const col = pc(owner);
-    v.rbox(0.62, 0.05, 0.11, 0, 0.025, 0, col, 0.02);
-    v.rbox(0.56, 0.02, 0.05, 0, 0.055, 0, 0xc9a77a, 0.01); // the beaten track
+    v.rbox(0.66, 0.07, 0.16, 0, 0.035, 0, col, 0.03);
+    v.rbox(0.58, 0.02, 0.06, 0, 0.075, 0, 0xe0c497, 0.01); // the beaten track
     for (const x of [-0.24, 0, 0.24]) v.ball(0.025, 0.02, 0.025, x, 0.05, 0.07, 0x9a96a8); // stones along the drove
   });
 }
@@ -319,24 +341,27 @@ function signTexture(draw, w = 128, h = 128) {
   draw(c.getContext("2d"), w, h);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 const numberTex = new Map();
+// Drawn at 256 px (half-size coordinates, scaled up) so they stay crisp when large.
 function numberSign(n, dim) {
   const key = n + (dim ? "d" : "");
   if (!numberTex.has(key)) {
-    numberTex.set(key, signTexture((g, w) => {
+    numberTex.set(key, signTexture((g, W) => {
+      g.scale(W / 128, W / 128);
+      const w = 128;
       const red = n === 6 || n === 8, pips = 6 - Math.abs(7 - n);
-      g.fillStyle = dim ? "#b9b2a2" : "#fff6e6";
-      g.strokeStyle = "#2b1d33";
-      g.lineWidth = 7;
+      g.fillStyle = dim ? "#9d978a" : "#fffaf0";
+      g.strokeStyle = "#1d1424";
+      g.lineWidth = 9;
       g.beginPath();
       g.arc(w / 2, w / 2, w / 2 - 6, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      g.fillStyle = red ? "#b8352f" : "#2b1d33";
-      g.font = `bold ${red ? 60 : 54}px Georgia, serif`;
+      g.fillStyle = red ? "#c4281c" : "#1d1424";
+      g.font = `900 ${red ? 66 : 60}px Georgia, serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText(String(n), w / 2, w / 2 - 6);
@@ -345,7 +370,7 @@ function numberSign(n, dim) {
         g.arc(w / 2 + (i - (pips - 1) / 2) * 12, w / 2 + 34, 4.5, 0, Math.PI * 2);
         g.fill();
       }
-    }));
+    }, 256, 256));
   }
   return numberTex.get(key);
 }
@@ -452,6 +477,7 @@ export function createWorld() {
     sun.intensity = mood.sunI;
     SUN_OFF.y = mood.sunY;
     post.uniforms.grade.value.setHex(mood.grade);
+    pieceMat.emissive.setHex(name === "dark" ? 0x464046 : 0x2a2a2a); // pieces stay bright in the gloaming
     if (lastView) { builtSig = null; publicUpdate(lastView, select); } // rebuild the sea in the new colours
     placeCamera();
   }
@@ -494,6 +520,15 @@ export function createWorld() {
     userMoved = true;
     placeCamera();
   }
+  // Signs grow a little as you zoom out (up to 1.7x), so numbers stay readable on a
+  // whole-island view without crowding each other.
+  function scaleSigns() {
+    const k = Math.max(1, Math.min(1.7, cam.dist / 10));
+    for (const sp of signs.children) {
+      const b = (sp.userData.base || 0.36) * k;
+      sp.scale.set(b, b * (sp.userData.aspect || 1), 1);
+    }
+  }
   function placeCamera() {
     cam.tilt = clamp(cam.tilt, cam.minTilt, cam.maxTilt);
     cam.dist = clamp(cam.dist, 2.2, cam.fitDist * 1.8);
@@ -519,6 +554,7 @@ export function createWorld() {
     sun.shadow.normalBias = Math.max(0.02, (2 * span) / sun.shadow.mapSize.x * 1.5);
     sun.position.set(cam.x, 0, cam.z).add(SUN_OFF);
     sun.target.position.set(cam.x, 0, cam.z);
+    scaleSigns();
     dirty = true;
   }
 
@@ -571,7 +607,10 @@ export function createWorld() {
       vb.rbox(0.6, 0.04, 0.16, mx + dx * 0.32, 0.02, mz + dz * 0.32, 0x9c6b3c, 0.015, 0, -ang, 0);
       for (const s of [-1, 1]) for (const f of [0.15, 0.5]) vb.cyl(0.02, 0.02, 0.26, mx + dx * f + Math.sin(ang) * s * 0.08, -0.06, mz + dz * f - Math.cos(ang) * s * 0.08, 0x6b4a2a);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: harbourSign(hb.kind), depthWrite: false }));
-      sp.scale.set(0.42, 0.34, 1);
+      sp.userData.base = 0.42;
+      sp.userData.aspect = 0.34 / 0.42;
+      sp.material.depthTest = false;
+      sp.renderOrder = 19;
       sp.position.set(mx + dx * 0.62, 0.3, mz + dz * 0.62);
       sp.layers.set(GLOW_LAYER);
       signs.add(sp);
@@ -579,7 +618,7 @@ export function createWorld() {
     land.add(vb.mesh());
     // The sea reaches past the fog; foam flecks drift on it.
     const R = Math.max(x1 - x0, z1 - z0) + 40;
-    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), toon({ color: mood.sea }));
+    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), seaMaterial(mood.sea));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
     sea.receiveShadow = true;
@@ -624,21 +663,28 @@ export function createWorld() {
     for (const h of view.board.hexes) {
       if (!h.n) continue;
       const c = hexToPixel(h.q, h.r), robbed = hexKey(h.q, h.r) === view.board.robber;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false }));
-      sp.scale.set(0.36, 0.36, 1);
+      // Always drawn over the scenery, so trees and crags never hide a number.
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false, depthTest: false }));
+      sp.renderOrder = 20;
+      sp.userData.base = 0.36;
       sp.position.set(c.x, TOP + 0.3, c.y);
       sp.userData.number = true;
       sp.layers.set(GLOW_LAYER);
       signs.add(sp);
     }
+    scaleSigns();
   }
 
+  // Pieces glow a little against the land, and wherever scenery stands in front of one,
+  // its silhouette shows through (drawn only where it is hidden), as in Farm Hop.
+  const pieceMat = toon({ vertexColors: true, emissive: 0x2a2a2a });
+  const xrayMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
   function buildPieces(view) {
     for (const c of [...pieces.children]) { pieces.remove(c); c.geometry.dispose(); }
     const vb = new VB(0.7);
     for (const [id, b] of Object.entries(view.pieces.v)) {
       const p = cornerToPixel(id);
-      vb.merge(b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, 0.3);
+      vb.merge(b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, 0.3, BIG);
     }
     for (const [id, e] of Object.entries(view.pieces.e)) {
       const [ka, kb] = id.split("|");
@@ -673,7 +719,13 @@ export function createWorld() {
       const c = hexToPixel(...Object.values(splitKey(view.merchant.hex)));
       vb.merge(chapmanModel(view.merchant.owner), c.x - 0.38, TOP, c.y + 0.3, -0.3);
     }
-    if (vb.p.length) pieces.add(vb.mesh());
+    if (vb.p.length) {
+      const solid = vb.mesh(pieceMat);
+      const xray = new THREE.Mesh(solid.geometry, xrayMat);
+      xray.renderOrder = 30;
+      xray.layers.set(GLOW_LAYER);
+      pieces.add(solid, xray);
+    }
   }
   const splitKey = (k) => {
     const [q, r] = k.split(",").map(Number);
@@ -923,6 +975,7 @@ export function createWorld() {
     stepGlide(time);
     const tt = time / 1000;
     if (foam) foam.position.y = Math.sin(tt * 0.8) * 0.006;
+    seaTime.value = tt;
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
       m.material.opacity = m.material.color.getHex() === MARK_HOVER ? 1 : m.userData.subtle ? 0.4 : pulse;
@@ -962,6 +1015,34 @@ export function createWorld() {
 
   window.addEventListener("highlands-theme", (e) => setMood(e.detail));
   setMood(document.documentElement.dataset.theme || "dark");
+  // The sea: a flat toon surface whose shader draws soft wave crests drifting across it.
+  // All the motion is in the pixel shader (no extra geometry), so it costs almost nothing.
+  const seaTime = { value: 0 };
+  function seaMaterial(color) {
+    const m = toon({ color });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = seaTime;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vSeaXZ;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeaXZ = (modelMatrix * vec4(position, 1.0)).xz;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vSeaXZ;\nuniform float uTime;")
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          {
+            // Long, gently bending swell lines rolling one way, broken into dashes so they
+            // read as wave crests (a toon sea), plus a faint darker trough between them.
+            vec2 p = vSeaXZ;
+            float bend = 0.7 * sin(p.y * 0.55 + uTime * 0.35) + 0.4 * sin(p.x * 0.3 - uTime * 0.2);
+            float swell = sin(p.x * 0.9 + p.y * 1.6 + bend - uTime * 0.85);
+            float dashes = smoothstep(0.1, 0.9, sin(p.x * 0.8 - p.y * 0.45 + uTime * 0.25));
+            float crest = smoothstep(0.955, 0.995, swell) * dashes;
+            float trough = smoothstep(0.3, 1.0, -swell) * 0.05;
+            diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - trough), diffuseColor.rgb * 1.15 + 0.07, crest * 0.5);
+          }`);
+    };
+    return m;
+  }
+
   // A see-through piece hovering where you're about to build.
   let ghost = null;
   const ghostMat = toon({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
@@ -979,7 +1060,7 @@ export function createWorld() {
       const m = pv.what === "croft" ? croftModel(pv.owner)
         : pv.what === "tower" || pv.what === "wall" ? towerModel(pv.owner, pv.what === "wall" || pv.wall, pv.metro)
         : knightModel(pv.owner, pv.level || 1, false);
-      vb.merge(m, p.x, TOP, p.y, pv.what === "knight" ? 0.6 : 0.3);
+      vb.merge(m, p.x, TOP, p.y, pv.what === "knight" ? 0.6 : 0.3, pv.what === "knight" ? 1 : BIG);
     }
     ghost = vb.mesh(ghostMat, false);
     ghost.layers.set(GLOW_LAYER);
@@ -1003,6 +1084,14 @@ export function createWorld() {
     el,
     setMood,
     focusSpot,
+    // Where a hex's centre is on screen (client pixels), e.g. for cards flying out of it.
+    hexOnScreen(key) {
+      const [q, r] = key.split(",").map(Number), c = hexToPixel(q, r);
+      camera.updateMatrixWorld();
+      _v.set(c.x, TOP + 0.3, c.y).project(camera);
+      const rect = canvas.getBoundingClientRect();
+      return { x: rect.left + ((_v.x + 1) / 2) * rect.width, y: rect.top + ((1 - _v.y) / 2) * rect.height, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 };
+    },
     // Where each pickable spot is on the screen (client pixels), for tests and tools.
     targetsOnScreen() {
       camera.updateMatrixWorld();
