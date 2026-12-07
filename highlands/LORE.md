@@ -40,8 +40,8 @@ names below (from the language files).
 | `pine` | Pinewood (old Caledonian pine forest) | Timber | Paper |
 | `moss` | Turf Moss (peat bog; *moss* is Scots for bog) | Turf | — |
 | `glen` | Glen (sheep pasture) | Wool | Tweed |
-| `rigs` | Oat Rigs (run-rig ridged fields) | Oats | — |
-| `crags` | Crags | Stone | Silver |
+| `rigs` | Mana Wells (glowing blue pools and small carved fountains: the hearth-magic of the land, drawn like water from a holy well; code key stays `oats`) | Mana | — |
+| `crags` | Amethyst Crags (grey crags split open on clusters of violet crystal; code key stays `stone`) | Amethyst | Silver |
 | `moor` | Heather Moor (gives nothing; the Reiver starts here) | — | — |
 | `gold` | Gold Burn (you choose any resource) | any | — |
 | `sea` | Sea | — | — |
@@ -72,9 +72,9 @@ wording are ours. Code key in brackets.
 | Master Wright | `cheapImprovement` | 2 | One improvement this turn costs 1 commodity less |
 | Barmkin Builders | `freeWall` | 1 | Build a barmkin free |
 | Weather Lore | `swapNumbers` | 2 | Swap two number tokens (never 2, 12, 6 or 8) |
-| Run-Rig Ploughing | `oatsBonus` | 2 | 2 Oats for each Oat Rigs touching your crofts/towers |
-| Lime Kiln | `cheapTower` | 2 | Croft to tower for 2 Stone + 1 Oats |
-| Quarrymen | `stoneBonus` | 2 | 2 Stone for each Crags touching your crofts/towers |
+| Drawing the Wells | `oatsBonus` | 2 | 2 Mana for each Mana Wells touching your crofts/towers |
+| Lime Kiln | `cheapTower` | 2 | Croft to tower for 2 Amethyst + 1 Mana |
+| Quarrymen | `stoneBonus` | 2 | 2 Amethyst for each Amethyst Crags touching your crofts/towers |
 | Printing Press | `vpLearning` | 1 | 1 VP, shown at once |
 | Drovers' Guide | `freeRoads` | 2 | 2 free drove roads/birlinns |
 | Smithy | `freePromotions` | 2 | Promote up to 2 knights free (normal rules) |

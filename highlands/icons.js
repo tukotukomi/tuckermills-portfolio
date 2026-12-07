@@ -15,13 +15,15 @@ export const ICONS = {
   // Wool: a fleece cloud
   wool: s(`<path d="M6 17c-2.5 0-3.5-3-1.5-4.3-.6-2.4 2-4.2 4-2.7.6-2.6 4.4-3 5.4-.6 2-1.4 4.6.3 4 2.6 2.2.6 2 4.9-.5 5H6z" fill="#fbf7ee"/>
     <path d="M9 14c1 .8 2 .8 3 0M13 13c1 .8 2 .8 3 0" fill="none" stroke-width="1"/>`),
-  // Oats: a tied sheaf
-  oats: s(`<path d="M12 21V9M9 21l3-8M15 21l-3-8" fill="none" stroke="#a8862e"/>
-    <ellipse cx="12" cy="6" rx="2" ry="3.2" fill="#e4c15e"/><ellipse cx="8" cy="8.5" rx="1.8" ry="3" fill="#ecd07a" transform="rotate(-25 8 8.5)"/>
-    <ellipse cx="16" cy="8.5" rx="1.8" ry="3" fill="#ecd07a" transform="rotate(25 16 8.5)"/><rect x="9" y="14" width="6" height="2" rx="1" fill="#a0683a"/>`),
-  // Stone: dressed blocks
-  stone: s(`<rect x="3" y="14" width="9" height="6" rx="1.5" fill="#9a96a8"/><rect x="12" y="14" width="9" height="6" rx="1.5" fill="#8a8698"/>
-    <rect x="7" y="8" width="10" height="6" rx="1.5" fill="#b4b0c2"/>`),
+  // Mana (the "oats" resource): a drop of glowing blue water over a well's ripples
+  oats: s(`<ellipse cx="12" cy="19" rx="8" ry="2.6" fill="#3f7fe8"/><ellipse cx="12" cy="19" rx="4.5" ry="1.2" fill="#9fe6ff" stroke-width="1"/>
+    <path d="M12 3.5c2.8 3.6 4.8 6.3 4.8 8.6a4.8 4.8 0 0 1-9.6 0c0-2.3 2-5 4.8-8.6z" fill="#5aa8ff"/><path d="M10.2 11.4c-.2 1.3.4 2.4 1.4 2.9" fill="none" stroke="#e6f8ff" stroke-width="1.2"/>
+    <path d="M19.5 4.5v3M18 6h3" fill="none" stroke="#3f7fe8" stroke-width="1.2"/>`),
+  // Amethyst (the "stone" resource): three crystal points on a grey rock, pale at the tips
+  stone: s(`<ellipse cx="12" cy="20" rx="9" ry="2.4" fill="#8a8498"/><g transform="matrix(1.35 0 0 1 -4.2 0)">
+    <path d="M5.4 20 4.6 12.6 6.4 9.2l2.2 2.5.8 8.3z" fill="#6a2fc0"/><path d="M14.6 20l.8-7 2.2-2.6 1.8 3-.8 6.6z" fill="#6a2fc0"/>
+    <path d="M10 20V9l2-4.5L14 9v11z" fill="#9a4ff0"/><path d="M12 4.5V20M6.4 9.2 7 20M17.6 10.4 16.9 20" fill="none" stroke="#c9a4ff" stroke-width="0.8"/>
+    <path d="M10 9l2-4.5L14 9z" fill="#ead8ff"/></g>`),
   // Paper: a scroll
   paper: s(`<rect x="5" y="5" width="13" height="14" rx="1" fill="#f6efdc"/><path d="M5 5a2 2 0 1 0 0 4M18 19a2 2 0 1 0 0-4" fill="#e3d6b4"/>
     <path d="M8 9h7M8 12h7M8 15h5" fill="none" stroke-width="1"/>`),
@@ -36,8 +38,8 @@ export const ICONS = {
 // Style 2, "tiles": each resource a tile in a vivid take on its land's colour, with the
 // shape cut out of it in cream. Only the five resources; commodities keep their icons.
 const CUT = "#fffaf0";
-const tile = (bg, body) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="5.5" fill="${bg}" stroke="${INK}" stroke-width="1.3"/>${body}</svg>`;
+const tile = (bg, body, edge = INK) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="5.5" fill="${bg}" stroke="${edge}" stroke-width="1.3"/>${body}</svg>`;
 export const TILE_ICONS = {
   // Timber (pine green): a pile of log ends, rings showing
   timber: tile("#14b63a", `<g fill="${CUT}"><circle cx="8.3" cy="15.6" r="3.4"/><circle cx="15.7" cy="15.6" r="3.4"/><circle cx="12" cy="9.2" r="3.4"/></g>
@@ -46,12 +48,13 @@ export const TILE_ICONS = {
   turf: tile("#a8501a", `<g fill="${CUT}"><rect x="3.8" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="12.6" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="8.2" y="7.4" width="7.6" height="5" rx="1.2"/></g>`),
   // Wool (glen green): a fleece
   wool: tile("#8fd81e", `<path fill="${CUT}" d="M6.6 17.4c-2.4 0-3.2-2.8-1.3-4-.5-2.2 1.9-3.9 3.7-2.5.6-2.4 4.1-2.8 5-.6 1.9-1.3 4.3.3 3.7 2.4 2 .6 1.9 4.6-.5 4.7z"/>`),
-  // Oats (rig gold): a tied sheaf
-  oats: tile("#ffb514", `<g fill="none" stroke="${CUT}" stroke-width="1.7" stroke-linecap="round"><path d="M12 19.5V10.5M9 19.5l3-7M15 19.5l-3-7"/></g>
-    <g fill="${CUT}"><ellipse cx="12" cy="6.8" rx="1.9" ry="3"/><ellipse cx="8.2" cy="9" rx="1.6" ry="2.7" transform="rotate(-25 8.2 9)"/><ellipse cx="15.8" cy="9" rx="1.6" ry="2.7" transform="rotate(25 15.8 9)"/></g>
-    <rect x="9.3" y="14.3" width="5.4" height="1.8" rx=".9" fill="#ffb514"/>`),
-  // Stone (crag grey): a split boulder
-  stone: tile("#5a6fb0", `<path fill="${CUT}" d="M4.5 18.5 6.6 11l4.6-3.6 5.4 1.6 2.9 9.5z"/><path d="M11.2 7.4l1 5.1-3 2.4M12.2 12.5l4 1.3" fill="none" stroke="#5a6fb0" stroke-width="1.2" stroke-linecap="round"/>`),
+  // Mana (well blue): a drop of light over ripples
+  oats: tile("#2a74f0", `<path fill="${CUT}" d="M12 3.8c2.7 3.4 4.6 6 4.6 8.2a4.6 4.6 0 0 1-9.2 0c0-2.2 1.9-4.8 4.6-8.2z"/>
+    <path d="M10.3 11.6c-.1 1.2.4 2.2 1.3 2.6" fill="none" stroke="#2a74f0" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M5 19.4c2.2-1.3 4.5-1.3 7 0s4.8 1.3 7 0" fill="none" stroke="${CUT}" stroke-width="1.6" stroke-linecap="round"/>`),
+  // Amethyst (crystal violet): a cluster of three crystal points
+  stone: tile("#8a3ee0", `<g transform="matrix(1.35 0 0 1 -4.2 0)"><g fill="${CUT}"><path d="M10 19.5V9.2l2-4.4 2 4.4v10.3z"/><path d="M5.6 19.5 4.9 12.8l1.7-3.2 2 2.4.6 7.5z"/><path d="M14.8 19.5l.6-6.6 2-2.5 1.7 2.9-.7 6.2z"/></g>
+    <path d="M12 7.5v12M6.6 11.4l.4 8.1M17.4 12.4l-.4 7.1" fill="none" stroke="#8a3ee0" stroke-width="0.9" stroke-linecap="round"/></g>`),
 };
 
 // Which style to draw: "tiles" (the default) or "classic", saved on this device.

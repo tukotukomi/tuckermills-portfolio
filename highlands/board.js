@@ -22,10 +22,10 @@ export function setPlayerColors(cols) {
   });
 }
 const TERRAIN = {
-  pine: "#3f6b3a", moss: "#7b5b3c", glen: "#9cc06a", rigs: "#e4c15e", crags: "#8b9096",
+  pine: "#3f6b3a", moss: "#7b5b3c", glen: "#9cc06a", rigs: "#3f7fe8", crags: "#6e6680",
   moor: "#a98bb0", gold: "#d8a821", sea: "#3d5a6c", fog: "#4a4866",
 };
-const RES_COLOR = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#e4c15e", stone: "#8b9096", any: "#f4efe4" };
+const RES_COLOR = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#3f7fe8", stone: "#8e4fd6", any: "#f4efe4" };
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);

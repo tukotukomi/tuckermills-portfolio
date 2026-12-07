@@ -126,7 +126,7 @@ button.big { font-size: 1.2rem; padding: 14px 28px; }
 .res { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #fff; border-left: 6px solid #ccc; }
 .res b { font-size: 1.15rem; }
 .c-timber { border-color: #3f6b3a; } .c-turf { border-color: #7b5b3c; } .c-wool { border-color: #9cc06a; }
-.c-oats { border-color: #e4c15e; } .c-stone { border-color: #8b9096; }
+.c-oats { border-color: #3f7fe8; } .c-stone { border-color: #9a5ce8; }
 .c-paper { border-color: #d9d2bf; } .c-tweed { border-color: #6e4a7e; } .c-silver { border-color: #b9c3cc; }
 .chip.c-timber, .chip.c-turf, .chip.c-wool, .chip.c-oats, .chip.c-stone, .chip.c-paper, .chip.c-tweed, .chip.c-silver { border-left: 4px solid; }
 .counter { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 10px; background: #fff; border-left: 6px solid #ccc; }
@@ -276,7 +276,7 @@ body:has(.game) { overflow: hidden; overscroll-behavior: none; }
 .tile small { font-size: 0.6rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile.empty { opacity: 0.55; }
 .tile.c-timber { border-top-color: #3f6b3a; } .tile.c-turf { border-top-color: #7b5b3c; } .tile.c-wool { border-top-color: #9cc06a; }
-.tile.c-oats { border-top-color: #e4c15e; } .tile.c-stone { border-top-color: #8b9096; } .tile.c-paper { border-top-color: #d9d2bf; }
+.tile.c-oats { border-top-color: #3f7fe8; } .tile.c-stone { border-top-color: #9a5ce8; } .tile.c-paper { border-top-color: #d9d2bf; }
 .tile.c-tweed { border-top-color: #6e4a7e; } .tile.c-silver { border-top-color: #b9c3cc; }
 .dock-btns { display: flex; gap: 6px; }
 .dock-btn { flex: 1 1 0; min-height: 46px; border: 2px solid #2b1d33; border-radius: 12px; font-size: 0.98rem; color: #2b1d33; background: #fff; padding: 6px 8px; box-shadow: 0 2px 0 rgba(43, 29, 51, 0.35); }
