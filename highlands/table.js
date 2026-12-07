@@ -28,7 +28,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k === "style") el.setAttribute("style", v);
     else el.setAttribute(k, v === true ? "" : v);
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
   return el;
 }
 
@@ -62,11 +62,23 @@ const worldReady = import("./world.js").then((m) => (worldMod = m)).catch((e) =>
   console.warn("3D board unavailable", e);
 });
 
+// Character portraits for the player bar (portraits.js), drawn in the background.
+let portraitMod = null;
+const portraitsReady = import("./portraits.js").then((m) => (portraitMod = m)).catch(() => {});
+const STRIP_KEY = "highlands.playersOpen";
+
 export function createTable(root, { send, role, audio = null, onLeave = null, myName = () => "", code = null }) {
   let snap = null;
   let world = null;
   const fsBtn = fullscreenButton(); // one button, moved into each redraw (null where unsupported)
   worldReady.then(() => draw());
+  portraitsReady.then(() => portraitMod && portraitMod.onPortraits(() => draw()));
+  let stripOpen = localStorage.getItem(STRIP_KEY) === "1";
+  const toggleStrip = () => {
+    stripOpen = !stripOpen;
+    localStorage.setItem(STRIP_KEY, stripOpen ? "1" : "0");
+    draw();
+  };
   function board3d() {
     if (world || worldFailed || !worldMod) return world;
     try {
@@ -491,22 +503,52 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   const toasts = []; // recent happenings, shown for a few seconds
   const TOAST_MS = 5000;
 
+  // Everyone at the table, each with their character's portrait. Tapping the bar
+  // switches between a compact row and a fuller card per player (remembered).
   function playerStrip(view, s) {
     const cur = view.setup ? view.setup.order[view.setup.i] : view.turn ? view.turn.player : -1;
-    return h("ul", { class: "pstrip" }, view.players.map((p, i) => h("li", {
+    const count = (x) => (Array.isArray(x) ? x.length : x || 0);
+    const face = (i) => {
+      const seat = s.seats[i] || {};
+      const src = portraitMod && portraitMod.portrait(seat.avatar, seat.highland);
+      return h("span", { class: "pface" }, src ? h("img", { src, alt: "" }) : null);
+    };
+    const awards = (p, i, words) => [
+      view.awards.road === i && h("span", { class: "paward", title: t("award.road") }, "🛤", words && " " + t("award.road")),
+      view.awards.army === i && h("span", { class: "paward", title: t("award.army") }, "⚔", words && " " + t("award.army")),
+      p.defender > 0 && h("span", { class: "paward", title: t("defender") }, "🛡" + (p.defender > 1 ? p.defender : ""), words && " " + t("defender")),
+    ];
+    const chip = (p, i) => h("li", {
       class: "pchip" + (i === cur ? " current" : "") + (i === s.you ? " me" : "") + (s.seats[i] && !s.seats[i].online ? " away" : ""),
       "data-p": i,
       style: "--pc:" + PLAYER_COLORS[i],
       title: p.name,
     },
-      h("span", { class: "pdot" }),
-      h("span", { class: "pname" }, p.name),
-      h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
-      h("span", { class: "pcards", title: t("cards", { n: p.cards }) }, String(p.cards)),
-      view.awards.road === i && h("span", { class: "paward", title: t("award.road") }, "🛤"),
-      view.awards.army === i && h("span", { class: "paward", title: t("award.army") }, "⚔"),
-      p.defender > 0 && h("span", { class: "paward", title: t("defender") }, "🛡" + (p.defender > 1 ? p.defender : "")),
-    )));
+      face(i),
+      stripOpen
+        ? h("div", { class: "pinfo" },
+          h("span", { class: "pname" }, p.name),
+          h("div", { class: "pstats" },
+            h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
+            h("span", { class: "pcards", title: t("cards", { n: p.cards }) }, String(p.cards)),
+            view.rules.knights
+              ? h("span", { class: "pmore", title: t("cards.progress") + ": " + count(p.progress) }, "📜 " + count(p.progress))
+              : h("span", { class: "pmore", title: t("cards.dev") + ": " + count(p.dev) }, "🃏 " + count(p.dev)),
+            !view.rules.knights && p.army > 0 && h("span", { class: "pmore", title: t("dev.knight") + ": " + p.army }, "⚔ " + p.army)),
+          h("div", { class: "pawards" }, awards(p, i, true)))
+        : [
+          h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
+          h("span", { class: "pcards", title: t("cards", { n: p.cards }) }, String(p.cards)),
+          awards(p, i, false),
+        ]);
+    const onKey = (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStrip(); }
+    };
+    return h("div", { class: "pstrip-wrap" + (stripOpen ? " open" : ""), role: "button", tabindex: 0, "aria-expanded": String(stripOpen),
+      "aria-label": t(stripOpen ? "players.less" : "players.more"), title: t(stripOpen ? "players.less" : "players.more"),
+      onclick: toggleStrip, onkeydown: onKey },
+      h("ul", { class: "pstrip" }, view.players.map(chip)),
+      h("span", { class: "pstrip-toggle", "aria-hidden": "true" }, stripOpen ? "▴" : "▾"));
   }
 
   function diceChips(view) {

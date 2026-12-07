@@ -221,6 +221,23 @@ body:has(.game) { overflow: hidden; overscroll-behavior: none; }
 .pcards { background: #efe6d6; border-radius: 6px; padding: 0 5px; font-size: 0.8rem; }
 .pcards::before { content: "🂠 "; }
 .paward { font-size: 0.85rem; }
+/* Tapping the bar opens a fuller card per player, with a bigger portrait. */
+.pstrip-wrap { display: flex; align-items: flex-start; gap: 4px; flex: 1 1 auto; min-width: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pstrip-wrap:focus-visible { outline: 3px solid var(--oat); outline-offset: 2px; border-radius: 14px; }
+.pstrip-toggle { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 6px; display: grid; place-items: center; border-radius: 50%;
+  background: rgba(255, 250, 240, 0.94); border: 2px solid #2b1d33; font-size: 0.7rem; line-height: 1; }
+.pface { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; overflow: hidden; border: 3px solid var(--pc);
+  background: radial-gradient(circle at 50% 35%, #fffaf0 0 45%, color-mix(in srgb, var(--pc) 35%, #fffaf0) 100%); }
+.pface img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.pinfo { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pstats, .pawards { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pawards:empty { display: none; }
+.pmore { background: #efe6d6; border-radius: 6px; padding: 0 5px; font-size: 0.8rem; white-space: nowrap; }
+.pstrip-wrap.open .pstrip { flex-wrap: wrap; overflow: visible; }
+.pstrip-wrap.open .pchip { flex: 1 1 150px; max-width: none; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 18px; }
+.pstrip-wrap.open .pface { width: 54px; height: 54px; }
+.pstrip-wrap.open .pname { font-weight: bold; font-size: 0.95rem; max-width: 12em; }
+.pstrip-wrap.open .paward { font-size: 0.75rem; white-space: nowrap; }
 .hud-top-right { display: flex; gap: 5px; align-items: flex-start; flex: 0 0 auto; }
 .icon-btn { width: 38px; height: 38px; padding: 0; display: grid; place-items: center; font-size: 1.1rem; color: #2b1d33; cursor: pointer; }
 .dice { display: flex; gap: 4px; padding: 3px; }
@@ -402,6 +419,9 @@ button.primary { --sett-band: 8px; }
 :root[data-theme="dark"] .pdot { border-color: #0d0a12; }
 :root[data-theme="dark"] .pvp { background: #6e2430; color: #fff8e6; }
 :root[data-theme="dark"] .pcards { background: #3a3048; color: var(--text); }
+:root[data-theme="dark"] .pmore { background: #3a3048; color: var(--text); }
+:root[data-theme="dark"] .pstrip-toggle { background: var(--panel); border-color: var(--edge); color: var(--gold); }
+:root[data-theme="dark"] .pface { background: radial-gradient(circle at 50% 35%, #4a3d5c 0 45%, color-mix(in srgb, var(--pc) 40%, #1e1828) 100%); }
 :root[data-theme="dark"] .tile { background: #2a2236; color: var(--text); border-color: #0d0a12; }
 :root[data-theme="dark"] .tile small { color: var(--muted); }
 :root[data-theme="dark"] .tile.empty { opacity: 0.5; }
