@@ -603,3 +603,5 @@ button.primary { --sett-band: 8px; }
 /* Sign in with Google (to pick up your game on another device): a slim row. */
 .account-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; }
 .account-row p { margin: 0; flex: 1 1 200px; }
+/* Already open at the last redraw (a tap on a counter, say): no slide or rise again. */
+.sheet.steady, .card-pop.steady, .card-pop.steady .card-big { animation: none; }

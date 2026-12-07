@@ -92,6 +92,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     return world;
   }
   let ui = { mode: null, panel: null, bag: {}, bag2: {}, zoom: 1, knight: null };
+  let lastSheet = null, lastCard = null; // what was open at the last redraw (see draw)
   const log = [];
 
   const act = (action) => {
@@ -798,25 +799,29 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       h("div", { class: "board-scroll" }, h("div", { class: "board-zoom", style: "width:" + ui.zoom * 100 + "%" }, renderBoard(view, { select: flatSel }))));
 
     // What slides up from the bottom: a question from the rules first, then whatever you opened.
-    let sheet = null, sheetTitle = null, closable = true;
+    let sheet = null, sheetTitle = null, closable = true, sheetKind = null;
     if (ui.sheet === "menu") {
+      sheetKind = "menu";
       sheet = menuSheet(view, s); // the menu opens any time, even while the island waits for a pick
       sheetTitle = t("menu");
     } else if (placing) {
       sheet = confirmSheet(view, me, placing.options, placing.free);
       sheetTitle = t("confirm.title");
+      sheetKind = "place:" + placing.id;
     } else if (confirmOpts) {
       sheet = confirmSheet(view, me, confirmOpts);
+      sheetKind = "confirm:" + ui.confirm;
       sheetTitle = confirmOpts.some((o) => !["knightMenu", "sail"].includes(o.what)) ? t("confirm.title") : t("confirm.here");
     } else if (!mode) {
-      if (p && p.panel) { sheet = p.panel; closable = false; }
-      else if (ui.panel) sheet = typeof ui.panel === "function" ? ui.panel() : ui.panel;
-      else if (ui.knight && myTurn) sheet = knightPanel(view, me);
-      else if (ui.sheet === "build" && myTurn && view.turn.rolled) { sheet = buildSheet(view, me); sheetTitle = t("build"); }
-      else if (ui.sheet === "trade" && myTurn && view.turn.rolled) { sheet = tradePanel(view, me); sheetTitle = t("trade"); }
+      if (p && p.panel) { sheet = p.panel; closable = false; sheetKind = "prompt:" + JSON.stringify(view.pending[0] || null); }
+      else if (ui.panel) { sheet = typeof ui.panel === "function" ? ui.panel() : ui.panel; sheetKind = "panel"; }
+      else if (ui.knight && myTurn) { sheet = knightPanel(view, me); sheetKind = "knight"; }
+      else if (ui.sheet === "build" && myTurn && view.turn.rolled) { sheet = buildSheet(view, me); sheetTitle = t("build"); sheetKind = "build"; }
+      else if (ui.sheet === "trade" && myTurn && view.turn.rolled) { sheet = tradePanel(view, me); sheetTitle = t("trade"); sheetKind = "trade"; }
     } else if (p && p.panel && !ui.mode) {
       sheet = p.panel; // e.g. "Skip" under a free-road pick
       closable = false;
+      sheetKind = "prompt:" + JSON.stringify(view.pending[0] || null);
     }
     const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, place: null, card: null, bag: {}, bag2: {}, bankGive: null });
 
@@ -844,6 +849,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       }
     }
 
+    // Every tap redraws the screen. A sheet (or raised card) that was already open stays put:
+    // it only slides up when it first opens, and keeps where it was scrolled to.
+    const sheetKey = sheet ? sheetKind || "sheet" : null;
+    const oldBody = root.querySelector(".sheet-body"), oldCard = root.querySelector(".card-big");
+    const scrolls = [oldBody ? oldBody.scrollTop : 0, oldCard ? oldCard.scrollTop : 0];
     const nowMs = Date.now();
     const recent = toasts.filter((x) => nowMs - x.at < TOAST_MS).slice(-3);
 
@@ -863,7 +873,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         h("li", { style: "animation-delay:" + -Math.round(nowMs - x.at) + "ms" }, x.text))),
       h("div", { class: "hud-bottom" },
         offerBits.length > 0 && h("div", { class: "offers" }, offerBits),
-        sheet && h("section", { class: "sheet", role: "dialog", "aria-label": sheetTitle || headline },
+        sheet && h("section", { class: "sheet" + (sheetKey === lastSheet ? " steady" : ""), role: "dialog", "aria-label": sheetTitle || headline },
           (sheetTitle || closable) && h("header", {}, h("h2", {}, sheetTitle || ""), closable && h("button", { class: "icon-btn", "aria-label": t("cancel"), onclick: closeSheet }, "✕")),
           h("div", { class: "sheet-body" }, sheet)),
         isPlayer && cardSlot(view, me),
@@ -873,7 +883,13 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
 
     const raised = isPlayer && ui.card != null && !(p && p.panel) ? cardPreview(view, me, ui.card) : null;
     if (!raised) ui.card = null;
+    const cardKey = raised ? ui.card : null;
+    if (raised && cardKey === lastCard) raised.classList.add("steady");
     root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud, raised));
+    if (sheetKey !== null && sheetKey === lastSheet) { const b = root.querySelector(".sheet-body"); if (b) b.scrollTop = scrolls[0]; }
+    if (cardKey !== null && cardKey === lastCard) { const c = root.querySelector(".card-big"); if (c) c.scrollTop = scrolls[1]; }
+    lastSheet = sheetKey;
+    lastCard = cardKey;
   }
 
   return {
