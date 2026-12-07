@@ -459,31 +459,49 @@ export function createAudio() {
       lfo.stop(t + 2.7);
       thump(t + 0.15, d, { vol: 0.25, from: 70, to: 35, dur: 0.9 }); // a low, cold thud as she arrives
     },
-    // The longships move one closer: a low horn.
+    // Tempest draws one step nearer: thunder rolling in the distance. (Still called
+    // longships(): the longships were the raiders before Tempest.)
     longships() {
       const d = fx(); if (!d) return;
       const t = ctx.currentTime;
-      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = "sawtooth";
-      o.frequency.setValueAtTime(hz(45), t);
-      o.frequency.linearRampToValueAtTime(hz(45) * 1.01, t + 1.2);
-      f.type = "lowpass"; f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(900, t + 0.6);
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.12, t + 0.3);
-      g.gain.setTargetAtTime(0, t + 0.9, 0.25);
-      o.connect(f).connect(g).connect(d);
-      o.start(t);
-      o.stop(t + 2);
+      const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = noiseBuf();
+      n.loop = true;
+      f.type = "lowpass"; f.Q.value = 0.5;
+      f.frequency.setValueAtTime(120, t);
+      f.frequency.linearRampToValueAtTime(320, t + 0.5);
+      f.frequency.linearRampToValueAtTime(90, t + 2.2);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.35);
+      for (const k of [0.7, 1.1, 1.5]) g.gain.linearRampToValueAtTime(0.12 + Math.random() * 0.1, t + k); // rolling
+      g.gain.linearRampToValueAtTime(0.0001, t + 2.4);
+      n.connect(f).connect(g).connect(d);
+      n.start(t);
+      n.stop(t + 2.5);
     },
-    // The longships land: war drums and a horn call.
+    // Tempest strikes: a crack of lightning, a great boom, and his roar under the thunder.
     attack() {
       const d = fx(); if (!d) return;
       const t = ctx.currentTime;
       duck(3.5);
-      [0, 0.45, 0.9, 1.15, 1.4].forEach((k, i) => thump(t + k, d, { vol: i < 3 ? 0.6 : 0.45, from: 110, to: 40, dur: 0.5 }));
-      for (let i = 0; i < 16; i++) burst(t + 1.6 + i * 0.035, d, { vol: 0.06 + i * 0.006, dur: 0.05, freq: 1600 });
-      SFX.longships();
-      setTimeout(() => SFX.longships(), 1700);
+      burst(t, d, { vol: 0.5, dur: 0.18, freq: 3200, q: 0.4, type: "highpass" }); // the crack
+      burst(t + 0.03, d, { vol: 0.3, dur: 0.3, freq: 1400, q: 0.5 });
+      thump(t + 0.05, d, { vol: 0.7, from: 90, to: 30, dur: 1.2 }); // the boom
+      // The roar: a rough, falling growl with a shudder in it.
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      const lfo = ctx.createOscillator(), depth = ctx.createGain();
+      o.type = "sawtooth"; o2.type = "square";
+      o.frequency.setValueAtTime(140, t + 0.35); o.frequency.exponentialRampToValueAtTime(62, t + 1.9);
+      o2.frequency.setValueAtTime(143, t + 0.35); o2.frequency.exponentialRampToValueAtTime(60, t + 1.9);
+      lfo.frequency.value = 23; depth.gain.value = 9;
+      lfo.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency);
+      lp.type = "lowpass"; lp.frequency.setValueAtTime(900, t + 0.35); lp.frequency.linearRampToValueAtTime(350, t + 1.9);
+      g.gain.setValueAtTime(0.0001, t + 0.35);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.55);
+      g.gain.linearRampToValueAtTime(0.0001, t + 2.0);
+      o.connect(lp); o2.connect(lp); lp.connect(g).connect(d);
+      for (const x of [o, o2, lfo]) { x.start(t + 0.35); x.stop(t + 2.1); }
+      setTimeout(() => SFX.longships(), 900); // and the thunder rolling away after
     },
     win() {
       const d = fx(); if (!d) return;

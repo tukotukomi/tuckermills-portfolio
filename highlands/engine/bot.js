@@ -161,7 +161,10 @@ function mainCandidates(s, p, rnd, turnSteps) {
     if (r.length) c.push([5, { type: "harbourOffer", to: q, res: pick(rnd, r) }]);
   }
   if (s.offer && s.offer.from === p) {
-    for (const [q, r] of Object.entries(s.offer.resp)) if (r !== "no") c.push([8, { type: "confirmTrade", with: +q }]);
+    // Take a plain yes, or a counter that doesn't ask more cards of us than it gives.
+    for (const [q, r] of Object.entries(s.offer.resp)) {
+      if (r === "yes" || (r !== "no" && sum(r.get) <= sum(r.give))) c.push([40, { type: "confirmTrade", with: +q }]); // someone answered: deal
+    }
     c.push([1, { type: "cancelOffer" }]);
   }
   if (has(pl, COST.tower) && left.tower > 0) addAll(12, legalSpots(s, p, "tower").map((v) => ({ type: "build", what: "tower", at: v })));
@@ -225,6 +228,8 @@ function mainCandidates(s, p, rnd, turnSteps) {
       const g = pick(rnd, cards);
       const w = pick(rnd, RES.filter((r) => r !== g));
       c.push([1, { type: "offer", give: { [g]: 1 }, get: { [w]: 1 } }]);
+      // Now and then, just ask for a card and let the others name their price.
+      c.push([0.5, { type: "offer", give: {}, get: { [w]: 1 } }]);
     }
   }
   c.push([2 + turnSteps, { type: "endTurn" }]);
@@ -314,8 +319,29 @@ export function candidates(s, p, rnd, turnSteps = 0) {
 export function respondToOffer(s, p, rnd) {
   const o = s.offer;
   if (!o || o.from === p || o.resp[p] !== undefined) return null;
-  if (has(s.players[p], o.get) && rnd() < 0.5) return { type: "respond", accept: true };
-  return { type: "respond", accept: false };
+  const pl = s.players[p], no = { type: "respond", accept: false };
+  const kinds = [...RES, ...(s.rules.knights ? COMM : [])];
+  // A request ("what will you take for these?"): if we have them, name a fair price,
+  // card for card, in things we'd like.
+  if (!sum(o.give)) {
+    if (!has(pl, o.get) || rnd() < 0.4) return no;
+    const want = kinds.filter((k) => !o.get[k] && RES.includes(k));
+    const get = {};
+    for (let i = 0; i < sum(o.get); i++) { const k = pick(rnd, want); get[k] = (get[k] || 0) + 1; }
+    return { type: "respond", counter: { give: o.get, get } };
+  }
+  // An offer with nothing asked ("what will you give for these?"): offer as many of our
+  // own cards, of other kinds.
+  if (!sum(o.get)) {
+    if (rnd() < 0.4) return no;
+    const spare = cardsOf(s, pl).filter((k) => !o.give[k]);
+    if (spare.length < sum(o.give)) return no;
+    const give = {};
+    for (let i = 0; i < sum(o.give); i++) { const k = spare.splice(Math.floor(rnd() * spare.length), 1)[0]; give[k] = (give[k] || 0) + 1; }
+    return { type: "respond", counter: { give, get: o.give } };
+  }
+  if (has(pl, o.get) && rnd() < 0.5) return { type: "respond", accept: true };
+  return no;
 }
 
 export function botStep(s, p, rnd, turnSteps = 0, onReject) {

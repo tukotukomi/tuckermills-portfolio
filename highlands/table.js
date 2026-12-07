@@ -53,7 +53,11 @@ function tNodes(key, vars) {
   return text.split(/@@(\w+)@@/).map((part, i) => (i % 2 ? vars[part] : part));
 }
 function bagText(bag) {
-  return Object.entries(bag || {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${cardName(k)}`).join(", ");
+  return Object.entries(bag || {}).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${cardName(k)}`).join(", ") || "?";
+}
+// Cards, or a "?" card where a side of an offer is left for the others to name.
+function askChips(bag) {
+  return sum(bag) ? chips(bag) : h("span", { class: "chips" }, h("span", { class: "chip ask-card", title: t("askCard") }, h("b", {}, "?")));
 }
 
 // The 3D island (world.js) loads in the background; the flat board shows until then,
@@ -103,6 +107,10 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     ui.bag2 = {};
     ui.knight = null;
     ui.bankGive = null;
+    ui.bankLots = 0;
+    ui.bankGet = {};
+    ui.cbag = {};
+    ui.bankPile = {};
     ui.sheet = null;
     ui.confirm = null;
     ui.place = null;
@@ -452,56 +460,125 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     }
   }
 
+  // A row of big card tiles: tap a tile to add one of that card (its icons stack up, with
+  // a count); the − under it takes one off. bag is ui[key]; limit(k) caps each kind; step
+  // is how many one tap adds (the bank's rate, say).
+  function stackPicker({ kinds, limit = () => 99, key, step = () => 1, label = null, onAdd = null, onSub = null }) {
+    const bag = ui[key] || {};
+    const set = (k, n) => setUI({ [key]: { ...bag, [k]: n } });
+    return h("div", { class: "stacks" }, kinds.map((k) => {
+      const n = bag[k] || 0, can = n + step(k) <= limit(k);
+      const shown = Math.max(1, Math.min(n, 5)); // up to five icons in the pile
+      const pile = h("span", { class: "pile" + (n ? " some" : "") },
+        Array.from({ length: shown }, (_, i) => { const ic = ricon(k); ic.style.setProperty("--i", String(i)); return ic; }));
+      return h("div", { class: "stack c-" + k },
+        h("button", { class: "tile", disabled: !can, "aria-label": "+ " + cardName(k),
+          onclick: () => (onAdd ? onAdd(k) : set(k, n + step(k))) },
+          pile, n > 0 && h("b", { class: "count" }, String(n)), label && h("small", { class: "rate" }, label(k))),
+        h("button", { class: "small minus", "aria-label": "− " + cardName(k), disabled: !n, onclick: () => (onSub ? onSub(k) : set(k, n - step(k))) }, "−"));
+    }));
+  }
+
   function tradePanel(view, me) {
+    const tab = ui.tradeTab === "bank" ? "bank" : "players";
+    const tabs = h("div", { class: "trade-tabs", role: "tablist" }, ["players", "bank"].map((k) =>
+      h("button", { class: "trade-tab" + (tab === k ? " on" : ""), role: "tab", "aria-selected": String(tab === k),
+        onclick: () => setUI({ tradeTab: k }) }, t(k === "players" ? "tradePlayers" : "tradeBank"))));
+    return h("div", { class: "trade" }, tabs, tab === "bank" ? bankTab(view, me) : playersTab(view, me));
+  }
+
+  // Trading with the other players: say what you'd give, what you want, or only one of
+  // the two (a "?" stands for the side they'll name).
+  function playersTab(view, me) {
+    const o = view.offer;
+    if (o && o.from === me) return offerStatus(view, me);
     const pl = view.players[me];
     const kinds = [...RES, ...(view.rules.knights ? COMM : [])];
-    // Bank: pick what to give (shows the rate), then what to get.
-    const give = ui.bankGive;
-    const rate = give ? bankRate(view, me, give) : 0;
     const have = (k) => (RES.includes(k) ? pl.res[k] : pl.comm[k]);
-    const bank = h("div", { class: "picker" }, h("p", { class: "ask" }, t("bank")),
-      h("div", { class: "row" }, kinds.map((k) => h("button", { class: "small c-" + k + (give === k ? " on" : ""), disabled: have(k) < bankRate(view, me, k),
-        onclick: () => setUI({ bankGive: k }) }, ricon(k), " " + t("rate", { n: bankRate(view, me, k) })))),
-      give && h("div", { class: "row" }, h("span", {}, t("get") + ":"), kinds.filter((k) => k !== give && (RES.includes(k) ? view.bank.res[k] : view.bank.comm[k]) > 0).map((k) =>
-        h("button", { class: "small c-" + k, onclick: () => act({ type: "bankTrade", give: { [give]: rate }, get: { [k]: 1 } }) }, ricon(k)))));
-    // Players: build an offer.
-    const o = view.offer;
-    let players;
-    if (o && o.from === me) {
-      players = offerStatus(view, me);
-    } else {
-      players = h("div", { class: "picker" }, h("p", { class: "ask" }, t("players")),
-        bagPicker({ title: t("give"), from: pl }),
-        bagPicker({ title: t("get"), kinds, key: "bag2" }),
-        h("button", { class: "primary", disabled: !sum(ui.bag) || !sum(ui.bag2), onclick: () => act({ type: "offer", give: clean(ui.bag), get: clean(ui.bag2) }) }, t("offer")));
-    }
-    return h("div", { class: "trade" }, bank, players);
+    const give = clean(ui.bag), get = clean(ui.bag2);
+    return h("div", { class: "picker" },
+      h("p", { class: "ask" }, t("give")),
+      stackPicker({ kinds: kinds.filter((k) => have(k) > 0 || ui.bag[k]), limit: have, key: "bag" }),
+      h("p", { class: "ask" }, t("want")),
+      stackPicker({ kinds, key: "bag2" }),
+      h("p", { class: "trade-line preview" }, askChips(give), " → ", askChips(get)),
+      (!sum(give) || !sum(get)) && h("p", { class: "hint" }, t("leaveEmpty")),
+      h("button", { class: "primary", disabled: !sum(give) && !sum(get), onclick: () => act({ type: "offer", give, get }) }, t("offer")));
+  }
+
+  // Trading with the bank: tap what you'll hand in (a lot at a time, at your rate), then
+  // tap what you want back, one card per lot.
+  function bankTab(view, me) {
+    const pl = view.players[me];
+    const kinds = [...RES, ...(view.rules.knights ? COMM : [])];
+    const have = (k) => (RES.includes(k) ? pl.res[k] : pl.comm[k]);
+    const inBank = (k) => (RES.includes(k) ? view.bank.res[k] : view.bank.comm[k]);
+    const g = ui.bankGive, rate = g ? bankRate(view, me, g) : 0, lots = g ? ui.bankLots || 0 : 0;
+    const got = ui.bankGet || {}, gotN = sum(got);
+    return h("div", { class: "picker" },
+      h("p", { class: "ask" }, t("give")),
+      stackPicker({ kinds, key: "bankPile",
+        limit: (k) => have(k), step: (k) => bankRate(view, me, k), label: (k) => t("rate", { n: bankRate(view, me, k) }),
+        onAdd: (k) => setUI(k === g ? { bankLots: lots + 1, bankPile: { [k]: (lots + 1) * rate } }
+          : { bankGive: k, bankLots: 1, bankGet: {}, bankPile: { [k]: bankRate(view, me, k) } }),
+        onSub: () => setUI(lots > 1 ? { bankLots: lots - 1, bankPile: { [g]: (lots - 1) * rate }, bankGet: gotN > lots - 1 ? {} : got }
+          : { bankGive: null, bankLots: 0, bankPile: {}, bankGet: {} }) }),
+      g && h("p", { class: "ask" }, t("getBack", { n: lots })),
+      g && stackPicker({ kinds: kinds.filter((k) => k !== g && inBank(k) > 0), key: "bankGet",
+        limit: (k) => Math.min(inBank(k), (got[k] || 0) + lots - gotN) }),
+      h("p", { class: "trade-line preview" }, askChips(g ? { [g]: lots * rate } : {}), " → ", askChips(got)),
+      h("button", { class: "primary", disabled: !g || !lots || gotN !== lots,
+        onclick: () => act({ type: "bankTrade", give: { [g]: lots * rate }, get: clean(got) }) }, t("trade")));
   }
 
   function offerStatus(view, me) {
     const o = view.offer;
-    return h("div", { class: "picker" }, h("p", { class: "ask trade-line" }, chips(o.give), " → ", chips(o.get)),
+    return h("div", { class: "picker" }, h("p", { class: "ask trade-line" }, askChips(o.give), " → ", askChips(o.get)),
         h("ul", { class: "replies" }, view.players.map((p, i) => i === me ? null : h("li", {}, p.name + ": ",
           o.resp[i] === "yes" ? h("button", { class: "small primary", onclick: () => act({ type: "confirmTrade", with: i }) }, t("tradeWith", { name: p.name }))
             : o.resp[i] && o.resp[i] !== "no" ? h("button", { class: "small primary", onclick: () => act({ type: "confirmTrade", with: i }) },
-              chips(o.resp[i].give), " → ", chips(o.resp[i].get))
+              chips(o.resp[i].get), " → ", chips(o.resp[i].give))
               : o.resp[i] === "no" ? t("declined") : "…"))),
         h("button", { class: "small", onclick: () => act({ type: "cancelOffer" }) }, t("withdraw")));
   }
 
-  // Offers made to me by the player whose turn it is.
+  // Offers made to me by the player whose turn it is. A one-sided offer asks me to name
+  // the other side: what I want for the cards they asked for, or what I'd give for theirs.
   function offerToMe(view, me) {
     const o = view.offer;
     if (!o || o.from === me || view.pending.length || me < 0) return null;
     const pl = view.players[me];
     const mine = o.resp[me];
-    const can = Object.entries(o.get).every(([k, n]) => (RES.includes(k) ? pl.res[k] : pl.comm[k]) >= n);
-    return h("div", { class: "offer-box" },
-      h("p", { class: "trade-line" }, tNodes("offerFrom", { name: view.players[o.from].name, give: chips(o.give), get: chips(o.get) })),
-      mine ? h("p", { class: "hint" }, mine === "no" ? t("declined") : t("accepted"))
-        : h("div", { class: "row" },
-          h("button", { class: "primary", disabled: !can, onclick: () => act({ type: "respond", accept: true }) }, t("accept")),
-          h("button", { onclick: () => act({ type: "respond", accept: false }) }, t("decline"))));
+    const kinds = [...RES, ...(view.rules.knights ? COMM : [])];
+    const have = (k) => (RES.includes(k) ? pl.res[k] : pl.comm[k]);
+    const can = Object.entries(o.get).every(([k, n]) => have(k) >= n);
+    const name = view.players[o.from].name;
+    const request = !sum(o.give), open = !sum(o.get);
+    const okey = JSON.stringify([o.from, o.give, o.get]);
+    if (ui.cbagFor !== okey) { ui.cbagFor = okey; ui.cbag = {}; } // a new offer: start afresh
+    const line = h("p", { class: "trade-line" }, tNodes(request ? "requestFrom" : open ? "openOfferFrom" : "offerFrom",
+      { name, give: askChips(o.give), get: askChips(o.get) }));
+    if (mine) {
+      return h("div", { class: "offer-box" }, line, h("p", { class: "hint trade-line" },
+        mine === "no" ? t("declined") : mine === "yes" ? t("accepted") : tNodes("yourCounter", { give: chips(mine.give), get: chips(mine.get) })));
+    }
+    if (!request && !open) {
+      return h("div", { class: "offer-box" }, line, h("div", { class: "row" },
+        h("button", { class: "primary", disabled: !can, onclick: () => act({ type: "respond", accept: true }) }, t("accept")),
+        h("button", { onclick: () => act({ type: "respond", accept: false }) }, t("decline"))));
+    }
+    // Name the missing side.
+    const c = clean(ui.cbag || {});
+    const counter = request ? { give: o.get, get: c } : { give: c, get: o.give };
+    return h("div", { class: "offer-box" }, line,
+      request && !can ? h("p", { class: "hint" }, t("cantMeet"))
+        : [h("p", { class: "ask" }, t(request ? "askInReturn" : "offerInReturn")),
+          stackPicker(request ? { kinds: kinds.filter((k) => !o.get[k]), key: "cbag" }
+            : { kinds: kinds.filter((k) => !o.give[k] && (have(k) > 0 || ui.cbag?.[k])), limit: have, key: "cbag" }),
+          h("p", { class: "trade-line preview" }, chips(counter.give), " → ", askChips(counter.get))],
+      h("div", { class: "row" },
+        !(request && !can) && h("button", { class: "primary", disabled: !sum(c), onclick: () => act({ type: "respond", counter }) }, t("sendCounter")),
+        h("button", { onclick: () => act({ type: "respond", accept: false }) }, t("decline"))));
   }
 
   // ---------- heads-up display: everything lives on top of the island ----------
@@ -561,7 +638,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (!d) return null;
     return h("div", { class: "dice", title: t("ev.roll", { name: view.players[view.turn.player].name, total: d.total }) },
       h("span", { class: "die red" }, String(d.red)), h("span", { class: "die yellow" }, String(d.yellow)),
-      d.event && h("span", { class: "die event e-" + d.event, title: d.event === "ship" ? t("longships") : t("track." + d.event) }, d.event === "ship" ? "⛵" : t("track." + d.event).slice(0, 1)));
+      d.event && h("span", { class: "die event e-" + d.event, title: d.event === "ship" ? t("longships") : t("track." + d.event) }, d.event === "ship" ? "⚡" : t("track." + d.event).slice(0, 1)));
   }
 
   function longshipBar(view) {
@@ -569,9 +646,9 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const towers = Object.values(view.pieces.v).filter((b) => b.kind === "tower").length;
     const knights = Object.values(view.pieces.k).filter((k) => k.active).reduce((a, k) => a + k.level, 0);
     return h("div", { class: "longships", title: t("strength", { a: towers, b: knights }) },
-      h("span", { class: "ls-label" }, "⛵"),
+      h("span", { class: "ls-label", title: t("longshipsAt", { n: view.barbarian.pos }) }, "🐉"),
       h("span", { class: "track-bar" }, Array.from({ length: 7 }, (_, i) => h("i", { class: i < view.barbarian.pos ? "on" : "" }))),
-      h("span", { class: "ls-str" }, h("b", {}, String(towers)), " 🏰 · ", h("b", {}, String(knights)), " ⚔"));
+      h("span", { class: "ls-str" }, h("b", {}, String(towers)), " 🏰 · ", h("b", {}, String(knights)), " 🔮"));
   }
 
   function handTiles(view, pl) {
@@ -846,7 +923,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       closable = false;
       sheetKind = "prompt:" + JSON.stringify(view.pending[0] || null);
     }
-    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, place: null, card: null, bag: {}, bag2: {}, bankGive: null });
+    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, place: null, card: null, bag: {}, bag2: {}, bankGive: null, bankLots: 0, bankGet: {}, bankPile: {} });
 
     // Offers: yours waiting for replies, or someone's offer to you.
     const offerBits = [];
@@ -919,7 +996,17 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     update(next) {
       const key = (v) => JSON.stringify([v.turn && v.turn.n, v.turn && v.turn.rolled, v.pending, v.setup, v.winner]);
       const changed = !snap || key(next.view) !== key(snap.view);
+      const prevView = snap && snap.view;
       snap = next;
+      // Tempest on the 3D board: he passes over when he comes (the wards that were charged
+      // fire at him if they held), and breaks each tower lost. Told before the redraw, so a
+      // struck tower is still standing when he arrives.
+      if (world) for (const e of next.events || []) {
+        if (e.t === "attack") {
+          const wards = prevView ? Object.entries(prevView.pieces.k || {}).filter(([, k]) => k.active).map(([at, k]) => ({ at, level: k.level })) : [];
+          world.tempestPass(wards, e.defense >= e.strength);
+        } else if (e.t === "cityLost") world.strike(e.at, e.p);
+      }
       for (const e of next.events || []) {
         const line = eventLine(e, next.view);
         if (line) {

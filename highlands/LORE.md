@@ -20,8 +20,8 @@ names below (from the language files).
 | **Crofts** (settlements) | Small Highland holdings; blackhouses with dry-stone walls and turf-and-thatch roofs. |
 | **Drove roads** (roads) | Cattle were walked along drove roads to the great trysts (fairs) at Crieff and later Falkirk. |
 | **Birlinns** (ships) | The birlinn, a Hebridean oar-and-sail galley descended from the Viking longship, ruled West Highland waters for about four centuries, into the 1600s. The Lords of the Isles kept the largest fleet in the Hebrides, and birlinns carried Highland fighters across to Ireland. |
-| **Kern → Redshank → Galloglass** (knight levels) | *Kern*: Irish light foot soldiers. *Redshanks*: Highland mercenaries hired for Irish wars (the name is said to come from their bare legs). *Galloglass* (*gallóglaigh*, "foreign warriors"): elite heavily armed fighters from the Hebrides (*Innse Gall*) who served Irish lords from about the mid-1200s. |
-| **The Longships** (the barbarians) | Norse raids on the Hebrides and Ireland, starting with Iona in 795. The raiders' fleet sails up the track until it lands. |
+| **Mana Torch → Mana Totem → Mana Turret** (knight levels; together, the *mana wards*) | Our own: a staff with a flame of mana, a carved stone pillar with an orb, a little round turret with a great orb floating over it. Charged (activated), they blast Tempest away with beams of mana; they also drive off Gloom. (Before these, the knights were Kern, Redshank and Galloglass, after Irish and Highland soldiers.) |
+| **Tempest** (the barbarians) | Our own: a lightning dragon, male, a beast of jagged storm-rock plates like stones flung by a gale, lightning glowing in the cracks and in his eyes. He draws nearer up the track; when he comes, if the mana wards aren't strong enough, each losing player picks a tower and he breathes lightning on it and breaks it. He breathes his lightning; he never calls it down from the sky. Menacing, never cute. (Before Tempest the barbarians were the Norse longships.) |
 | **The Black Birlinn** (the pirate) | A rogue galley of the Isles. |
 | **Crossing to Ulster** (sea map) | From 1609 the Plantation of Ulster settled Lowland Scots, many of them Presbyterian, in the north of Ireland. Kintyre lies only about 20 km from Antrim. |
 | **Over the Western Ocean** (sea map) | Between the 1680s and 1815 at least 100,000 Ulster Scots sailed for America, landing mostly at Pennsylvania and moving into the Appalachian back country. |
@@ -47,10 +47,10 @@ names below (from the language files).
 | `sea` | Sea | — | — |
 
 ### Pieces
-Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Kern / Redshank / Galloglass (knights) · Gloom · the Black Birlinn · the Chapman (the merchant: a travelling Scots pedlar)
+Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Mana Torch / Mana Totem / Mana Turret (the mana wards, i.e. knights) · Gloom · the Black Birlinn · the Chapman (the merchant: a travelling Scots pedlar)
 
 ### Awards
-Longest Drove (longest road/route, 2 VP) · Brightest Light (largest army: most Clerics played, 2 VP) · Shield of the Glens (beating off the longships, 1 VP each) · Seat of Learning / Merchant Burgh / Clan Seat (the three metropolis awards, +2 VP each)
+Longest Drove (longest road/route, 2 VP) · Brightest Light (largest army: most Clerics played, 2 VP) · Shield of the Glens (beating off Tempest, 1 VP each) · Seat of Learning / Merchant Burgh / Clan Seat (the three metropolis awards, +2 VP each)
 
 ### Lore cards (development deck: base and sea rules)
 | Code | Name | Effect |
@@ -92,9 +92,9 @@ wording are ours. Code key in brackets.
 **Clan (Council & Clan), 18 cards**
 | Name | Key | × | Effect |
 |---|---|---|---|
-| Gloomfall | `robberAll` | 2 | Move Gloom (only after the longships first land); take 1 card from each player beside her |
+| Gloomfall | `robberAll` | 2 | Move Gloom (only after Tempest first strikes); take 1 card from each player beside her |
 | The Covenant | `vpClan` | 1 | 1 VP, shown at once |
-| Turncoat | `deserter` | 2 | An opponent removes a knight of their choice; you may place one of the same rank and state (a kern if you have none of that rank; a galloglass needs no Fortress here) |
+| Turncoat | `deserter` | 2 | An opponent removes a mana ward of their choice; you may place one of the same rank and state (a Mana Torch if you have none of that rank; a Mana Turret needs no Fortress here) |
 | Sheriff's Writ | `removeRoad` | 2 | Remove any open road/birlinn; if it was yours you may rebuild it elsewhere free |
 | Feud | `intrigue` | 2 | Push out an opponent's knight standing on your road/birlinn line, without a knight of your own |
 | Fire-Raising | `saboteur` | 2 | Each player with at least your VP discards half their cards |
@@ -112,7 +112,7 @@ cards go under their deck.
 |---|---|---|---|
 | 1 | Parish School | Market Cross | Muster Ground |
 | 2 | Kirk Library | Tweed Hall | Clan Hall |
-| 3 | Printing House — *Mill Lade*: if a roll gives you nothing, take 1 resource | Merchant Guild — *commodities trade 2:1* | Fortress — *Galloglass allowed* |
+| 3 | Printing House — *Mill Lade*: if a roll gives you nothing, take 1 resource | Merchant Guild — *commodities trade 2:1* | Fortress — *Mana Turret allowed* |
 | 4 | University (metropolis) | Royal Burgh (metropolis) | Council of the Isles (metropolis; Finlaggan was the Lordship's seat) |
 | 5 | Enlightenment | Tolbooth Exchange | High Seat |
 
@@ -122,7 +122,7 @@ cards go under their deck.
 - Characters (player portraits): a drover with collie, a crofter woman at the quern, a piper, a galloglass with an axe, a Hebridean birlinn steersman, an Ulster linen weaver, a Presbyterian minister, a herring girl.
 - Clerics: hooded, face hidden in shadow; robe and hood patterned all over in blue and white with sun and mana pictures (straight-rayed suns, mana orbs, drops, waves). The hood is blue, never plain white, so they can never be mistaken for the KKK. No writing and no runes: real runes are letters, and several (algiz, sowilo, tiwaz) are used as extremist symbols. Suns keep straight rays, never bent or hooked. They hold their lantern out low before them.
 - Gloom: a hooded woman's shade, see-through, edges lit crimson, red eyes, gown trailing into wisps; in a drifting red-and-purple mist over her whole tile (glowing faintly at night). Not too frightening: ominous, not gory.
-- Longships: dragon prows, striped sails, coming over a grey sea; the track ends at a beach with a burning beacon.
+- Tempest: see the table above. Mana wards: pale well-stone and mana blue, a band of the owner's colour; lit when charged, dull grey when not.
 - Birlinns: single square sail, high stem and stern posts, oars; the Black Birlinn has a black sail.
 
 ## Music

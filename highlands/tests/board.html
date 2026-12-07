@@ -61,7 +61,7 @@
       show();
     };
     show();
-    Object.assign(window, { world, show, build });
+    Object.assign(window, { world, show, build, game: s }); // game: the state, for poking at (e.g. a tower lost to Tempest)
   </script>
 </body>
 </html>

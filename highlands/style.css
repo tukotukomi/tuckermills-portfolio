@@ -633,3 +633,33 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
       rgb(var(--cd) / 0.5) calc(var(--sett-band) * 3.3) calc(var(--sett-band) * 3.38),
       transparent calc(var(--sett-band) * 3.38) calc(var(--sett-band) * 4));
 }
+
+/* ----- trading: player and bank tabs; big card tiles you tap to stack ----- */
+.trade-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(43, 29, 51, 0.12); }
+.trade-tab { flex: 1; box-shadow: none; background: transparent; padding: 8px 10px; border-radius: 9px; font-size: 1rem; }
+.trade-tab.on { background: var(--oat); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15); }
+:root[data-theme="dark"] .trade-tabs { background: rgba(0, 0, 0, 0.28); }
+:root[data-theme="dark"] .trade-tab.on { background: var(--panel-2); color: var(--text); }
+.stacks { display: flex; flex-wrap: wrap; gap: 8px; }
+.stack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.stack .tile { position: relative; width: 64px; height: 72px; padding: 0; display: grid; place-items: center; border-radius: 12px; touch-action: manipulation; }
+.stack .pile { position: relative; width: 44px; height: 44px; }
+.stack .pile .ricon { position: absolute; left: 0; top: 0; width: 44px; height: 44px;
+  transform: translate(calc(var(--i) * 3px), calc(var(--i) * -4px)); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3)); }
+.stack .pile:not(.some) { opacity: 0.55; }
+.stack .count { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 99px;
+  background: var(--heather, #5a3a6a); color: #fff; font-size: 0.85rem; line-height: 22px; text-align: center; }
+.stack .rate { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 0.72rem; opacity: 0.8; }
+.stack .minus { width: 40px; min-height: 30px; padding: 0; font-size: 1.1rem; }
+.stack .minus:disabled { visibility: hidden; }
+.preview { font-size: 1rem; }
+.preview .chip .ricon { width: 24px; height: 24px; }
+.chip.ask-card { justify-content: center; min-width: 22px; height: 28px; padding: 0 6px; border-radius: 5px;
+  border: 2px dashed currentColor; background: transparent; font-size: 1rem; }
+.offer-box .stacks { margin: 4px 0; }
+.trade-tab.on, :root[data-theme="dark"] .trade-tab.on { background: var(--gold, #d6b254); color: #231c1a; font-weight: bold; }
+.replies li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.replies li button { display: inline-flex; align-items: center; gap: 6px; }
+.replies li button .chips { flex-wrap: nowrap; }
+.stack .tile:has(.rate) { padding-bottom: 14px; }
+.stack .rate { font-weight: bold; }

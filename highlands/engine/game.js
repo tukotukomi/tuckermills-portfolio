@@ -931,10 +931,14 @@ H.bankTrade = (s, p, { give, get }) => {
   ev({ t: "bankTrade", p, give, get });
 };
 
+// An offer may leave one side empty: "I'd like 2 wool, what will you take?" (a request)
+// or "I've 2 wool to trade, what will you give?" Nobody can accept a one-sided offer as
+// it stands (that would be a gift): the others answer with a counter naming both sides.
 H.offer = (s, p, { give, get }) => {
   mainGate(s, p);
-  checkBag(s, give);
-  checkBag(s, get);
+  checkBag(s, give, { allowEmpty: true });
+  checkBag(s, get, { allowEmpty: true });
+  need(sum(give) + sum(get) > 0, "Choose what to trade");
   need(!Object.keys(give).some((k) => give[k] && get[k]), "Can't give and get the same card");
   need(has(s.players[p], give), "You don't have those cards");
   s.offer = { from: p, give, get, resp: {} };
@@ -943,11 +947,13 @@ H.offer = (s, p, { give, get }) => {
 H.respond = (s, p, { accept, counter }) => {
   need(s.offer && s.offer.from !== p && !s.pending.length, "No offer to answer");
   if (counter) {
-    checkBag(s, counter.give);
+    checkBag(s, counter.give); // a counter names both sides: no gifts
     checkBag(s, counter.get);
+    need(!Object.keys(counter.give).some((k) => counter.give[k] && counter.get[k]), "Can't give and get the same card");
     need(has(s.players[p], counter.give), "You don't have those cards");
     s.offer.resp[p] = { give: counter.give, get: counter.get };
   } else if (accept) {
+    need(sum(s.offer.give) > 0 && sum(s.offer.get) > 0, "Say what you'd trade for it");
     need(has(s.players[p], s.offer.get), "You don't have those cards");
     s.offer.resp[p] = "yes";
   } else s.offer.resp[p] = "no";

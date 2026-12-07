@@ -464,19 +464,43 @@ function shipModel(owner, black = false) {
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.017, 0.014, 0.16, i * 0.095, 0.065, s * 0.135, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
   });
 }
+// The mana wards (the knights): what keeps Tempest off. 1 a Mana Torch (a staff with a
+// flame of mana), 2 a Mana Totem (a carved stone pillar with an orb), 3 a Mana Turret (a
+// little round turret with a great orb floating over it, amethyst at its foot). All on a
+// disc in the owner's colour; charged (active) their mana shines, uncharged it's dull and
+// the disc is grey. WARD_ORB: how high each one's orb is (for its glow at night).
+const WARD_ORB = [0, 0.4, 0.46, 0.58];
 function knightModel(owner, level, active) {
   return model(`knight${owner}${level}${active ? "a" : ""}`, (v) => {
     const col = pc(owner);
-    const s = 0.8 + level * 0.12;
+    const orb = active ? MANA_POOL : 0x5a6478, orb2 = active ? MANA_DEEP : 0x46505f;
     v.cyl(0.14, 0.15, 0.035, 0, 0.018, 0, active ? col : 0x9a96a8); // base
-    v.cap(0.05 * s, 0.1 * s, 0, 0.14 * s, 0, col); // tunic
-    v.ball(0.045 * s, 0.045 * s, 0.045 * s, 0, 0.27 * s, 0, 0xf2c8a0); // head
-    v.ball(0.05 * s, 0.03 * s, 0.05 * s, 0, 0.3 * s, 0, 0x8a8698); // steel bonnet
-    if (level >= 2) v.ball(0.05 * s, 0.07 * s, 0.015, 0.06 * s, 0.15 * s, 0.03, 0xe8c45c, 0, 0.6, 0); // targe
-    if (level >= 3) v.cap(0.056 * s, 0.06 * s, 0, 0.16 * s, 0, 0x8a8698); // mail coat
-    const lean = active ? 0 : 1.2; // a resting knight lays the weapon down
-    v.cyl(0.008, 0.008, 0.4 * s, -0.07 * s, 0.2 * s, 0, 0x6b4a2a, 0, 0, lean);
-    v.cone(0.018, 0.05, -0.07 * s - (active ? 0 : 0.18 * s), (active ? 0.42 : 0.28) * s, 0, level >= 3 ? 0x8a8698 : 0xc9c5d4, 0, 0, lean);
+    if (level === 1) {
+      v.cyl(0.014, 0.018, 0.3, 0, 0.18, 0, 0x6b4a2a); // the staff
+      v.rbox(0.04, 0.03, 0.04, 0, 0.3, 0, col, 0.01); // a band in the owner's colour
+      v.cyl(0.05, 0.022, 0.05, 0, 0.35, 0, WELL_STONE); // the cup
+      v.ball(0.04, 0.05, 0.04, 0, WARD_ORB[1], 0, orb); // the flame
+      v.cone(0.025, 0.06, 0, WARD_ORB[1] + 0.06, 0, orb2);
+    } else if (level === 2) {
+      for (const [y, w, c] of [[0.07, 0.1, WELL_STONE], [0.16, 0.085, shade(WELL_STONE, 0.9)], [0.25, 0.075, WELL_STONE]])
+        v.rbox(w, 0.085, w, 0, y, 0, c, 0.015, 0, 0.4, 0); // carved blocks
+      v.rbox(0.09, 0.025, 0.09, 0, 0.2, 0, col, 0.008, 0, 0.4, 0); // a band in the owner's colour
+      for (const s of [-1, 1]) v.ball(0.012, 0.012, 0.006, s * 0.022, 0.26, 0.04, orb); // a carved face, its eyes lit
+      v.cyl(0.05, 0.035, 0.04, 0, 0.32, 0, WELL_STONE); // the bowl
+      v.ball(0.065, 0.065, 0.065, 0, WARD_ORB[2], 0, orb); // the orb
+    } else {
+      v.cyl(0.11, 0.125, 0.3, 0, 0.17, 0, WELL_STONE); // the turret
+      v.cyl(0.128, 0.128, 0.04, 0, 0.05, 0, TOWER_FOOT); // on a dark footing
+      v.rbox(0.26, 0.035, 0.26, 0, 0.28, 0, col, 0.012); // a band in the owner's colour
+      for (let i = 0; i < 6; i++) { // crenels
+        const a = (i / 6) * Math.PI * 2;
+        v.rbox(0.05, 0.05, 0.04, Math.cos(a) * 0.1, 0.34, Math.sin(a) * 0.1, WELL_STONE, 0.01, 0, -a, 0);
+      }
+      v.rbox(0.03, 0.06, 0.02, 0, 0.17, 0.12, orb, 0.01); // a slit, lit within
+      for (const [x, z, t] of [[0.12, 0.08, 0.3], [-0.1, 0.11, -0.4]]) v.crystal(0.02, 0.09, x, 0.03, z, AME, AME_TIP, t, 0, -t); // amethyst at its foot
+      v.ball(0.085, 0.085, 0.085, 0, WARD_ORB[3], 0, orb); // the great orb, floating
+      v.ball(0.05, 0.012, 0.05, 0, 0.38, 0, orb2); // its light pooled on the roof
+    }
   });
 }
 function chapmanModel(owner) {
@@ -1477,6 +1501,292 @@ export function createWorld() {
     gloomFig.position.set(s * 0.3 + c * 0.38, TOP + 0.06 + Math.sin(tt * 1.3) * 0.035, c * 0.3 - s * 0.38);
     gloomFig.rotation.set(0, cam.yaw + Math.sin(tt * 0.6) * 0.15, Math.sin(tt * 0.9) * 0.04);
   }
+  // ----- Tempest (the barbarians): a lightning dragon -----
+  // He comes when his track fills. If the mana wards are strong enough they blast him
+  // away (tempestPass); if not, each player who must lose a tower picks one, and he flies
+  // to it and breaks it with lightning he breathes (strike). Until his bolt lands the tower is still
+  // drawn standing (held), so you see it fall: a flash, the bolt, stones flying and smoke,
+  // then the croft (or bare ground) the rules left. All cheap: one dragon, made once.
+  // Tempest himself: a beast of jagged storm-rock, his hide in sharp plates like stones
+  // torn up and flung by a gale, lightning glowing in the cracks between them and in his
+  // eyes. Every piece is a flat-faced shard (no round toy shapes), so he reads as hard and
+  // dangerous at any size.
+  const ROCK_A = 0x262833, ROCK_B = 0x343846, ROCK_C = 0x4a5064, TEMPEST_SPARK = 0x9fe8ff;
+  const SHARD = (() => { const g = new THREE.OctahedronGeometry(1, 0).toNonIndexed(); g.computeVertexNormals(); return g; })();
+  const shard = (v, w, h, d, x, y, z, col, ax = 0, ay = 0, az = 0) => v.add(SHARD, col, x, y, z, ax, ay, az, w, h, d);
+  const tempest = new THREE.Group();
+  tempest.visible = false;
+  scene.add(tempest);
+  const tempestWings = [];
+  const tempestGlow = []; // points along him that shine: eyes, cracks, the jaw
+  {
+    const v = new VB(0.6), r = seeded("tempest");
+    const rock = () => [ROCK_A, ROCK_B, ROCK_C][Math.floor(r() * 3)];
+    // The body: a sinuous chain of overlapping plates, head toward +x, tapering to the tail.
+    for (let i = 0; i < 12; i++) {
+      const u = i / 11, x = 0.45 - u * 1.6, y = Math.sin(u * 5) * 0.09, rad = 0.15 * (1 - u * 0.8) + 0.025;
+      shard(v, rad * 1.5, rad, rad * 1.05, x, y, 0, rock(), r() * 0.4, r() * 0.6, r() * 0.4); // the core
+      for (const side of [-1, 1]) shard(v, rad * 0.9, rad * 0.5, rad * 0.5, x + (r() - 0.5) * 0.05, y + rad * 0.2, side * rad * 0.75, rock(), side * 0.7, r(), r() * 0.5); // side plates, jutting
+      shard(v, rad * 0.25, rad * (1.3 + r() * 0.6), rad * 0.18, x, y + rad * 1.1, 0, rock(), 0, 0, -0.35); // a spine, raked back
+      if (i % 2 === 0 && i < 10) tempestGlow.push([x, y - rad * 0.3, 0, 0.12 + rad * 0.6, 0]); // lightning in the cracks of his belly
+    }
+    shard(v, 0.32, 0.05, 0.05, -1.28, 0.03, 0, ROCK_C, 0, 0, -0.1); // the tail's blade
+    shard(v, 0.12, 0.03, 0.08, -1.2, 0.05, 0, ROCK_B, 0.5, 0, 0.6);
+    // The head: a wedge of rock, a jaw hung open, jagged teeth, horns swept back.
+    shard(v, 0.2, 0.11, 0.12, 0.66, 0.1, 0, ROCK_B, 0, 0, -0.08); // skull
+    shard(v, 0.2, 0.06, 0.09, 0.86, 0.12, 0, ROCK_A, 0, 0, 0.05); // upper jaw
+    shard(v, 0.18, 0.045, 0.08, 0.83, 0.01, 0, ROCK_C, 0, 0, -0.35); // lower jaw, open
+    for (const z of [-1, 1]) {
+      shard(v, 0.03, 0.2, 0.025, 0.55, 0.26, z * 0.07, ROCK_C, z * 0.35, 0, 1.0); // horns
+      shard(v, 0.02, 0.13, 0.02, 0.62, 0.22, z * 0.1, ROCK_B, z * 0.6, 0, 1.2);
+      shard(v, 0.05, 0.03, 0.02, 0.74, 0.2, z * 0.06, ROCK_A, 0, 0, -0.5); // a heavy brow over each eye
+      for (let k = 0; k < 3; k++) shard(v, 0.008, 0.025, 0.008, 0.8 + k * 0.04, 0.075, z * 0.05, 0xe8e4f4, 0, 0, 0.3); // fangs
+      shard(v, 0.03, 0.14, 0.03, 0.25, -0.14, z * 0.1, ROCK_B, z * 0.4, 0, 0.5); // fore legs, talons out
+      shard(v, 0.03, 0.15, 0.03, -0.38, -0.12, z * 0.08, ROCK_B, z * 0.4, 0, -0.5); // hind legs
+      tempestGlow.push([0.77, 0.165, z * 0.06, 0.13, 1]); // eyes
+    }
+    tempestGlow.push([0.83, 0.065, 0, 0.16, 1]); // the lightning in his throat
+    tempest.add(new THREE.Mesh(v.geometry(), pieceMat));
+    // Wings: long bones of rock with ragged shard membranes, each its own mesh to beat.
+    for (const side of [1, -1]) {
+      const w = new VB(0.6);
+      for (let k = 0; k < 4; k++) {
+        const len = 0.95 - k * 0.14, back = -k * 0.16;
+        shard(w, 0.025, 0.025, len * 0.5, back * 0.5, 0.02, side * len * 0.5, ROCK_C, 0, -side * k * 0.18, 0); // bone
+        shard(w, 0.06, 0.04, 0.04, back, 0.03, side * len, ROCK_A, 0, 0, 0); // a claw at its tip
+        shard(w, 0.14, 0.012, len * 0.42, back - 0.1, 0, side * len * 0.5, k % 2 ? ROCK_A : ROCK_B, 0, -side * k * 0.18, 0); // torn membrane
+      }
+      const m = new THREE.Mesh(w.geometry(), pieceMat);
+      m.position.set(0.3, 0.1, side * 0.08);
+      m.userData.side = side;
+      tempest.add(m);
+      tempestWings.push(m);
+    }
+    // The glow: one small point cloud riding with him (eyes white-hot, cracks storm blue).
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(tempestGlow.flatMap((p) => p.slice(0, 3)), 3));
+    g.setAttribute("aSize", new THREE.Float32BufferAttribute(tempestGlow.map((p) => p[3]), 1));
+    g.setAttribute("aHot", new THREE.Float32BufferAttribute(tempestGlow.map((p) => p[4]), 1));
+    const glow = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: lifeTime, uScale: lifeScale },
+      vertexShader: `
+        uniform float uTime, uScale;
+        attribute float aSize, aHot;
+        varying float vHot, vA;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float flick = 0.75 + 0.25 * sin(uTime * 17.0 + position.x * 30.0) * sin(uTime * 7.0 + position.x * 11.0);
+          gl_PointSize = aSize * 1.1 * uScale * (aHot > 0.5 ? 1.0 : flick) / -mv.z;
+          vHot = aHot; vA = aHot > 0.5 ? 1.0 : flick;
+        }`,
+      fragmentShader: `
+        varying float vHot, vA;
+        void main() {
+          float r = length(gl_PointCoord - 0.5), core = smoothstep(0.5, 0.0, r);
+          vec3 col = mix(vec3(0.35, 0.75, 1.0), vec3(1.0), core * core * (0.4 + vHot * 0.6));
+          float a = (core * 0.6 + core * core) * vA;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(col, a);
+        }`,
+      transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    }));
+    glow.frustumCulled = false;
+    glow.layers.set(GLOW_LAYER);
+    glow.renderOrder = 26;
+    tempest.add(glow);
+    tempest.scale.setScalar(1.25);
+  }
+  // A lightning bolt: a jagged chain of thin glowing rods, made fresh each flicker.
+  const boltMat = new THREE.MeshBasicMaterial({ color: 0xeaf8ff, fog: false });
+  const boltBlue = new THREE.MeshBasicMaterial({ color: 0x5cc4f0, fog: false });
+  const _ba = new THREE.Vector3(), _bb = new THREE.Vector3(), _up3 = new THREE.Vector3(0, 1, 0);
+  function makeBolt(from, to, mat, width = 0.025) {
+    const pts = [from.clone()], n = 9;
+    for (let i = 1; i < n; i++) {
+      const p = from.clone().lerp(to, i / n);
+      const j = 0.18 * Math.sin((i / n) * Math.PI);
+      p.x += (Math.random() - 0.5) * j; p.y += (Math.random() - 0.5) * j * 0.6; p.z += (Math.random() - 0.5) * j;
+      pts.push(p);
+    }
+    pts.push(to.clone());
+    const g = new THREE.Group();
+    for (let i = 0; i < pts.length - 1; i++) {
+      _ba.copy(pts[i]); _bb.copy(pts[i + 1]);
+      const len = _ba.distanceTo(_bb);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(width, width, len, 5), mat);
+      rod.position.copy(_ba).add(_bb).multiplyScalar(0.5);
+      rod.quaternion.setFromUnitVectors(_up3, _bb.clone().sub(_ba).normalize());
+      g.add(rod);
+    }
+    g.traverse((o) => { o.layers.set(GLOW_LAYER); o.renderOrder = 40; });
+    scene.add(g);
+    return g;
+  }
+  const dropBolt = (g) => { if (!g) return; scene.remove(g); g.traverse((o) => o.geometry && o.geometry.dispose()); };
+  // A white flash over the whole picture, for the strike.
+  const flashEl = document.createElement("div");
+  flashEl.style.cssText = "position:absolute;inset:0;pointer-events:none;background:#eef6ff;opacity:0;transition:opacity 0.35s ease-out";
+  // Soft round puffs for smoke and the glow where the bolt lands.
+  const puffTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    const g = cv.getContext("2d"), r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cv);
+  })();
+  const debris = []; // { o, vel, spin, t0, life, puff }
+  function burst(at, ownerCol, now) { // now: the scene clock, in seconds
+    for (let i = 0; i < 16; i++) { // stones and roof slates flying
+      const col = i % 5 === 0 ? ownerCol : i % 2 ? TOWER_STONE : shade(TOWER_STONE, 0.8);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06 + Math.random() * 0.05, 0.05 + Math.random() * 0.04, 0.05 + Math.random() * 0.04), toon({ color: col, fog: false }));
+      m.position.set(at.x + (Math.random() - 0.5) * 0.15, TOP + 0.3 + Math.random() * 0.4, at.z + (Math.random() - 0.5) * 0.15);
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.2;
+      scene.add(m);
+      debris.push({ o: m, vel: new THREE.Vector3(Math.cos(a) * sp, 1.4 + Math.random() * 1.6, Math.sin(a) * sp), spin: (Math.random() - 0.5) * 12, t0: now, life: 2.6 });
+    }
+    for (let i = 0; i < 9; i++) { // smoke rising, and one bright glow where it hit
+      const glow = i === 0;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: glow ? 0xbfe9ff : 0x55505f, transparent: true, depthWrite: false, fog: false,
+        blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: glow ? 1 : 0.7 }));
+      sp.position.set(at.x + (Math.random() - 0.5) * 0.3, TOP + 0.2 + Math.random() * 0.2, at.z + (Math.random() - 0.5) * 0.3);
+      sp.scale.setScalar(glow ? 1.6 : 0.4);
+      sp.layers.set(GLOW_LAYER);
+      sp.renderOrder = 41;
+      scene.add(sp);
+      debris.push({ o: sp, vel: new THREE.Vector3((Math.random() - 0.5) * 0.2, glow ? 0 : 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.2), t0: now, life: glow ? 0.6 : 3.2, puff: glow ? "glow" : "smoke" });
+    }
+  }
+  function stepDebris(tt, dt) {
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i], k = (tt - d.t0) / d.life;
+      if (k >= 1) { scene.remove(d.o); d.o.geometry?.dispose?.(); d.o.material.dispose(); debris.splice(i, 1); continue; }
+      if (d.puff) {
+        d.o.position.addScaledVector(d.vel, dt);
+        d.o.scale.setScalar(d.puff === "glow" ? 1.6 * (1 + k) : 0.4 + k * 1.1);
+        d.o.material.opacity = d.puff === "glow" ? 1 - k : 0.7 * (1 - k);
+      } else {
+        d.vel.y -= 5 * dt;
+        d.o.position.addScaledVector(d.vel, dt);
+        if (d.o.position.y < TOP + 0.03) { d.o.position.y = TOP + 0.03; d.vel.multiplyScalar(0.3); d.vel.y = Math.abs(d.vel.y) * 0.3; d.spin *= 0.5; }
+        d.o.rotation.x += d.spin * dt; d.o.rotation.z += d.spin * 0.7 * dt;
+        if (k > 0.75) d.o.scale.setScalar(Math.max(0.01, (1 - k) * 4));
+      }
+    }
+  }
+  // The towers held up until their strike lands: vertex -> owner.
+  const held = new Map();
+  // What he's doing: a queue of flights, each { kind, ... } played one after another.
+  const flights = [];
+  let flight = null, lastTT = 0;
+  const _fp = new THREE.Vector3(), _fq = new THREE.Vector3(), _fd = new THREE.Vector3();
+  const bez = (a, b, c, d, t, out) => {
+    const u = 1 - t;
+    return out.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * t).addScaledVector(c, 3 * u * t * t).addScaledVector(d, t * t * t);
+  };
+  // Where he comes from and goes to: out past the island, high up, on the far side from you.
+  function farPoint(target, side = 1) {
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+    return new THREE.Vector3(target.x - s * 9 + c * 6 * side, 5.5, target.z - c * 9 - s * 6 * side);
+  }
+  function startFlight(f) {
+    flight = f;
+    f.t0 = null;
+    tempest.visible = true;
+  }
+  function stepTempest(tt) {
+    const dt = Math.min(0.05, tt - lastTT || 0);
+    lastTT = tt;
+    stepDebris(tt, dt);
+    if (!flight && flights.length) startFlight(flights.shift());
+    if (!flight) { tempest.visible = false; return; }
+    const f = flight;
+    if (f.t0 == null) f.t0 = tt;
+    const t = tt - f.t0;
+    // The path: in from afar to his hover point, a pause, then away the other side.
+    const IN = 1.7, HOLD = f.kind === "strike" ? 1.3 : 1.2, OUT = 1.6;
+    if (t < IN) bez(f.from, f.c1, f.c2, f.hover, (t / IN) * (2 - t / IN), _fp);
+    else if (t < IN + HOLD) _fp.copy(f.hover).add(_fq.set(0, Math.sin((t - IN) * 3) * 0.06, 0));
+    else if (t < IN + HOLD + OUT) { const k = (t - IN - HOLD) / OUT; bez(f.hover, f.c3, f.c4, f.to, k * k, _fp); }
+    else { flight = null; f.done && f.done(); return; }
+    // Face where he's going (or, hovering, the target).
+    _fd.copy(_fp).sub(tempest.position);
+    if (t >= IN && t < IN + HOLD) _fd.copy(f.look).sub(_fp);
+    tempest.position.copy(_fp);
+    if (_fd.lengthSq() > 1e-6) tempest.rotation.y = Math.atan2(-_fd.z, _fd.x);
+    const rear = t >= IN && t < IN + HOLD ? 0.35 : 0;
+    tempest.rotation.z += ((rear + (t < IN ? -0.15 : 0.1)) - tempest.rotation.z) * 0.1;
+    for (const w of tempestWings) w.rotation.x = w.userData.side * (0.2 + Math.sin(tt * (t >= IN && t < IN + HOLD ? 9 : 6)) * 0.55);
+    // The moment it all happens.
+    const hitAt = IN + 0.45;
+    if (f.kind === "strike") {
+      // He draws breath: lightning crackles at his jaws...
+      const mouth = tempest.localToWorld(_fq.set(0.95, 0.07, 0)).clone();
+      if (t >= IN + 0.05 && t < hitAt) {
+        dropBolt(f.bolt);
+        f.bolt = Math.floor(t * 20) % 2 ? null : makeBolt(mouth, mouth.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.3) * 0.25, (Math.random() - 0.5) * 0.35)), boltMat, 0.01);
+      }
+      if (t >= hitAt && !f.hit) {
+        f.hit = true;
+        dropBolt(f.bolt); // ...then breathes it at the tower: a great bolt and a fork beside it
+        f.bolt = makeBolt(mouth, f.top, boltMat, 0.06);
+        f.bolt2 = makeBolt(mouth, f.top.clone().add(new THREE.Vector3(0.1, -0.2, 0.08)), boltBlue, 0.03);
+        flashEl.style.transition = "none";
+        flashEl.style.opacity = "0.75";
+        requestAnimationFrame(() => { flashEl.style.transition = "opacity 0.5s ease-out"; flashEl.style.opacity = "0"; });
+        held.delete(f.v);
+        if (lastView) buildPieces(lastView, true);
+        burst(f.target, f.col, tt);
+        f.onHit && f.onHit();
+      }
+      if (f.hit && f.bolt && t > hitAt + 0.12 && !f.flick) { f.flick = true; dropBolt(f.bolt2); f.bolt2 = null; }
+      if (f.hit && f.bolt && t > hitAt + 0.3) { dropBolt(f.bolt); f.bolt = null; }
+    } else if (f.kind === "pass" && f.wards.length) { // the wards fire: beams of mana at him
+      const fireAt = IN + 0.2;
+      if (t >= fireAt && !f.fired) {
+        f.fired = true;
+        f.beams = f.wards.map((p) => makeBolt(p, _fp.clone(), boltBlue, 0.03));
+        flashEl.style.transition = "none";
+        flashEl.style.background = "#bfe6ff";
+        flashEl.style.opacity = "0.35";
+        requestAnimationFrame(() => { flashEl.style.transition = "opacity 0.5s ease-out"; flashEl.style.opacity = "0"; });
+        setTimeout(() => { flashEl.style.background = "#eef6ff"; }, 600);
+      }
+      if (f.fired && f.beams && t > fireAt + 0.45) { f.beams.forEach(dropBolt); f.beams = null; }
+    }
+  }
+  // He comes and goes over the island: driven off by the wards' mana if they're strong
+  // enough (wards: where the charged ones stand), or circling off to wait for his prey.
+  function tempestPass(wardSpots, driven) {
+    if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches || !lastView) return;
+    const ext = cam.bounds, mid = new THREE.Vector3((ext.x0 + ext.x1) / 2, TOP, (ext.z0 + ext.z1) / 2);
+    const from = farPoint(mid, 1), to = driven ? farPoint(mid, -1).setY(9) : farPoint(mid, -1);
+    const hover = mid.clone().add(new THREE.Vector3(0, 2.4, 0));
+    flights.push({
+      kind: "pass", from, to, hover, look: mid,
+      c1: from.clone().lerp(hover, 0.4).setY(4.5), c2: hover.clone().add(new THREE.Vector3(0, 0.8, 0)),
+      c3: hover.clone().add(new THREE.Vector3(0, driven ? 2.5 : 0.6, 0)), c4: to.clone().lerp(hover, 0.4),
+      wards: driven ? wardSpots.map((v) => { const p = cornerToPixel(v.at); return new THREE.Vector3(p.x, TOP + (WARD_ORB[v.level] || 0.4), p.y); }) : [],
+    });
+  }
+  // He breaks the tower at corner v (owner's), already turned to a croft in the view.
+  function strike(v, owner) {
+    const p = cornerToPixel(v);
+    const target = new THREE.Vector3(p.x, TOP, p.y);
+    if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    held.set(v, owner);
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+    const hover = target.clone().add(new THREE.Vector3(-s * 1.0 + c * 0.5, 1.15, -c * 1.0 - s * 0.5)); // beyond it, so you see his face
+    const from = farPoint(target, 1), to = farPoint(target, -1).setY(8);
+    flights.push({
+      kind: "strike", v, target, top: target.clone().setY(TOP + 0.75), col: new THREE.Color(pc(owner)).getHex(),
+      from, to, hover, look: target, c1: from.clone().lerp(hover, 0.5).setY(4), c2: hover.clone().add(new THREE.Vector3(0, 0.7, 0)),
+      c3: hover.clone().add(new THREE.Vector3(0, 1.5, 0)), c4: to.clone().lerp(hover, 0.5),
+      done: () => { if (held.delete(v) && lastView) buildPieces(lastView, true); },
+    });
+    focusSpot("v:" + v);
+  }
   const flagGeo = new THREE.BoxGeometry(0.13, 0.08, 0.012, 3, 1, 1).translate(0.067, 0, 0);
   const flagMat = vivid(toon({ fog: false, emissive: 0x2a2a2a }));
   let smoke = null, glows = null, flags = null, flagAt = [];
@@ -1511,6 +1821,14 @@ export function createWorld() {
         gk.push(l[3]);
         gz.push(l[4] * BIG);
       }
+    }
+    for (const [id, k] of Object.entries(view.pieces.k || {})) { // charged mana wards glow
+      if (!k.active) continue;
+      const p = cornerToPixel(id);
+      gp.push(p.x, TOP + (WARD_ORB[k.level] || 0.4), p.y);
+      gs.push(seeded(id)());
+      gk.push(2);
+      gz.push(0.22 + k.level * 0.06);
     }
     if (sp.length) smoke = points(sp, { aSeed: ss }, smokeMat);
     if (gp.length) glows = points(gp, { aSeed: gs, aKind: gk, aSize: gz }, glowMat);
@@ -1847,7 +2165,12 @@ export function createWorld() {
       popGroup.add(mesh);
       pops.push({ key, mesh, y, t0: live.get(key) });
     };
+    for (const [id, owner] of held) { // a tower Tempest is about to strike: still standing
+      const p = cornerToPixel(id);
+      vb.merge(towerModel(owner, false, false), p.x, TOP, p.y, RY, BIG);
+    }
     for (const [id, b] of Object.entries(view.pieces.v)) {
+      if (held.has(id)) continue;
       const p = cornerToPixel(id);
       put("v" + id + b.kind + (b.wall ? "w" : "") + (b.metro ? "m" : ""), b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, RY, BIG);
     }
@@ -2093,7 +2416,7 @@ export function createWorld() {
 
   const el = document.createElement("div");
   el.className = "world";
-  el.append(canvas);
+  el.append(canvas, flashEl);
   new ResizeObserver(resize).observe(el);
 
   // ----- drawing -----
@@ -2155,6 +2478,7 @@ export function createWorld() {
     stepFarShip(tt);
     stepSky();
     stepGloom(tt);
+    stepTempest(tt);
     waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
@@ -2195,6 +2519,7 @@ export function createWorld() {
     if (stepClock(dt)) dirty = true;
     if (stepPops(time)) dirty = true;
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
+    if (flight || flights.length || debris.length) dirty = true; // Tempest is about: full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
     const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
@@ -2321,6 +2646,15 @@ export function createWorld() {
     el,
     setMood,
     focusSpot,
+    // Tempest: he passes over (driven off by the wards at these corners, or not), and
+    // breaks a tower (call strike before the update that shows it gone).
+    tempestPass,
+    strike,
+    // For tests: what Tempest is doing (null when he's gone), and towers still held up.
+    // For tests: draw one frame at a given time (ms), even in a hidden page.
+    drawFrame(time) { resize(); render(time); },
+    tempestState: () => { const p = tempest.position.clone().project(camera); return { flight: flight && flight.kind, queued: flights.length, held: [...held.keys()], debris: debris.length,
+      screen: [Math.round((p.x + 1) / 2 * canvas.clientWidth), Math.round((1 - p.y) / 2 * canvas.clientHeight)] }; },
     // The players' piece colours, in seat order (from their characters).
     // For tests: call up a sighting now ("whale", "birds" or "ship").
     sighting(kind) {
