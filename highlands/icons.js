@@ -54,14 +54,14 @@ export const TILE_ICONS = {
   stone: tile("#5a6fb0", `<path fill="${CUT}" d="M4.5 18.5 6.6 11l4.6-3.6 5.4 1.6 2.9 9.5z"/><path d="M11.2 7.4l1 5.1-3 2.4M12.2 12.5l4 1.3" fill="none" stroke="#5a6fb0" stroke-width="1.2" stroke-linecap="round"/>`),
 };
 
-// Which style to draw: "classic" (default) or "tiles", saved on this device.
+// Which style to draw: "tiles" (the default) or "classic", saved on this device.
 const STYLE_KEY = "highlands.iconStyle";
-export const ICON_STYLES = ["classic", "tiles"];
+export const ICON_STYLES = ["tiles", "classic"];
 export function iconStyle() {
-  try { return localStorage.getItem(STYLE_KEY) === "tiles" ? "tiles" : "classic"; } catch (e) { return "classic"; }
+  try { return localStorage.getItem(STYLE_KEY) === "classic" ? "classic" : "tiles"; } catch (e) { return "tiles"; }
 }
 export function setIconStyle(name) {
-  try { localStorage.setItem(STYLE_KEY, name === "tiles" ? "tiles" : "classic"); } catch (e) {}
+  try { localStorage.setItem(STYLE_KEY, name === "classic" ? "classic" : "tiles"); } catch (e) {}
 }
 // The icon for a resource or commodity, in the chosen style (or a given one).
 export function iconFor(k, style = iconStyle()) {

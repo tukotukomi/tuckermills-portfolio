@@ -9,6 +9,7 @@ import { t } from "./lang.js";
 import { getTheme, setTheme } from "./theme.js";
 import { iconFor, iconStyle, setIconStyle, ICON_STYLES } from "./icons.js";
 import { CARD_ART } from "./cardart.js";
+import { avatarById } from "./avatar-list.js";
 import { fullscreenButton } from "./fullscreen.js";
 import { hexKey, hexCorners } from "./engine/hex.js";
 import { PRODUCES, COMMODITY } from "./engine/boards.js";
@@ -591,6 +592,16 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     el.innerHTML = iconFor("timber", name) + iconFor("oats", name);
     return el;
   }
+  // Your dock's tartan, in your colours as they are on the board: the colour your pieces
+  // wear is the ground, your character's other colour the details. (A character whose
+  // first colour is close to an earlier seat's plays in their second: see avatar-list.js.)
+  function clanSett(seat) {
+    if (!seat) return null;
+    const av = avatarById(seat.avatar), inPlay = (seat.color || av.major).toLowerCase();
+    const other = inPlay === av.major.toLowerCase() ? av.minor : av.major;
+    const rgb = (hex) => { const n = parseInt(hex.replace("#", ""), 16); return `${n >> 16} ${(n >> 8) & 255} ${n & 255}`; };
+    return `--cm:${rgb(inPlay)};--cd:${rgb(other)}`;
+  }
   function menuSheet(view, s) {
     const me = s.you, pl = me >= 0 ? view.players[me] : null;
     const theme = getTheme();
@@ -889,7 +900,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           (sheetTitle || closable) && h("header", {}, h("h2", {}, sheetTitle || ""), closable && h("button", { class: "icon-btn", "aria-label": t("cancel"), onclick: closeSheet }, "✕")),
           h("div", { class: "sheet-body" }, sheet)),
         isPlayer && cardSlot(view, me),
-        isPlayer && h("div", { class: "dock" }, handTiles(view, pl), dockBtns),
+        isPlayer && h("div", { class: "dock clan", style: clanSett(s.seats[me]) }, handTiles(view, pl), dockBtns),
         !isPlayer && role === "player" && view.winner === null && claimBox(s)),
     );
 

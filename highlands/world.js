@@ -979,6 +979,97 @@ export function createWorld() {
     farShip.rotation.z = Math.sin(tt * 0.7) * 0.02;
     farShip.scale.setScalar(0.45); // a big ship, but a long way off
   }
+
+  // ----- the sun and the moon -----
+  // Each a glowing disc out past the clouds, crossing the sky with the day clock (one day
+  // every 4 rounds): the sun rises at dawn on the side the morning light comes from, is
+  // highest in the day round and sets at the end of the gloaming; the moon rises at dusk,
+  // rides through the night and sets at the end of the next dawn. They keep low, as a
+  // northern sun does, so they're seen at eye level and never over the board. The moon
+  // waxes and wanes through its phases every 16 rounds. Two sprites: next to no cost.
+  const SKY_D = 58;
+  const discTexture = (draw) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    draw(cv.getContext("2d"));
+    const tx = new THREE.CanvasTexture(cv);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    return tx;
+  };
+  const sunTex = discTexture((g) => {
+    const halo = g.createRadialGradient(64, 64, 10, 64, 64, 64);
+    halo.addColorStop(0, "rgba(255,246,214,0.9)");
+    halo.addColorStop(0.32, "rgba(255,226,150,0.35)");
+    halo.addColorStop(1, "rgba(255,210,130,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "#fff8de";
+    g.beginPath(); g.arc(64, 64, 22, 0, Math.PI * 2); g.fill();
+  });
+  // The moon's face for a phase (0 new, 0.5 full): the lit part bounded by the limb on one
+  // side and the terminator (an ellipse) on the other, the dark part faintly showing.
+  function drawMoon(g, p) {
+    const r = 30, c = 64;
+    g.clearRect(0, 0, 128, 128);
+    const halo = g.createRadialGradient(c, c, r * 0.8, c, c, 62);
+    halo.addColorStop(0, "rgba(220,230,255," + (0.35 * Math.sin(Math.PI * p)).toFixed(3) + ")");
+    halo.addColorStop(1, "rgba(220,230,255,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "rgba(60,70,110,0.35)"; // the unlit face
+    g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.fill();
+    const waxing = p < 0.5, k = Math.cos(2 * Math.PI * p); // 1 new, -1 full
+    g.fillStyle = "#f4f2e6";
+    g.beginPath();
+    g.arc(c, c, r, -Math.PI / 2, Math.PI / 2, !waxing); // the lit limb (right while waxing)
+    g.ellipse(c, c, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === waxing); // a crescent bows into the light, a gibbous into the dark
+    g.fill();
+    g.fillStyle = "rgba(170,175,190,0.35)"; // a few seas
+    for (const [x, y, rr] of [[-8, -9, 6], [7, 4, 8], [-4, 12, 4]]) { g.beginPath(); g.arc(c + x, c + y, rr, 0, Math.PI * 2); g.fill(); }
+  }
+  const moonCanvas = document.createElement("canvas");
+  moonCanvas.width = moonCanvas.height = 128;
+  const moonTex = new THREE.CanvasTexture(moonCanvas);
+  moonTex.colorSpace = THREE.SRGBColorSpace;
+  let moonDrawn = -1;
+  const skyDisc = (map, size) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false }));
+    sp.scale.setScalar(size);
+    sp.layers.set(GLOW_LAYER); // no ink outline
+    sp.renderOrder = -1;
+    sp.frustumCulled = false;
+    scene.add(sp);
+    return sp;
+  };
+  const sunDisc = skyDisc(sunTex, 13), moonDisc = skyDisc(moonTex, 8);
+  const _sky = new THREE.Vector3(), _dawnTint = new THREE.Color(0xff9a4a);
+  // Where a body is along its path across the sky (0 rising, 1 setting): out past the
+  // clouds from the eye, rising in the east (-x, where the morning light comes from),
+  // over the south (-z) and setting in the west.
+  function placeSky(sp, s) {
+    const up = s >= 0 && s <= 1;
+    sp.visible = up;
+    if (!up) return 0;
+    const el = 0.03 + Math.sin(Math.PI * s) * 0.27;
+    const hx = -Math.cos(Math.PI * s), hz = -Math.sin(Math.PI * s) * 0.7, hl = Math.hypot(hx, hz);
+    _sky.set((hx / hl) * Math.cos(el), Math.sin(el), (hz / hl) * Math.cos(el)).multiplyScalar(SKY_D);
+    sp.position.copy(camera.position).add(_sky);
+    const fade = Math.min(1, s / 0.06, (1 - s) / 0.06); // up out of the sea, and down into it
+    sp.material.opacity = fade;
+    return Math.sin(Math.PI * s); // how high: 0 on the horizon, 1 at the top of its path
+  }
+  function stepSky() {
+    const c = ((clock % 1) + 1) % 1;
+    const high = placeSky(sunDisc, c / 0.75);
+    sunDisc.material.color.set(0xffffff).lerp(_dawnTint, 1 - Math.min(1, high * 1.6)); // red low down, white high
+    placeSky(moonDisc, (((c - 0.5) % 1) + 1) % 1 / 0.75);
+    const phase = Math.round((((clock / 4) % 1) + 1) % 1 * 48) / 48; // a lunar month: 16 rounds
+    if (phase !== moonDrawn) {
+      moonDrawn = phase;
+      drawMoon(moonCanvas.getContext("2d"), phase);
+      moonTex.needsUpdate = true;
+    }
+  }
   function applyClock() {
     const c = ((clock % 1) + 1) % 1;
     let i = DAY.length - 1;
@@ -1783,6 +1874,7 @@ export function createWorld() {
     // zoom), so the isles always stand on the horizon you see, the same size to the eye.
     horizon.scale.setScalar((scene.fog.near + 0.5 * (scene.fog.far - scene.fog.near)) / 46);
     stepFarShip(tt);
+    stepSky();
     waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);

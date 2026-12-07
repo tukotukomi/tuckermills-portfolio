@@ -613,3 +613,23 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 .icon-style { display: inline-flex; align-items: center; gap: 6px; }
 .style-peek { display: inline-flex; gap: 2px; }
 .style-peek svg { width: 20px; height: 20px; display: block; }
+
+/* Your own dock wears your clan's sett: --cm is the colour your pieces are in on the board
+   (the ground and broad checks), --cd your character's other colour (the over-checks and
+   fine lines), both as "r g b". Set by table.js. */
+.dock.clan {
+  --tartan-warp: repeating-linear-gradient(90deg,
+      rgb(var(--cm) / 0.55) 0 var(--sett-band), transparent var(--sett-band) calc(var(--sett-band) * 2),
+      rgb(var(--cm) / 0.3) calc(var(--sett-band) * 2) calc(var(--sett-band) * 2.6),
+      rgb(var(--cd) / 0.6) calc(var(--sett-band) * 2.6) calc(var(--sett-band) * 2.78),
+      transparent calc(var(--sett-band) * 2.78) calc(var(--sett-band) * 3.3),
+      rgb(var(--cd) / 0.5) calc(var(--sett-band) * 3.3) calc(var(--sett-band) * 3.38),
+      transparent calc(var(--sett-band) * 3.38) calc(var(--sett-band) * 4));
+  --tartan-weft: repeating-linear-gradient(0deg,
+      rgb(var(--cm) / 0.55) 0 var(--sett-band), transparent var(--sett-band) calc(var(--sett-band) * 2),
+      rgb(var(--cm) / 0.3) calc(var(--sett-band) * 2) calc(var(--sett-band) * 2.6),
+      rgb(var(--cd) / 0.6) calc(var(--sett-band) * 2.6) calc(var(--sett-band) * 2.78),
+      transparent calc(var(--sett-band) * 2.78) calc(var(--sett-band) * 3.3),
+      rgb(var(--cd) / 0.5) calc(var(--sett-band) * 3.3) calc(var(--sett-band) * 3.38),
+      transparent calc(var(--sett-band) * 3.38) calc(var(--sett-band) * 4));
+}

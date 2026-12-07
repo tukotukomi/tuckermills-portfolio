@@ -77,7 +77,8 @@ export class Table {
   }
 
   async schedule() {
-    const delay = this.core.botsPending() ? BOT_DELAY_MS : IDLE_DELETE_MS;
+    // Bots move every BOT_DELAY_MS, or once people have had their time to answer a bot's offer.
+    const delay = this.core.botsPending() ? Math.max(BOT_DELAY_MS, this.core.botWaitMs()) : IDLE_DELETE_MS;
     await this.state.storage.setAlarm(Date.now() + delay);
   }
 

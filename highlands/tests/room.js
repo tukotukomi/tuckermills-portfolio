@@ -21,6 +21,8 @@ const expectError = (fn, why) => {
 
 for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: true, knights: true, scenario: "westerocean" }]) {
   const room = new RoomCore();
+  let clock = 0, waits = 0, offerChecked = false;
+  room.now = () => clock; // the test turns the clock by hand
   const ann = { pid: "ann-device-01", role: "player" };
   const bea = { pid: "bea-device-02", role: "player" };
   const tv = { pid: "board-x", role: "board" };
@@ -68,16 +70,41 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
     }
     steps++;
     const g = room.d.game;
-    // Humans answer trade offers.
+    // Humans answer trade offers (though not always at once: a bot must wait for them).
     if (g.offer && !g.pending.length) {
       for (const c of [ann, bea, cara]) {
         if (seatOf(c) < 0) continue; // not at the table (left, or not arrived yet)
+        if (room.d.seats[g.offer.from] && room.d.seats[g.offer.from].bot && rnd() < 0.5) continue; // thinking it over
         const a = respondToOffer(g, seatOf(c), rnd);
         if (a) room.message(c, { t: "act", action: a });
       }
     }
+    // Once per game, on a copy: a bot that puts up an offer gives people 5 seconds to answer
+    // (other bots may reply meanwhile), then moves on.
+    if (!offerChecked && room.botsPending() && !g.offer && !g.pending.length && g.turn && g.turn.rolled && room.d.seats[g.turn.player].bot
+        && room.d.seats.some((st, i) => !st.bot && i !== g.turn.player)) {
+      const probe = new RoomCore(structuredClone(room.d));
+      let t = 0;
+      probe.now = () => t;
+      probe.d.game.offer = { from: g.turn.player, give: { timber: 1 }, get: { wool: 1 }, resp: {} };
+      if (probe.botWaitMs() !== 5000) fail("a bot offer should give people 5 s, not " + probe.botWaitMs());
+      for (let i = 0; i < 8 && probe.botWork(); i++); // the other bots answer...
+      if (!probe.d.game.offer || probe.botWork() !== null) fail("a bot moved on before people could answer its offer");
+      t += 5000;
+      if (probe.botWaitMs() !== 0 || !probe.botWork()) fail("a bot should move on once people have had 5 s");
+      offerChecked = true;
+    }
     if (room.botsPending()) {
-      if (!room.botWork()) fail("bot stuck " + JSON.stringify({ p: room.d.game.pending[0], offer: room.d.game.offer, turn: room.d.game.turn, seats: room.d.seats.map((s) => s.bot) }));
+      if (!room.botWork()) {
+        const wait = room.botWaitMs(); // a bot giving people time to answer its offer: let it pass
+        if (wait > 0) {
+          if (wait > 5000) fail("waited too long: " + wait);
+          waits++;
+          clock += wait;
+          continue;
+        }
+        fail("bot stuck " + JSON.stringify({ p: room.d.game.pending[0], offer: room.d.game.offer, turn: room.d.game.turn, seats: room.d.seats.map((s) => s.bot) }));
+      }
       continue;
     }
     const who = waitingOn(room.d.game)[0];
@@ -108,6 +135,7 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
     }
   }
   if (room.d.game.winner === null) fail("no winner in " + steps + " steps");
+  if (!offerChecked) fail("never got to check a bot waiting on its offer");
   // When the last person leaves, the table closes.
   const solo = new RoomCore();
   const dan = { pid: "dan-device-04", role: "player" };
@@ -124,6 +152,6 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
   // Room data must survive a save/load round trip (Durable Object storage).
   const copy = new RoomCore(structuredClone(room.d));
   if (JSON.stringify(copy.d) !== JSON.stringify(room.d)) fail("storage round trip");
-  console.log(`${rules.scenario}${rules.knights ? "+knights" : ""}: game finished in ${steps} steps`);
+  console.log(`${rules.scenario}${rules.knights ? "+knights" : ""}: game finished in ${steps} steps, bots waited on offers ${waits} times`);
 }
 console.log("OK");

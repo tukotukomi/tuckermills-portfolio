@@ -13,6 +13,9 @@ import { SCENARIOS } from "../engine/boards.js";
 import { AVATAR_IDS, pieceColors } from "../avatar-list.js";
 
 export const MAX_SEATS = 4;
+// A bot that offers a trade gives the people at the table this long to answer before it
+// moves on (confirms with a bot, takes it back or ends its turn).
+export const OFFER_WAIT_MS = 5000;
 const NAME_MAX = 24;
 const BOT_NAMES = ["Morag", "Eòghann", "Sorcha", "Tormod", "Ailsa", "Ruairidh"];
 
@@ -206,10 +209,35 @@ export class RoomCore {
     return waitingOn(g).some((i) => this.d.seats[i].bot);
   }
 
-  // One bot move. Returns its events, or null if no bot had anything to do.
+  // The clock (tests turn it by hand).
+  now() {
+    return Date.now();
+  }
+  // Note when a new trade offer goes up, so people get their time to answer it.
+  noteOffer() {
+    const g = this.d.game, o = g && g.offer;
+    const key = o ? JSON.stringify([g.turn && g.turn.n, o.from, o.give, o.get]) : null;
+    if (key !== this.d.offerKey) {
+      this.d.offerKey = key;
+      this.d.offerAt = this.now();
+    }
+  }
+  // How much longer a bot's own offer stays up for people still to answer (0: not waiting).
+  botWaitMs() {
+    const d = this.d, g = d.game, o = g && g.offer;
+    if (!o || g.pending.length || !d.seats[o.from] || !d.seats[o.from].bot) return 0;
+    const undecided = d.seats.some((st, i) => !st.bot && i !== o.from && o.resp[i] === undefined);
+    if (!undecided) return 0;
+    this.noteOffer();
+    return Math.max(0, OFFER_WAIT_MS - (this.now() - d.offerAt));
+  }
+
+  // One bot move. Returns its events, or null if no bot had anything to do (or the bot
+  // whose turn it is is giving people time to answer its offer: see botWaitMs).
   botWork() {
     const d = this.d, g = d.game;
     if (!this.botsPending()) return null;
+    this.noteOffer();
     const rnd = makeRandom(d.botSeed + d.botSteps++);
     if (g.offer && !g.pending.length) {
       for (let i = 0; i < d.seats.length; i++) {
@@ -224,6 +252,7 @@ export class RoomCore {
     }
     const who = waitingOn(g).find((i) => d.seats[i].bot);
     if (who === undefined) return null;
+    if (g.offer && g.offer.from === who && this.botWaitMs() > 0) return null;
     if (g.turn && g.turn.n !== d.botTurn) {
       d.botTurn = g.turn.n;
       d.botTurnSteps = 0;
@@ -231,6 +260,7 @@ export class RoomCore {
     const r = botStep(g, who, rnd, d.botTurnSteps++);
     if (!r) return null;
     d.game = r.state;
+    this.noteOffer(); // a new offer starts its clock now
     return r.events;
   }
 
