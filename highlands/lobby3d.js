@@ -77,7 +77,7 @@ export function createLobbyStage() {
   // The ink outline pass (shared with the island).
   const rtColor = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
   rtColor.texture.colorSpace = THREE.SRGBColorSpace;
-  const rtNormal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const rtNormal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }); // smoothed edges, even ink (as in world.js)
   rtNormal.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
   const normalMat = new THREE.MeshNormalMaterial();
   const post = makePost(rtColor, rtNormal);

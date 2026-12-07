@@ -251,9 +251,11 @@ function model(key, build) {
 // set per game with world.setColors. These are only the defaults.
 let PIECE_COLORS = ["#e8402f", "#2f7cf0", "#fbf8ee", "#ff9a1f"];
 const pc = (i) => PIECE_COLORS[i] || "#888888";
-// Every building stands on a disc of its owner's colour with a pale rim.
+// Every building stands on a disc of its owner's colour with a rim that contrasts with
+// it: pale under a dark colour, dark under a pale one (so a cream clan still shows).
 function plinth(v, owner, r) {
-  v.cyl(r + 0.03, r + 0.03, 0.03, 0, 0.012, 0, 0xfff8e6);
+  const c = new THREE.Color(pc(owner)), pale = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.55;
+  v.cyl(r + 0.035, r + 0.035, 0.03, 0, 0.012, 0, pale ? 0x3a2f44 : 0xfff8e6);
   v.cyl(r, r, 0.045, 0, 0.022, 0, pc(owner));
 }
 const BIG = 1.3; // buildings are drawn this much larger than life, to read at a glance
@@ -293,13 +295,14 @@ function croftModel(owner) {
     v.rbox(0.09, 0.07, 0.07, -0.27, 0.035, -0.06, 0x4a3020, 0.01); // peat stack
   });
 }
+const TOWER_STONE = 0xbdb6a6; // a grey-washed stone, so every clan's roof and band stand out on it
 function towerModel(owner, wall, metro) {
   return model(`tower${owner}${wall ? "w" : ""}${metro ? "m" : ""}`, (v) => {
     const col = pc(owner);
     plinth(v, owner, 0.24);
-    v.rbox(0.27, 0.56, 0.27, 0, 0.28, 0, 0xd6cfbf, 0.04); // the peel tower
+    v.rbox(0.27, 0.56, 0.27, 0, 0.28, 0, TOWER_STONE, 0.04); // the peel tower
     v.rbox(0.285, 0.07, 0.285, 0, 0.47, 0, col, 0.02); // a band in the clan's colour
-    for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) v.rbox(0.08, 0.08, 0.08, x, 0.6, z, 0xd6cfbf, 0.015); // battlements
+    for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) v.rbox(0.08, 0.08, 0.08, x, 0.6, z, TOWER_STONE, 0.015); // battlements
     v.cone(0.13, 0.2, 0, 0.68, 0, col); // cap house roof
     for (const y of [0.2, 0.4]) {
       v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, 0x2b2233, 0.01); // window slits
@@ -459,7 +462,7 @@ export function makePost(rtColor, rtNormal) {
       fadeNear: { value: 20 }, fadeFar: { value: 38 },
       ink: { value: new THREE.Color(INK) },
       grade: { value: new THREE.Color(1, 1, 1) },
-      inkMix: { value: 0.9 },
+      inkMix: { value: 1.0 },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: `
@@ -474,16 +477,21 @@ export function makePost(rtColor, rtNormal) {
       vec3 N(vec2 uv) { return texture2D(tNormal, uv).xyz; }
       void main() {
         vec3 col = texture2D(tColor, vUv).rgb * grade;
-        vec2 dx = vec2(texel.x, 0.), dy = vec2(0., texel.y);
+        // Steps in depth, checked along both axes and both diagonals, so a line at any
+        // angle is found the same way (with only the axes, diagonal edges broke into dashes).
+        vec2 dx = vec2(texel.x, 0.), dy = vec2(0., texel.y), d1 = vec2(texel.x, texel.y), d2 = vec2(texel.x, -texel.y);
         float dc = D(vUv);
-        float de = max(abs(D(vUv - dx) + D(vUv + dx) - 2. * dc), abs(D(vUv - dy) + D(vUv + dy) - 2. * dc));
-        vec3 nc = N(vUv);
-        vec2 nx = vec2(texelN.x, 0.), ny = vec2(0., texelN.y);
-        float ne = max(max(distance(nc, N(vUv + nx)), distance(nc, N(vUv - nx))), max(distance(nc, N(vUv + ny)), distance(nc, N(vUv - ny))));
+        float de = max(max(abs(D(vUv - dx) + D(vUv + dx) - 2. * dc), abs(D(vUv - dy) + D(vUv + dy) - 2. * dc)),
+                       0.5 * max(abs(D(vUv - d1) + D(vUv + d1) - 2. * dc), abs(D(vUv - d2) + D(vUv + d2) - 2. * dc)));
+        // Turns in the surface: compare the pixels on either side (two pixels apart), so a
+        // rounded corner, whose turn is spread over a few pixels up close, still inks.
+        vec2 nx = vec2(texelN.x, 0.), ny = vec2(0., texelN.y), n1 = vec2(texelN.x, texelN.y) * 0.7071, n2 = vec2(texelN.x, -texelN.y) * 0.7071;
+        float ne = max(max(distance(N(vUv - nx), N(vUv + nx)), distance(N(vUv - ny), N(vUv + ny))),
+                       max(distance(N(vUv - n1), N(vUv + n1)), distance(N(vUv - n2), N(vUv + n2))));
         float L = 1.0 / dc;
         de *= L * L;
         float fade = 1.0 - smoothstep(fadeNear, fadeFar, L);
-        float edge = max(smoothstep(0.04, 0.09, de), smoothstep(0.25, 0.45, ne)) * fade;
+        float edge = max(smoothstep(0.035, 0.08, de), smoothstep(0.4, 0.65, ne)) * fade;
         gl_FragColor = vec4(mix(col, ink, edge * inkMix), 1.);
         #include <colorspace_fragment>
       }`,
@@ -525,10 +533,12 @@ export function createWorld() {
 
   const rtColor = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
   rtColor.texture.colorSpace = THREE.SRGBColorSpace;
-  const rtNormal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  // Multisampled too, so the ink is found on smoothed edges: lines come out even, not stepped.
+  const rtNormal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
   rtNormal.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
   const normalMat = new THREE.MeshNormalMaterial();
   const post = makePost(rtColor, rtNormal);
+  const inkPx = new THREE.Vector2(1e-3, 1e-3); // one screen pixel, in the ink pass's texture units (see inkWidth)
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post);
 
@@ -600,11 +610,20 @@ export function createWorld() {
     sun.position.set(cam.x, 0, cam.z).add(SUN_OFF);
     sun.target.position.set(cam.x, 0, cam.z);
     scaleSigns();
+    inkWidth();
     dirty = true;
   }
 
   // ----- sizing -----
   let dirty = true, width = 0, height = 0;
+  // How far apart the ink pass looks: one screen pixel, and up to twice that up close, so
+  // outlines thicken as you zoom in (as a drawn line would) and rounded corners, whose
+  // turn spreads over more pixels up close, still get their line.
+  function inkWidth() {
+    const k = clamp(9 / cam.dist, 1, 2);
+    post.uniforms.texel.value.copy(inkPx).multiplyScalar(k);
+    post.uniforms.texelN.value.copy(inkPx).multiplyScalar(k);
+  }
   function resize() {
     const r = el.getBoundingClientRect();
     const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
@@ -615,9 +634,7 @@ export function createWorld() {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     rtColor.setSize(size.x, size.y);
     rtNormal.setSize(size.x, size.y);
-    const dpr = renderer.getPixelRatio(), px = Math.max(1, dpr), pn = Math.max(1, dpr);
-    post.uniforms.texel.value.set(px / size.x, px / size.y);
-    post.uniforms.texelN.value.set(pn / size.x, pn / size.y);
+    inkPx.set(Math.max(1, renderer.getPixelRatio()) / size.x, Math.max(1, renderer.getPixelRatio()) / size.y);
     camera.aspect = w / h;
     camera.fov = w / h < 1 ? 60 : 42;
     lifeScale.value = size.y / (2 * Math.tan((camera.fov * Math.PI) / 360)); // point sizes in world units
@@ -738,11 +755,26 @@ export function createWorld() {
 
   // Pieces glow a little against the land, and wherever scenery stands in front of one,
   // its silhouette shows through (drawn only where it is hidden), as in Farm Hop.
-  const pieceMat = toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false });
+  // They must stand out from the land: that glow is tinted by their own colour (a grey
+  // glow would wash them out), and their lit colour is 20% more saturated than the land's.
+  const vivid = (mat) => {
+    mat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          #ifdef USE_COLOR
+            totalEmissiveRadiance *= vColor.rgb * 1.6;
+          #endif`)
+        .replace("#include <opaque_fragment>", `outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))), outgoingLight, 1.2), 0.);
+          #include <opaque_fragment>`);
+    };
+    mat.customProgramCacheKey = () => "vivid";
+    return mat;
+  };
+  const pieceMat = vivid(toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false }));
   // Hidden parts are drawn solid (never see-through); then the piece's visible pixels are
   // drawn again on top (equal depth), wiping the silhouette off its own front.
   const xrayMat = new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
-  const redrawMat = toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false, depthWrite: false, depthFunc: THREE.EqualDepth });
+  const redrawMat = vivid(toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false, depthWrite: false, depthFunc: THREE.EqualDepth }));
   // ----- day and night: a whole day passes every 4 rounds -----
   // Dawn, day, the gloaming and night, one per round. Night stays well lit (a bright
   // moon and a blue sky-glow), so the map is always easy to read.
@@ -878,7 +910,7 @@ export function createWorld() {
     transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
   });
   const flagGeo = new THREE.BoxGeometry(0.13, 0.08, 0.012, 3, 1, 1).translate(0.067, 0, 0);
-  const flagMat = toon({ fog: false, emissive: 0x2a2a2a });
+  const flagMat = vivid(toon({ fog: false, emissive: 0x2a2a2a }));
   let smoke = null, glows = null, flags = null, flagAt = [];
   function points(pos, attrs, mat) {
     const g = new THREE.BufferGeometry();
