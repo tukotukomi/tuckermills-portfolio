@@ -15,10 +15,11 @@ export const ICONS = {
   // Wool: a fleece cloud
   wool: s(`<path d="M6 17c-2.5 0-3.5-3-1.5-4.3-.6-2.4 2-4.2 4-2.7.6-2.6 4.4-3 5.4-.6 2-1.4 4.6.3 4 2.6 2.2.6 2 4.9-.5 5H6z" fill="#fbf7ee"/>
     <path d="M9 14c1 .8 2 .8 3 0M13 13c1 .8 2 .8 3 0" fill="none" stroke-width="1"/>`),
-  // Mana (the "oats" resource): a drop of glowing blue water over a well's ripples
-  oats: s(`<ellipse cx="12" cy="19" rx="8" ry="2.6" fill="#3f7fe8"/><ellipse cx="12" cy="19" rx="4.5" ry="1.2" fill="#9fe6ff" stroke-width="1"/>
-    <path d="M12 3.5c2.8 3.6 4.8 6.3 4.8 8.6a4.8 4.8 0 0 1-9.6 0c0-2.3 2-5 4.8-8.6z" fill="#5aa8ff"/><path d="M10.2 11.4c-.2 1.3.4 2.4 1.4 2.9" fill="none" stroke="#e6f8ff" stroke-width="1.2"/>
-    <path d="M19.5 4.5v3M18 6h3" fill="none" stroke="#3f7fe8" stroke-width="1.2"/>`),
+  // Mana (the "oats" resource): a magical orb of blue water, a wave swirling inside, a glint
+  // on its glass and sparks of light about it
+  oats: s(`<circle cx="12" cy="12.5" r="8" fill="#3f7fe8"/><path d="M4.3 13.6c2.4-1.6 4.6-1.6 7.2 0s4.9 1.6 8.2-.4a8 8 0 0 1-15.4.4z" fill="#8fe2ff" stroke-width="1"/>
+    <path d="M7.4 9.6a5 5 0 0 1 3.4-3" fill="none" stroke="#e6f8ff" stroke-width="1.5"/><circle cx="8.1" cy="16.2" r=".9" fill="#e6f8ff" stroke="none"/>
+    <path d="M20.5 2.5v3M19 4h3M3.5 19.5v2.4M2.3 20.7h2.4" fill="none" stroke="#5aa8ff" stroke-width="1.1"/>`),
   // Amethyst (the "stone" resource): three crystal points on a grey rock, pale at the tips
   stone: s(`<ellipse cx="12" cy="20" rx="9" ry="2.4" fill="#8a8498"/><g transform="matrix(1.35 0 0 1 -4.2 0)">
     <path d="M5.4 20 4.6 12.6 6.4 9.2l2.2 2.5.8 8.3z" fill="#6a2fc0"/><path d="M14.6 20l.8-7 2.2-2.6 1.8 3-.8 6.6z" fill="#6a2fc0"/>
@@ -48,10 +49,11 @@ export const TILE_ICONS = {
   turf: tile("#a8501a", `<g fill="${CUT}"><rect x="3.8" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="12.6" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="8.2" y="7.4" width="7.6" height="5" rx="1.2"/></g>`),
   // Wool (glen green): a fleece
   wool: tile("#8fd81e", `<path fill="${CUT}" d="M6.6 17.4c-2.4 0-3.2-2.8-1.3-4-.5-2.2 1.9-3.9 3.7-2.5.6-2.4 4.1-2.8 5-.6 1.9-1.3 4.3.3 3.7 2.4 2 .6 1.9 4.6-.5 4.7z"/>`),
-  // Mana (well blue): a drop of light over ripples
-  oats: tile("#2a74f0", `<path fill="${CUT}" d="M12 3.8c2.7 3.4 4.6 6 4.6 8.2a4.6 4.6 0 0 1-9.2 0c0-2.2 1.9-4.8 4.6-8.2z"/>
-    <path d="M10.3 11.6c-.1 1.2.4 2.2 1.3 2.6" fill="none" stroke="#2a74f0" stroke-width="1.1" stroke-linecap="round"/>
-    <path d="M5 19.4c2.2-1.3 4.5-1.3 7 0s4.8 1.3 7 0" fill="none" stroke="${CUT}" stroke-width="1.6" stroke-linecap="round"/>`),
+  // Mana (well blue): an orb of water, a wave inside it, a spark beside it
+  oats: tile("#2a74f0", `<circle cx="11.5" cy="12.8" r="6.6" fill="${CUT}"/>
+    <path d="M5.2 13.6c2-1.3 3.8-1.3 6 0s4 1.3 6.8-.3" fill="none" stroke="#2a74f0" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M8 10.4a4 4 0 0 1 2.6-2.4" fill="none" stroke="#2a74f0" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M18.8 3.4v3M17.3 4.9h3" fill="none" stroke="${CUT}" stroke-width="1.2" stroke-linecap="round"/>`),
   // Amethyst (crystal violet): a cluster of three crystal points
   stone: tile("#8a3ee0", `<g transform="matrix(1.35 0 0 1 -4.2 0)"><g fill="${CUT}"><path d="M10 19.5V9.2l2-4.4 2 4.4v10.3z"/><path d="M5.6 19.5 4.9 12.8l1.7-3.2 2 2.4.6 7.5z"/><path d="M14.8 19.5l.6-6.6 2-2.5 1.7 2.9-.7 6.2z"/></g>
     <path d="M12 7.5v12M6.6 11.4l.4 8.1M17.4 12.4l-.4 7.1" fill="none" stroke="#8a3ee0" stroke-width="0.9" stroke-linecap="round"/></g>`),

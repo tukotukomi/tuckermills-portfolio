@@ -136,21 +136,23 @@ function seeded(str) {
 const TOP = 0.3; // height of the land's surface
 const SEA_Y = -0.07; // the water: high enough that a birlinn's sail stands well above the land
 // Each terrain its own clear colour, so you can tell what land gives what at a glance:
-// deep pine green, peat brown, bright glen green, deep mana blue (with glowing pools),
+// deep pine green, peat brown, bright glen green, weathered sage stone (mana wells: glowing pools among ruins),
 // grey crags with amethyst crystals, heather purple. Gold burns are dark burnside slate in a bright
 // gold rim, strewn with shining nuggets.
 const GROUND = {
-  pine: 0x2e8b3e, moss: 0x76482a, glen: 0xaee35e, rigs: 0x3f5fcf, crags: 0x7a7490, moor: 0xb27ad2, gold: 0x2f4a56,
+  pine: 0x2e8b3e, moss: 0x76482a, glen: 0xaee35e, rigs: 0x9fa58e, crags: 0x3d3a48, moor: 0xb27ad2, gold: 0x2f4a56,
 };
 const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
 // Mana wells: pools of glowing blue water in rings of pale standing stone, and a small
 // carved fountain or two. The glow itself is a few soft points (see "mana" below).
 const MANA_POOL = 0x8fe9ff, MANA_DEEP = 0x4fb8f4, WELL_STONE = 0xc9cde0;
-// Amethyst crags: grey crags split open on clusters of violet crystal, each a six-sided
+const RUIN = 0xd8d2c0, RUIN_2 = 0xbcb5a2, IVY = 0x3f7a42, IVY_2 = 0x6a9a55; // the shrine's old stones, and ivy
+// Amethyst crags: dark, polished crag stone split open on clusters of violet crystal, each a six-sided
 // point with flat facets (so the toon light falls differently on every face) and a pale tip.
 // A deeper, cooler violet than the heather moor's soft lilac, and standing up in spikes
 // where the moor lies in low tufts, so the two never read alike.
-const CRAG = 0x6e6880, CRAG_2 = 0x827c94, CRAG_SIDE = 0x6a6478;
+const CRAG = 0x373440, CRAG_2 = 0x413e4a, CRAG_SIDE = 0x35323c; // dark crag stone, polished
+const CRAG_HI = 0xe8e4f4, CRAG_HI2 = 0x8f86a8; // its sheen
 const AME = 0x8d3fe0, AME_DEEP = 0x6326b8, AME_TIP = 0xe6d0ff;
 const SEA = 0x4fb4dc;
 const GOLD_RIM = 0xd4a63e, NUGGET = 0xffc928, NUGGET_HI = 0xffe98a;
@@ -209,8 +211,44 @@ function decorate(vb, h, cx, cz, glow) {
       for (let i = 0; i < 5; i++) vb.cyl(0.015, 0.015, 0.1, cx - 0.6 + i * 0.08, TOP + 0.05, cz + 0.55 - i * 0.05, 0xf4ead8); // a dyke of posts
       break;
     case "rigs": {
-      // Two pools, each in a ring of pale stones, and a small carved fountain.
-      const [p1, p2, f] = spots(3, 0.44, 0.58);
+      // The ruins of an old well-shrine: two pools, each in a ring of pale stones, and a
+      // small carved fountain, with the shrine's broken walls, a fallen pillar and old
+      // flagstones between them, overgrown with a little ivy (only a little: no meadow).
+      // Six places round the middle, out toward the edges (between the corners, where the
+      // buildings stand): water and ruin by turns.
+      const s0 = Math.floor(r() * 6), slot = (i) => {
+        const a = ((s0 + i) * Math.PI) / 3, d = 0.52;
+        return [cx + Math.cos(a) * d, cz + Math.sin(a) * d, a];
+      };
+      const [p1, p2, f] = [slot(0), slot(2), slot(4)];
+      const ivy = (x, y, z, s) => vb.ball(0.06 * s, 0.036 * s, 0.052 * s, x, y, z, r() < 0.5 ? IVY : IVY_2, 0, r() * 3, 0);
+      { // a corner of broken wall, ivy on top
+        const [x, z, a] = slot(1), tx = -Math.sin(a), tz = Math.cos(a), ay = Math.PI / 2 - a;
+        for (let k = 0; k < 4; k++) {
+          const t = -0.16 + k * 0.105, h = [0.21, 0.16, 0.1, 0.05][k] + r() * 0.03;
+          vb.rbox(0.1, h, 0.07, x + tx * t, TOP + h / 2, z + tz * t, k % 2 ? RUIN_2 : RUIN, 0.015, 0, ay, 0);
+          if (k < 3) ivy(x + tx * t, TOP + h + 0.01, z + tz * t, 1);
+          if (k < 2) ivy(x + tx * t + Math.cos(a) * 0.045, TOP + h * 0.55, z + tz * t + Math.sin(a) * 0.045, 0.7); // trailing down its face
+        }
+        vb.rbox(0.08, 0.05, 0.06, x + tx * 0.2 + Math.cos(a) * 0.08, TOP + 0.025, z + tz * 0.2 + Math.sin(a) * 0.08, RUIN_2, 0.012, 0, ay + 0.6, 0); // a fallen block
+        ivy(x - tx * 0.2, TOP + 0.015, z - tz * 0.2, 0.8);
+      }
+      { // a fallen pillar in two drums, and the stump it stood on
+        const [x, z, a] = slot(3), tx = -Math.sin(a), tz = Math.cos(a), ay = Math.PI / 2 - a;
+        vb.cyl(0.045, 0.045, 0.16, x + tx * 0.04, TOP + 0.045, z + tz * 0.04, RUIN, 0, ay, Math.PI / 2);
+        vb.cyl(0.045, 0.045, 0.1, x + tx * 0.17, TOP + 0.045, z + tz * 0.17, RUIN_2, 0, ay + 0.15, Math.PI / 2);
+        vb.cyl(0.055, 0.06, 0.1, x - tx * 0.14, TOP + 0.05, z - tz * 0.14, RUIN);
+        vb.rbox(0.13, 0.03, 0.13, x - tx * 0.14, TOP + 0.015, z - tz * 0.14, RUIN_2, 0.01, 0, ay, 0); // its plinth
+        ivy(x - tx * 0.14, TOP + 0.1, z - tz * 0.14, 0.8);
+      }
+      { // old flagstones, cracked and tilted, and a standing stone with a carved ring
+        const [x, z, a] = slot(5), tx = -Math.sin(a), tz = Math.cos(a);
+        for (const [u, v] of [[-0.12, 0.02], [0, -0.04], [0.12, 0.03], [0.04, 0.09]]) {
+          vb.rbox(0.1, 0.022, 0.09, x + tx * u + Math.cos(a) * v, TOP + 0.01, z + tz * u + Math.sin(a) * v, r() < 0.5 ? RUIN : RUIN_2, 0.008, r() * 0.08, r() * 0.6, r() * 0.08);
+        }
+        vb.rbox(0.07, 0.22, 0.05, x + Math.cos(a) * 0.12, TOP + 0.11, z + Math.sin(a) * 0.12, RUIN_2, 0.02, 0, Math.PI / 2 - a, 0.06);
+        ivy(x + tx * 0.13, TOP + 0.015, z + tz * 0.13, 0.7);
+      }
       for (const [x, z] of [p1, p2]) {
         const big = 0.17 + r() * 0.04;
         vb.ball(big + 0.03, 0.02, big * 0.8 + 0.03, x, TOP + 0.004, z, MANA_DEEP);
@@ -232,7 +270,7 @@ function decorate(vb, h, cx, cz, glow) {
         vb.ball(0.055 * k, 0.035 * k, 0.055 * k, x, TOP + 0.27 * k, z, MANA_POOL); // brimming over
         glow?.push([x, TOP + 0.08 * k, z, 0.5, 0], [x, TOP + 0.29 * k, z, 0.34, 1]);
       }
-      for (const [x, z] of spots(8, 0.25, 0.82)) vb.cone(0.02, 0.07, x, TOP + 0.035, z, 0xa8ccff); // pale rushes
+      for (const [x, z] of spots(5, 0.3, 0.8)) vb.ball(0.03, 0.012, 0.03, x, TOP + 0.004, z, IVY_2); // a few moss patches
       break;
     }
     case "moss":
@@ -248,6 +286,7 @@ function decorate(vb, h, cx, cz, glow) {
       // clusters of amethyst points fanning up out of the rock.
       const cluster = (x, z, size, n) => {
         vb.ball(0.2 * size, 0.08 * size, 0.17 * size, x, TOP + 0.02, z, CRAG, 0, r() * 3, 0); // the split rock they grow from
+        vb.ball(0.06 * size, 0.014 * size, 0.035 * size, x - 0.1 * size, TOP + 0.02 + 0.072 * size, z + 0.03 * size, CRAG_HI, 0, 0.5, 0.35); // light on the dark stone
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2 + r() * 0.6, tilt = i === 0 ? 0.05 : 0.3 + r() * 0.35;
           const h = (i === 0 ? 0.5 : 0.24 + r() * 0.2) * size, w = (i === 0 ? 0.075 : 0.045 + r() * 0.02) * size;
@@ -261,6 +300,10 @@ function decorate(vb, h, cx, cz, glow) {
       for (const [x, z] of spots(4, 0.4, 0.72)) {
         const s = 0.9 + r() * 0.6;
         rock(vb, x, z, s, r() < 0.5 ? CRAG : CRAG_2);
+        // A sheen: light caught on its crown, just proud of the surface on the sun's side,
+        // and a fainter one lower down.
+        vb.ball(0.07 * s, 0.022 * s, 0.045 * s, x - 0.04 * s, TOP + 0.145 * s, z + 0.02 * s, CRAG_HI, 0, 0, 0.3);
+        vb.ball(0.04 * s, 0.014 * s, 0.025 * s, x - 0.11 * s, TOP + 0.1 * s, z + 0.06 * s, CRAG_HI2, 0, 0.8, 0.7);
         if (r() < 0.6) vb.crystal(0.03 * s, 0.13 * s, x + 0.03, TOP + 0.08 * s, z, AME, AME_TIP, 0.3, 0, -0.4);
       }
       break;
