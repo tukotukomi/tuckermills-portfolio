@@ -23,7 +23,7 @@ export function setPlayerColors(cols) {
 }
 const TERRAIN = {
   pine: "#3f6b3a", moss: "#7b5b3c", glen: "#9cc06a", rigs: "#e4c15e", crags: "#8b9096",
-  moor: "#a98bb0", gold: "#d8a821", sea: "#3d5a6c",
+  moor: "#a98bb0", gold: "#d8a821", sea: "#3d5a6c", fog: "#4a4866",
 };
 const RES_COLOR = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#e4c15e", stone: "#8b9096", any: "#f4efe4" };
 

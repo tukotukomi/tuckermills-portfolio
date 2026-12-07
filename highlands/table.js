@@ -131,6 +131,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "metro": return t("ev.metro", { name: n(e.p), metro: t("metro." + e.track) });
       case "award": return e.to != null ? t("ev.award", { name: n(e.to), award: t("award." + e.award) }) : null;
       case "island": return t("ev.island", { name: n(e.p) });
+      case "discover": return e.terrain === "sea" ? t("ev.discoverSea", { name: n(e.p) })
+        : t("ev.discover", { name: n(e.p), terrain: t("terrain." + e.terrain), n: e.n }) + (e.got ? " · +1 " + cardName(e.got) : "");
       case "discard": return t("ev.discard", { name: n(e.p), n: e.n });
       case "improve": return t("ev.improve", { name: n(e.p), impr: t(`impr.${e.track}.${e.level}`) });
       case "win": return t("ev.win", { name: n(e.p) });
@@ -184,7 +186,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "discard":
         return { panel: bagPicker({ title: t("p.discard", { n: pd.amounts[me] }), need: pd.amounts[me], from: pl, onDone: (bag) => act({ type: "discard", cards: bag }) }) };
       case "robber": {
-        const land = view.board.hexes.filter((x) => x.t !== "sea").map((x) => hexKey(x.q, x.r)).filter((k) => k !== view.board.robber);
+        const land = view.board.hexes.filter((x) => x.t !== "sea" && x.t !== "fog").map((x) => hexKey(x.q, x.r)).filter((k) => k !== view.board.robber);
         const sea = pd.pirate ? view.board.hexes.filter((x) => x.t === "sea").map((x) => hexKey(x.q, x.r)).filter((k) => k !== view.board.pirate) : [];
         const seaSet = new Set(sea);
         return { mode: pick("hex", [...land, ...sea], (k) => act({ type: "moveRobber", hex: k, pirate: seaSet.has(k) }),
@@ -891,6 +893,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     for (const e of events) {
       if (e.t === "roll") audio.roll();
       else if (e.t === "build" && !built) { built = true; audio.build(); }
+      else if (e.t === "discover") setTimeout(() => audio.card(4), 200); // a bright note: land ho
       else if (e.t === "robber" || e.t === "pirate") audio.reiver();
       else if (e.t === "longships") audio.longships();
       else if (e.t === "attack") audio.attack();

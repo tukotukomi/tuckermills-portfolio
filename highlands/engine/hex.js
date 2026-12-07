@@ -59,11 +59,13 @@ export function buildTopology(hexes) {
       vertices.get(c).hexes.push(k);
     }
   }
-  const isLand = (k) => hexMap.get(k).t !== "sea";
+  // Fog is neither: nothing is built along it until it has been found.
+  const isLand = (k) => { const t = hexMap.get(k).t; return t !== "sea" && t !== "fog"; };
+  const isSea = (k) => hexMap.get(k).t === "sea";
   for (const e of edges.values()) {
     for (const v of e.v) vertices.get(v).edges.push(e.id);
     e.land = e.hexes.some(isLand);
-    e.sea = e.hexes.length < 2 || e.hexes.some((k) => !isLand(k));
+    e.sea = (e.hexes.length < 2 && !e.hexes.some((k) => hexMap.get(k).t === "fog")) || e.hexes.some(isSea);
   }
   for (const v of vertices.values()) {
     v.adj = v.edges.map((eid) => {

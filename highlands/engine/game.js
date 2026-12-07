@@ -366,12 +366,40 @@ function placeEdge(s, p, e, kind) {
   s.pieces.e[e] = { owner: p, kind, turn: s.turn ? s.turn.n : 0 };
   if (kind === "ship" && s.turn) s.turn.builtShips.push(e);
   ev({ t: "build", p, what: kind, at: e });
+  discover(s, p, e);
+}
+// Fog: a road or birlinn ending on a corner of a fog hex uncovers it. It turns over the
+// top of the hidden stack; land also takes the next hidden number, and its finder gets
+// one of what it gives (a gold burn: one resource of their choice). Open sea: nothing.
+function discover(s, p, e) {
+  const fog = s.board.fog;
+  if (!fog) return;
+  const T = topo(s), keys = new Set();
+  for (const v of T.edges.get(e).v) for (const k of T.vertices.get(v).hexes) if (hexOf(s, k).t === "fog") keys.add(k);
+  if (!keys.size) return;
+  let gold = 0;
+  for (const h of s.board.hexes) {
+    const k = hexKey(h.q, h.r);
+    if (!keys.has(k)) continue;
+    h.t = fog.terrain.shift() || "sea";
+    let got = null;
+    if (h.t !== "sea") {
+      h.n = fog.numbers.shift();
+      h.island = "fog" + k;
+      if (h.t === "gold") gold++;
+      else if (PRODUCES[h.t] && grant(s, p, PRODUCES[h.t], 1)) got = PRODUCES[h.t];
+    }
+    fog.found++;
+    ev({ t: "discover", p, hex: k, terrain: h.t, n: h.n, got });
+  }
+  s.board.sig = s.board.sig.split("#")[0] + "#" + fog.found; // the land changed: a new board graph
+  if (gold) s.pending.push({ type: "gold", who: [p], n: { [p]: gold } });
 }
 function placeCroft(s, p, v, kind) {
   s.pieces.v[v] = { owner: p, kind };
   ev({ t: "build", p, what: kind, at: v });
   if (s.rules.sea && !s.setup) {
-    const h = topo(s).vertices.get(v).hexes.map((k) => hexOf(s, k)).find((x) => x.t !== "sea");
+    const h = topo(s).vertices.get(v).hexes.map((k) => hexOf(s, k)).find((x) => x.t !== "sea" && x.t !== "fog");
     const pl = s.players[p];
     if (h && !h.home && !pl.islands.includes(h.island)) {
       pl.islands.push(h.island);
@@ -767,7 +795,7 @@ H.moveRobber = (s, p, { hex, pirate = false }) => {
     need(h.t === "sea" && hex !== s.board.pirate, "Pick another stretch of sea");
     s.board.pirate = hex;
   } else {
-    need(h.t !== "sea" && hex !== s.board.robber, "Pick another land hex");
+    need(h.t !== "sea" && h.t !== "fog" && hex !== s.board.robber, "Pick another land hex");
     s.board.robber = hex;
   }
   ev({ t: pirate ? "pirate" : "robber", p, hex });
@@ -885,6 +913,7 @@ H.moveShip = (s, p, { from, to }) => {
   s.pieces.e[to] = pc;
   s.turn.shipMoved = true;
   ev({ t: "moveShip", p, from, to });
+  discover(s, p, to);
 };
 
 H.bankTrade = (s, p, { give, get }) => {
@@ -1358,6 +1387,7 @@ export function viewFor(s, p) {
   delete v.rng;
   delete v.seed;
   v.devDeck = s.devDeck.length;
+  if (s.board.fog) v.board.fog = { left: s.board.fog.terrain.length, found: s.board.fog.found }; // what the fog hides stays hidden
   if (s.progressDecks) v.progressDecks = Object.fromEntries(Object.entries(s.progressDecks).map(([t, d]) => [t, d.length]));
   // The burgess card shows you a hand of cards; the informer card, a hand of progress cards.
   const pd = s.pending[0];

@@ -216,7 +216,7 @@ function rulesBox(s) {
   };
   const box = (key, label) => h("label", { class: "check" },
     h("input", { type: "checkbox", checked: r[key], disabled: !isHost, onchange: (e) => set({ [key]: e.target.checked }) }), label);
-  const maps = r.sea ? ["ulster", "innsegall", "westerocean"] : ["base"];
+  const maps = r.sea ? ["ulster", "innsegall", "westerocean", "haar", "minch"] : ["base"];
   return h("section", { class: "card stack" },
     h("h2", {}, t("rules")),
     box("sea", t("ruleSea")),

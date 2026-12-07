@@ -3,7 +3,7 @@
 // "base" is the classic 19-land-hex island ringed by sea. The sea maps are drawn as
 // rows of tokens in "odd-r" offset layout (odd rows sit half a hex to the right):
 //   S = sea, H = land on the home island (setup happens here), O = outlying isle,
-//   - = no hex.
+//   F = fog (hidden until someone sails or builds up to it), - = no hex.
 // Terrain and numbers are dealt at random from each region's pool.
 
 import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
@@ -12,6 +12,11 @@ export const PRODUCES = { pine: "timber", moss: "turf", glen: "wool", rigs: "oat
 export const COMMODITY = { pine: "paper", glen: "tweed", crags: "silver" };
 
 const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+// The fog's hidden stack, as in the standard fog-islands game (four players): 12 hexes
+// (2 of them open sea) and 10 numbers for the land among them.
+const FOG_STACK = { sea: 2, gold: 2, rigs: 2, moss: 2, crags: 2, glen: 1, pine: 1 };
+const FOG_NUMBERS = [3, 4, 5, 6, 8, 9, 10, 11, 11, 12];
+const FOG_HOME_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 12];
 const STD_HARBORS = ["any", "any", "any", "any", "timber", "turf", "wool", "oats", "stone"];
 
 export const SCENARIOS = {
@@ -52,6 +57,40 @@ export const SCENARIOS = {
     home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
     outer: { gold: 2, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
     numbers: { H: STD_NUMBERS.slice(0, 17), O: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 5, 9] },
+  },
+  // The haar (a cold sea fog) lies between two home islands: sail into it to find out
+  // what's there. Laid out as the standard fog-islands game; 12 points, no island bonus.
+  haar: {
+    id: "haar", sea: true, vp: 12, harbors: 9, robberOn12: true,
+    rows: [
+      "S S S S S S S S S",
+      "S H H H H H S F S",
+      "S H H H H S F F S",
+      "S S F F S F F S S",
+      "S F F S S F F S S",
+      "S S S H H H H S S",
+      "S S H H H H S F S",
+      "S S S S S S S S S",
+    ],
+    home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
+    fog: FOG_STACK,
+    numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
+  },
+  // The Minch in mist: one home shore in the east, fog over the western isles.
+  minch: {
+    id: "minch", sea: true, vp: 12, harbors: 9, robberOn12: true,
+    rows: [
+      "S S S S S S S S S S",
+      "S F F S F S H H H S",
+      "S F F F S H H H H S",
+      "S S F S S H H H H S",
+      "S F F S F S H H H S",
+      "S F F S S H H H S S",
+      "S S S S S S S S S S",
+    ],
+    home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
+    fog: FOG_STACK,
+    numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
   },
   // Home in the east; a far western shore across the open ocean, rich in gold.
   westerocean: {
@@ -112,6 +151,7 @@ export function generateBoard(sc, rnd) {
   const used = { H: 0, O: 0 };
   const hexes = cells.map(({ q, r, tok }) => {
     if (tok === "S") return { q, r, t: "sea" };
+    if (tok === "F") return { q, r, t: "fog" };
     const pool = pools[tok];
     return { q, r, t: pool[used[tok]++ % pool.length], home: tok === "H" };
   });
@@ -120,7 +160,7 @@ export function generateBoard(sc, rnd) {
 
   // Numbers, region by region, with no two red numbers (6 and 8) side by side.
   for (const region of ["H", "O"]) {
-    const targets = hexes.filter((h) => h.t !== "sea" && h.t !== "moor" && (region === "H") === !!h.home);
+    const targets = hexes.filter((h) => h.t !== "sea" && h.t !== "moor" && h.t !== "fog" && (region === "H") === !!h.home);
     if (!targets.length) continue;
     const base = sc.numbers[region];
     for (let tries = 0; tries < 500; tries++) {
@@ -134,14 +174,14 @@ export function generateBoard(sc, rnd) {
   // Islands: connected groups of land.
   let island = 0;
   for (const h of hexes) {
-    if (h.t === "sea" || h.island !== undefined) continue;
+    if (h.t === "sea" || h.t === "fog" || h.island !== undefined) continue;
     const stack = [h];
     h.island = island;
     let home = false;
     while (stack.length) {
       const c = stack.pop();
       if (c.home) home = true;
-      for (const o of nbrs(c)) if (o.t !== "sea" && o.island === undefined) { o.island = island; stack.push(o); }
+      for (const o of nbrs(c)) if (o.t !== "sea" && o.t !== "fog" && o.island === undefined) { o.island = island; stack.push(o); }
     }
     for (const o of hexes) if (o.island === island) o.home = home;
     island++;
@@ -183,11 +223,15 @@ export function generateBoard(sc, rnd) {
   }
 
   const moor = hexes.find((h) => h.t === "moor");
+  const twelve = sc.robberOn12 && hexes.find((h) => h.home && h.n === 12); // the raider starts on the 12
+  const robberAt = moor || twelve;
   return {
     scenario: sc.id,
     hexes,
     harbors,
-    robber: moor ? hexKey(moor.q, moor.r) : null,
+    robber: robberAt ? hexKey(robberAt.q, robberAt.r) : null,
     pirate: null,
+    // What the fog hides, dealt now and kept secret (viewFor shows only how much is left).
+    fog: sc.fog ? { terrain: shuffleWith(rnd, expand(sc.fog)), numbers: shuffleWith(rnd, sc.numbers.F.slice()), found: 0 } : null,
   };
 }

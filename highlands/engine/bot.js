@@ -67,7 +67,7 @@ function pendingActions(s, p, pd, rnd) {
       return [{ type: "discard", cards: bag }];
     }
     case "robber": {
-      const land = s.board.hexes.filter((h) => h.t !== "sea").map((h) => hexKey(h.q, h.r)).filter((k) => k !== s.board.robber);
+      const land = s.board.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").map((h) => hexKey(h.q, h.r)).filter((k) => k !== s.board.robber);
       const good = land.filter((k) => {
         const owners = T.hexVerts.get(k).map((v) => s.pieces.v[v]).filter(Boolean).map((b) => b.owner);
         return owners.length && !owners.includes(p);

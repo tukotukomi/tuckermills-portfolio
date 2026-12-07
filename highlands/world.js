@@ -236,6 +236,16 @@ function decorate(vb, h, cx, cz) {
   }
 }
 
+// A hex still lost in the haar: dark water under banks of grey-violet fog.
+function haar(vb, h, cx, cz) {
+  const r = seeded(h.q + "," + h.r + "haar");
+  vb.hex(0.98, 0.05, cx, SEA_Y + 0.025, cz, 0x2c2a44);
+  for (let i = 0; i < 10; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.6, s = 0.22 + r() * 0.2;
+    vb.ball(s, s * 0.5, s, cx + Math.cos(a) * d, SEA_Y + 0.12 + r() * 0.28, cz + Math.sin(a) * d, r() < 0.5 ? 0x5e5c7e : 0x7c7a98);
+  }
+}
+
 // ---------- pieces ----------
 const modelCache = new Map();
 function model(key, build) {
@@ -627,7 +637,7 @@ export function createWorld() {
 
   // ----- building the island -----
   let builtSig = null, numbersKey = "";
-  function buildLand(view) {
+  function buildLand(view, keepView = false) {
     for (const g of [land, signs]) for (const c of [...g.children]) { g.remove(c); if (!c.isSprite) c.geometry?.dispose?.(); }
     if (sea) scene.remove(sea, foam);
     const vb = new VB(0.55);
@@ -635,6 +645,7 @@ export function createWorld() {
     for (const h of view.board.hexes) {
       const c = hexToPixel(h.q, h.r);
       x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.y); z1 = Math.max(z1, c.y);
+      if (h.t === "fog") { haar(vb, h, c.x, c.y); continue; }
       if (h.t === "sea") continue;
       vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
       vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? ROCK : SOIL);
@@ -700,10 +711,12 @@ export function createWorld() {
 
     cam.bounds = { x0, x1, z0, z1 };
     ext = { w: x1 - x0 + 2, d: z1 - z0 + 2 };
-    userMoved = false;
-    refit();
     numbersKey = "";
-    knownPieces = null; // a new board: nothing on it pops in
+    if (!keepView) { // a new board (not just a hex found in the fog): frame it afresh
+      userMoved = false;
+      refit();
+      knownPieces = null; // nothing on a new board pops in
+    }
     applyClock();
     placeCamera();
   }
@@ -1350,8 +1363,10 @@ export function createWorld() {
     lastView = view;
     buildGhost(view, preview || null);
     if (builtSig !== view.board.sig) {
+      // The same game with a hex newly found in the fog keeps the camera where it is.
+      const same = !!builtSig && builtSig.split("#")[0] === view.board.sig.split("#")[0];
       builtSig = view.board.sig;
-      buildLand(view);
+      buildLand(view, same);
     }
     setClock(view);
     buildNumbers(view);

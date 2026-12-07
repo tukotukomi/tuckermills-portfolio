@@ -11,6 +11,8 @@ const CONFIGS = [
   { name: "sea/ulster", sea: true, knights: false, scenario: "ulster" },
   { name: "sea/innsegall", sea: true, knights: false, scenario: "innsegall" },
   { name: "sea/westerocean", sea: true, knights: false, scenario: "westerocean" },
+  { name: "sea/haar", sea: true, knights: false, scenario: "haar" },
+  { name: "sea+knights/minch", sea: true, knights: true, scenario: "minch" },
   { name: "sea+knights/ulster", sea: true, knights: true, scenario: "ulster" },
   { name: "sea+knights/westerocean", sea: true, knights: true, scenario: "westerocean" },
 ];
