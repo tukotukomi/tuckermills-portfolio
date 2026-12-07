@@ -43,6 +43,7 @@ const prim = (key, make) => (PRIMS[key] ||= make());
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _w = new THREE.Vector3(), _sc = new THREE.Vector3(), _focus = new THREE.Vector3();
 const _ray = new THREE.Raycaster(), _aim = new THREE.Vector2(), _plane = new THREE.Plane(), _up = new THREE.Vector3(0, 1, 0);
+const CLOUD_R = 46; // how far out the ring of clouds sits round the camera
 const FOCUS_Y = 0.1; // where a tapped spot is centred on screen (see focusSpot)
 const _m4 = new THREE.Matrix4(), _nm = new THREE.Matrix3();
 
@@ -477,14 +478,21 @@ export function makePost(rtColor, rtNormal) {
       // second difference; steps do. Rescaled to world units below.
       float D(vec2 uv) { float d = texture2D(tDepth, uv).x; return (cfar - d * (cfar - cnear)) / (cnear * cfar); }
       vec3 N(vec2 uv) { return texture2D(tNormal, uv).xyz; }
+      // A step in depth across this pixel (the second difference) counts only when it's big
+      // beside the slope on either side, as at a real edge. Far off and seen nearly edge-on
+      // (the sea toward the horizon) the depth buffer's rounding makes small wobbles on a
+      // steep slope; those are left alone, or they'd ink the whole horizon in black lines.
+      float depthStep(vec2 uv, vec2 o, float dc) {
+        float a = D(uv - o), b = D(uv + o), s = abs(a + b - 2. * dc);
+        return s * step(0.3 * max(abs(a - dc), abs(b - dc)), s);
+      }
       void main() {
         vec3 col = texture2D(tColor, vUv).rgb * grade;
         // Steps in depth, checked along both axes and both diagonals, so a line at any
         // angle is found the same way (with only the axes, diagonal edges broke into dashes).
         vec2 dx = vec2(texel.x, 0.), dy = vec2(0., texel.y), d1 = vec2(texel.x, texel.y), d2 = vec2(texel.x, -texel.y);
         float dc = D(vUv);
-        float de = max(max(abs(D(vUv - dx) + D(vUv + dx) - 2. * dc), abs(D(vUv - dy) + D(vUv + dy) - 2. * dc)),
-                       0.5 * max(abs(D(vUv - d1) + D(vUv + d1) - 2. * dc), abs(D(vUv - d2) + D(vUv + d2) - 2. * dc)));
+        float de = max(max(depthStep(vUv, dx, dc), depthStep(vUv, dy, dc)), 0.5 * max(depthStep(vUv, d1, dc), depthStep(vUv, d2, dc)));
         // Turns in the surface: compare the pixels on either side (two pixels apart), so a
         // rounded corner, whose turn is spread over a few pixels up close, still inks.
         vec2 nx = vec2(texelN.x, 0.), ny = vec2(0., texelN.y), n1 = vec2(texelN.x, texelN.y) * 0.7071, n2 = vec2(texelN.x, -texelN.y) * 0.7071;
@@ -596,7 +604,7 @@ export function createWorld() {
     camera.position.set(cam.x + Math.sin(cam.yaw) * ch * cam.dist, lookY + Math.sin(cam.tilt) * cam.dist, cam.z + Math.cos(cam.yaw) * ch * cam.dist);
     camera.lookAt(cam.x, lookY, cam.z);
     camera.near = Math.max(0.05, cam.dist * 0.02);
-    camera.far = cam.dist * 4 + 30;
+    camera.far = Math.max(cam.dist * 4 + 30, CLOUD_R + 20); // out past the clouds
     camera.updateProjectionMatrix();
     scene.fog.near = cam.dist * 1.6 + 8;
     scene.fog.far = cam.dist * 3.2 + 24;
@@ -704,6 +712,14 @@ export function createWorld() {
     }
     seaNear = new THREE.Mesh(nv.geometry(), seaMaterial(0x4fb4dc));
     seaNear.receiveShadow = true;
+    // Seen nearly edge-on (at eye level) a hair's height is too little for the depth buffer
+    // to tell these from the ocean beneath: the two would flicker row by row and the ink
+    // would trace every row as a black line across the horizon. So they're pulled forward
+    // in depth instead of relying on the height, and left out of the ink pass.
+    seaNear.material.polygonOffset = true;
+    seaNear.material.polygonOffsetFactor = -2;
+    seaNear.material.polygonOffsetUnits = -4;
+    seaNear.layers.set(GLOW_LAYER);
     surf = buildSurf(view);
     scene.add(sea, seaNear, surf);
     // Faint hex lines on the sea, so birlinns and the Black Birlinn have places to be.
@@ -781,14 +797,44 @@ export function createWorld() {
   // Dawn, day, the gloaming and night, one per round. Night stays well lit (a bright
   // moon and a blue sky-glow), so the map is always easy to read.
   const DAY = [
-    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x4a90c4, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, night: 0.3 },
-    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x3e93cc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, haar: 0x9aa0b4, night: 0 },
-    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2c6396, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, haar: 0x6a6a8e, night: 0.7 },
-    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x21517f, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, haar: 0x5a6290, night: 1 },
+    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x4a90c4, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, cloud: 0xffd6c8, night: 0.3 },
+    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x3e93cc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, haar: 0x9aa0b4, cloud: 0xffffff, night: 0 },
+    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2c6396, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, haar: 0x6a6a8e, cloud: 0xc89ab8, night: 0.7 },
+    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x21517f, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, haar: 0x5a6290, cloud: 0x4c5884, night: 1 },
   ];
   const _ca = new THREE.Color(), _cb = new THREE.Color();
   let clock = 0, clockTo = 0, clockSet = false, seaLines = null;
   const seaLife = { uGlint: { value: new THREE.Color(0xfff2d0) }, uNight: { value: 0 } }; // the sea's glints (seaMaterial)
+  // ----- clouds -----
+  // A ring of puffy clouds far out round the camera (it moves with the camera, like the
+  // sky itself), low over the horizon: seen when you look out at eye level, and above the
+  // top of the picture whenever you look down on the board, so they never cross it.
+  // One instanced mesh with no outline, drifting slowly round: next to no cost.
+  const cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const clouds = (() => {
+    const v = new VB(0.45);
+    const LIT = 0xffffff, SHADE = 0xe4e9f3; // sunlit tops, a cooler shade underneath
+    v.ball(2.6, 1.3, 1.6, 0, 1.0, 0, LIT);
+    v.ball(1.8, 1.0, 1.3, -2.4, 0.6, 0.3, SHADE);
+    v.ball(2.0, 1.1, 1.4, 2.3, 0.7, -0.2, SHADE);
+    v.ball(1.5, 1.2, 1.2, 0.9, 1.9, 0.1, LIT);
+    v.ball(1.2, 0.9, 1.0, -1.2, 1.7, -0.2, LIT);
+    v.ball(3.0, 0.55, 1.4, 0, 0.5, 0, SHADE); // a soft, flat-ish base
+    const N = 16, m = new THREE.InstancedMesh(v.geometry(), cloudMat, N);
+    const rnd = seeded("clouds"), o = new THREE.Object3D();
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + (rnd() - 0.5) * 0.3, r = CLOUD_R + (rnd() - 0.5) * 10, k = 0.8 + rnd() * 0.9;
+      o.position.set(Math.cos(a) * r, 3 + rnd() * 10, Math.sin(a) * r);
+      o.rotation.set(0, -a + Math.PI / 2 + (rnd() - 0.5) * 0.5, 0); // broadside to the middle
+      o.scale.set(k * (1 + rnd() * 0.8) * (rnd() < 0.5 ? -1 : 1), k * (0.8 + rnd() * 0.4), k);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    }
+    m.layers.set(GLOW_LAYER); // no ink outline
+    m.frustumCulled = false;
+    scene.add(m);
+    return m;
+  })();
   function applyClock() {
     const c = ((clock % 1) + 1) % 1;
     let i = DAY.length - 1;
@@ -826,6 +872,7 @@ export function createWorld() {
     col("ripple", surfMat.uniforms.uColor.value);
     if (seaLines) col("lines", seaLines.material.color);
     col("smoke", smokeMat.uniforms.uColor.value);
+    col("cloud", cloudMat.color);
     col("haar", haarMat.uniforms.uColor.value);
     glowMat.uniforms.uNight.value = num("night");
     seaLife.uNight.value = num("night");
@@ -1574,6 +1621,8 @@ export function createWorld() {
     stepGlide(time);
     const tt = time / 1000;
     lifeTime.value = tt;
+    clouds.position.set(camera.position.x, 0, camera.position.z);
+    clouds.rotation.y = tt * 0.006; // drifting slowly round the sky
     waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
