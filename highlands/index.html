@@ -6,7 +6,14 @@
   <title>Hearth & Highlands</title>
   <meta name="description" content="A hex-island trading and building game set in the Highlands and the Isles. Play with friends on phones, a shared screen, or both.">
   <meta name="theme-color" content="#2b2236">
-  <link rel="stylesheet" href="style.css?v=23">
+  <!-- Added to a home screen, the game opens full screen like an app. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Highlands">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=24">
   <script type="importmap">
   { "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -17,6 +24,6 @@
 <body>
   <main id="app" aria-live="polite"></main>
   <div id="status" class="status" hidden></div>
-  <script type="module" src="app.js?v=32"></script>
+  <script type="module" src="app.js?v=33"></script>
 </body>
 </html>

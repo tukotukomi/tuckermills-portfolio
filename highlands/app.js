@@ -9,7 +9,8 @@ import { createAudio } from "./audio.js";
 import { applyTheme, getTheme, setTheme } from "./theme.js";
 import { AVATARS, avatarById } from "./avatar-list.js";
 import { fullscreenButton } from "./fullscreen.js";
-const fsBtn = fullscreenButton("small"); // one button, moved into each header
+const fsBtn = fullscreenButton("icon-btn"); // one button, pinned to the top-right corner of each screen
+const corner = () => fsBtn && h("div", { class: "corner-tools" }, fsBtn);
 
 applyTheme();
 
@@ -147,7 +148,7 @@ function home() {
   };
   name.addEventListener("change", () => stage && stage.set([me()]));
   app.replaceChildren(
-    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, themeToggle(), fsBtn)),
+    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, themeToggle()), corner()),
     h("section", { class: "card stack stage-card" },
       stageCard([me()]),
       h("h2", {}, t("chooseAvatar")),
@@ -213,7 +214,7 @@ function lobby(s) {
   const mine = s.you >= 0 ? s.seats[s.you] : null;
   const people = s.seats.map((st, i) => ({ key: st.name + (st.bot ? ":bot" : ""), avatar: st.avatar, highland: st.highland, name: st.name, ready: st.ready, color: st.color, me: i === s.you }));
   app.replaceChildren(
-    h("header", { class: "bar" }, h("h1", {}, t("title")), h("div", { class: "row" }, themeToggle(), fsBtn)),
+    h("header", { class: "bar" }, h("h1", {}, t("title")), h("div", { class: "row bar-tools" }, themeToggle()), corner()),
     h("div", { class: "lobby" + (role === "board" ? " board" : "") },
       h("section", { class: "card stack stage-card wide" },
         stageCard(people),

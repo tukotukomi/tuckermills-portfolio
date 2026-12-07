@@ -512,3 +512,15 @@ button.primary { --sett-band: 8px; }
 .leave-confirm p { margin: 0 0 8px; }
 .claim-box p { margin: 2px 4px 6px; }
 .claim-box .pdot { display: inline-block; vertical-align: middle; background: var(--pc); }
+
+/* The full-screen button: top-right corner on every screen */
+.corner-tools { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); z-index: 20; }
+.corner-tools .icon-btn { width: 40px; height: 40px; }
+.fs-hint {
+  position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 60; width: min(92vw, 420px);
+  background: var(--limewash); color: var(--ink); border: 2px solid var(--oat); border-radius: 14px; padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.fs-hint p { margin: 0 0 10px; }
+:root[data-theme="dark"] .fs-hint { background: #241d2e; color: #f1e9da; }
+.bar { padding-right: 56px; } /* leave room for the corner button */

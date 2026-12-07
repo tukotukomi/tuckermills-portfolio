@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Hearth & Highlands: a hex of glen under a gloaming sky, a thistle at its heart. -->
+  <rect width="512" height="512" rx="96" fill="#2b2a52"/>
+  <polygon points="256,70 417,163 417,349 256,442 95,349 95,163" fill="#aee35e" stroke="#1d1424" stroke-width="18" stroke-linejoin="round"/>
+  <polygon points="256,110 382,183 382,329 256,402 130,329 130,183" fill="#9bd85a" opacity="0.6"/>
+  <path d="M256 372V268" stroke="#4f7a35" stroke-width="16" fill="none" stroke-linecap="round"/>
+  <path d="M256 330l-46-24 38 2M256 346l46-24-38 2" stroke="#4f7a35" stroke-width="12" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M206 268c0-40 24-50 50-50s50 10 50 50c-16 16-84 16-100 0z" fill="#6f9a4c" stroke="#1d1424" stroke-width="8"/>
+  <path d="M212 222c0-42 18-76 44-92 26 16 44 50 44 92-26-16-62-16-88 0z" fill="#a45bb5" stroke="#1d1424" stroke-width="8"/>
+  <path d="M230 186l26-52M256 192V126M282 186l-26-52" stroke="#d79be3" stroke-width="6" fill="none"/>
+</svg>

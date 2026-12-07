@@ -1,0 +1,15 @@
+{
+  "name": "Hearth & Highlands",
+  "short_name": "Highlands",
+  "description": "A hex-island trading and building game set in the Highlands and the Isles.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#16121d",
+  "theme_color": "#16121d",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
