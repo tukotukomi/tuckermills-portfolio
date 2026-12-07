@@ -466,12 +466,13 @@ export function makePost(rtColor, rtNormal) {
       ink: { value: new THREE.Color(INK) },
       grade: { value: new THREE.Color(1, 1, 1) },
       inkMix: { value: 1.0 },
+      depthNoise: { value: 0 },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
     fragmentShader: `
       uniform sampler2D tColor, tNormal, tDepth;
       uniform vec2 texel, texelN;
-      uniform float cnear, cfar, fadeNear, fadeFar, inkMix;
+      uniform float cnear, cfar, fadeNear, fadeFar, inkMix, depthNoise;
       uniform vec3 ink, grade;
       varying vec2 vUv;
       // The depth buffer is linear in 1/distance, so flat (even sloped) surfaces have no
@@ -482,9 +483,12 @@ export function makePost(rtColor, rtNormal) {
       // beside the slope on either side, as at a real edge. Far off and seen nearly edge-on
       // (the sea toward the horizon) the depth buffer's rounding makes small wobbles on a
       // steep slope; those are left alone, or they'd ink the whole horizon in black lines.
+      // It must also stand well clear of the rounding itself (depthNoise: a few steps of
+      // the buffer's precision, in the same units), which matters most on phones and
+      // close in, where flat land seen edge-on would otherwise fill in black.
       float depthStep(vec2 uv, vec2 o, float dc) {
         float a = D(uv - o), b = D(uv + o), s = abs(a + b - 2. * dc);
-        return s * step(0.3 * max(abs(a - dc), abs(b - dc)), s);
+        return s * step(0.3 * max(abs(a - dc), abs(b - dc)), s) * step(depthNoise, s);
       }
       void main() {
         vec3 col = texture2D(tColor, vUv).rgb * grade;
@@ -500,6 +504,12 @@ export function makePost(rtColor, rtNormal) {
                        max(distance(N(vUv - n1), N(vUv + n1)), distance(N(vUv - n2), N(vUv + n2))));
         float L = 1.0 / dc;
         de *= L * L;
+        // A surface seen edge-on hides a long strip behind every little bump on it (a rim,
+        // a stone, a furrow), so seen from low down those jumps in depth are big though the
+        // bumps are small. Weigh them by how squarely the surface faces us: from above
+        // nothing changes, while at eye level the land and sea no longer fill in black and
+        // only real outlines (a croft against the hill behind it) still pass.
+        de *= max(abs(N(vUv).z * 2. - 1.), 0.05);
         float fade = 1.0 - smoothstep(fadeNear, fadeFar, L);
         float edge = max(smoothstep(0.035, 0.08, de), smoothstep(0.4, 0.65, ne)) * fade;
         gl_FragColor = vec4(mix(col, ink, edge * inkMix), 1.);
@@ -603,13 +613,15 @@ export function createWorld() {
     const ch = Math.cos(cam.tilt);
     camera.position.set(cam.x + Math.sin(cam.yaw) * ch * cam.dist, lookY + Math.sin(cam.tilt) * cam.dist, cam.z + Math.cos(cam.yaw) * ch * cam.dist);
     camera.lookAt(cam.x, lookY, cam.z);
-    camera.near = Math.max(0.05, cam.dist * 0.02);
+    camera.near = Math.max(0.2, cam.dist * 0.04); // no nearer than needs be: the depth buffer's precision depends on it
     camera.far = Math.max(cam.dist * 4 + 30, CLOUD_R + 20); // out past the clouds
     camera.updateProjectionMatrix();
     scene.fog.near = cam.dist * 1.6 + 8;
     scene.fog.far = cam.dist * 3.2 + 24;
     post.uniforms.cnear.value = camera.near;
     post.uniforms.cfar.value = camera.far;
+    // Eight steps of a 24-bit depth buffer, as a change in 1/distance (what D() reads).
+    post.uniforms.depthNoise.value = (8 / 16777216) * (1 / camera.near - 1 / camera.far);
     post.uniforms.fadeNear.value = scene.fog.near;
     post.uniforms.fadeFar.value = scene.fog.far;
     const span = clamp(cam.dist * 0.9, 6, 16);
@@ -701,6 +713,11 @@ export function createWorld() {
     sea.rotation.x = -Math.PI / 2;
     sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
     sea.receiveShadow = true;
+    // The open sea is a flat plane with nothing on it to outline, so it stays out of the
+    // ink pass altogether: seen nearly edge-on toward the horizon, the depth buffer can't
+    // hold it steady (above all on phones, zoomed in close), and the ink would trace its
+    // rounding as black bands. Islands and ships still get their lines against it.
+    sea.layers.set(GLOW_LAYER);
     // The board's own sea (and fog) hexes lie just over the ocean in the lighter colour,
     // so the open ocean round them reads as deeper water. Same wave shader, so the
     // swell runs straight across the join.
@@ -713,9 +730,8 @@ export function createWorld() {
     seaNear = new THREE.Mesh(nv.geometry(), seaMaterial(0x4fb4dc));
     seaNear.receiveShadow = true;
     // Seen nearly edge-on (at eye level) a hair's height is too little for the depth buffer
-    // to tell these from the ocean beneath: the two would flicker row by row and the ink
-    // would trace every row as a black line across the horizon. So they're pulled forward
-    // in depth instead of relying on the height, and left out of the ink pass.
+    // to tell these from the ocean beneath, so they're pulled forward in depth instead of
+    // relying on the height, and (like the ocean) left out of the ink pass.
     seaNear.material.polygonOffset = true;
     seaNear.material.polygonOffsetFactor = -2;
     seaNear.material.polygonOffsetUnits = -4;
@@ -797,7 +813,7 @@ export function createWorld() {
   // Dawn, day, the gloaming and night, one per round. Night stays well lit (a bright
   // moon and a blue sky-glow), so the map is always easy to read.
   const DAY = [
-    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x4a90c4, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, cloud: 0xffd6c8, night: 0.3 },
+    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x4a90c4, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, haar: 0xa8a6b8, cloud: 0xffeee6, night: 0.3 },
     { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x3e93cc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, haar: 0x9aa0b4, cloud: 0xffffff, night: 0 },
     { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2c6396, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, haar: 0x6a6a8e, cloud: 0xc89ab8, night: 0.7 },
     { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x21517f, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, haar: 0x5a6290, cloud: 0x4c5884, night: 1 },
