@@ -15,18 +15,41 @@
 </head>
 <body>
   <!-- A freshly dealt board with no game around it, for checking how the land looks.
-       ?map=ulster|innsegall|westerocean|base  &seed=7 -->
+       ?map=ulster|innsegall|westerocean|base  &seed=7  &pieces (some crofts and towers)
+       &turn=N (where the day/night clock stands). In the console: show(turn), build(). -->
   <div id="w"></div>
   <script type="module">
     import { createWorld } from "../world.js";
-    import { createGame, viewFor } from "../engine/game.js";
+    import { createGame, viewFor, topo } from "../engine/game.js";
     const q = new URLSearchParams(location.search);
     const scenario = q.get("map") || "westerocean";
     const s = createGame({ players: ["A", "B", "C"], seed: Number(q.get("seed") || 7), sea: scenario !== "base", scenario });
     const world = createWorld();
     document.getElementById("w").append(world.el);
-    world.update(viewFor(s, 0), null);
-    window.world = world;
+    // A few buildings on land corners, for looking at them (not a legal position).
+    if (q.has("pieces")) {
+      const land = new Set(s.board.hexes.filter((h) => h.t !== "sea").map((h) => h.q + "," + h.r));
+      const ids = [...topo(s).vertices.entries()].filter(([, v]) => v.hexes.some((k) => land.has(k))).map(([id]) => id);
+      ids.filter((_, i) => i % 9 === 0).forEach((id, i) => {
+        s.pieces.v[id] = { owner: i % 3, kind: i % 3 === 2 ? "tower" : "croft", wall: i % 6 === 5, metro: i === 8 };
+      });
+    }
+    let turn = Number(q.get("turn") || 0);
+    const show = (n = turn) => {
+      turn = n;
+      const v = viewFor(s, 0);
+      v.turn = n ? { n, player: (n - 1) % 3, rolled: false, todo: [], dice: null } : null;
+      world.update(v, null);
+    };
+    // Put a croft on the next free land corner (to see a new piece pop up).
+    const build = () => {
+      const land = new Set(s.board.hexes.filter((h) => h.t !== "sea").map((h) => h.q + "," + h.r));
+      const id = [...topo(s).vertices.entries()].find(([vid, v]) => !s.pieces.v[vid] && v.hexes.some((k) => land.has(k)))[0];
+      s.pieces.v[id] = { owner: 0, kind: "croft" };
+      show();
+    };
+    show();
+    Object.assign(window, { world, show, build });
   </script>
 </body>
 </html>

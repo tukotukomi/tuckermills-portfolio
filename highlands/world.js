@@ -87,10 +87,13 @@ class VB {
     return m;
   }
   ball(rx, ry, rz, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(20, 8), b = this.seg(14, 5); return this.add(prim(`ball${a}`, () => new THREE.SphereGeometry(1, a, b)), color, x, y, z, ax, ay, az, rx, ry, rz); }
-  cap(r, len, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(6, 2), b = this.seg(14, 6); return this.add(prim(`cap${r}/${len}/${b}`, () => new THREE.CapsuleGeometry(r, len, a, b)), color, x, y, z, ax, ay, az); }
+  cap(r, len, x, y, z, color, ax = 0, ay = 0, az = 0, sx = 1, sy = 1, sz = 1) { const a = this.seg(6, 2), b = this.seg(14, 6); return this.add(prim(`cap${r}/${len}/${b}`, () => new THREE.CapsuleGeometry(r, len, a, b)), color, x, y, z, ax, ay, az, sx, sy, sz); }
   rbox(w, h, d, x, y, z, color, rad, ax = 0, ay = 0, az = 0) { const a = this.seg(4, 2); return this.add(prim(`rbox${w}/${h}/${d}/${rad}/${a}`, () => new RoundedBoxGeometry(w, h, d, a, Math.min(rad, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4))), color, x, y, z, ax, ay, az); }
   cone(r, h, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(18, 6); return this.add(prim(`cone${r}/${h}/${a}`, () => new THREE.ConeGeometry(r, h, a)), color, x, y, z, ax, ay, az); }
   cyl(rt, rb, h, x, y, z, color, ax = 0, ay = 0, az = 0) { const a = this.seg(20, 7); return this.add(prim(`cyl${rt}/${rb}/${h}/${a}`, () => new THREE.CylinderGeometry(rt, rb, h, a)), color, x, y, z, ax, ay, az); }
+  // Half a ring (an arch) in the x-y plane before turning: ropes over a thatch.
+  // rv: a different height, for an arch over something flatter than a circle.
+  arc(r, tube, x, y, z, color, ax = 0, ay = 0, az = 0, rv = r) { const k = Math.round((tube / r) * 1000) / 1000; return this.add(prim(`arc${k}`, () => new THREE.TorusGeometry(1, k, 4, 12, Math.PI)), color, x, y, z, ax, ay, az, r, rv, r); }
   hex(r, h, x, y, z, color) { return this.add(prim(`hex${r}/${h}`, () => new THREE.CylinderGeometry(r, r, h, 6)), color, x, y, z); }
   roof(w, len, h, x, y, z, color, ry = 0) {
     return this.add(prim(`roof`, () => { const g = new THREE.CylinderGeometry(1 / Math.sqrt(3), 1 / Math.sqrt(3), 1, 3).toNonIndexed(); g.computeVertexNormals(); return g; }),
@@ -254,16 +257,40 @@ function plinth(v, owner, r) {
   v.cyl(r, r, 0.045, 0, 0.022, 0, pc(owner));
 }
 const BIG = 1.3; // buildings are drawn this much larger than life, to read at a glance
+const RY = 0.3; // how buildings are turned on their corners
+// Where things are on a building (its own x, y, z), for smoke, lights and flags.
+const CROFT_SMOKE = [0.17, 0.34, 0];
+const CROFT_LIGHTS = [[0.09, 0.1, 0.15, 0, 0.3], [-0.06, 0.06, 0.15, 0, 0.22]]; // x, y, z, kind (0 window, 1 fire), size
+const TOWER_LIGHTS = [[0, 0.2, 0.15, 0, 0.24], [0, 0.4, 0.15, 0, 0.24], [0.15, 0.25, 0, 0, 0.24], [0.15, 0.45, 0, 0, 0.24], [0.17, 0.22, 0.13, 1, 0.42]];
+const FLAG_AT = [0, 0.94, 0];
+function onCorner(p, l) {
+  const c = Math.cos(RY), s = Math.sin(RY);
+  return [p.x + (c * l[0] + s * l[2]) * BIG, TOP + l[1] * BIG, p.y + (-s * l[0] + c * l[2]) * BIG];
+}
 
+// A blackhouse, as on Lewis and in the Hebrides: low, round-cornered dry-stone walls
+// and a rounded thatch (in the clan's colour) held down by ropes weighted with stones,
+// with a stone lum at the gable end. Smoke rises from it (see "life on the island").
+const STONE = 0xa8a294;
 function croftModel(owner) {
   return model("croft" + owner, (v) => {
-    const col = pc(owner);
+    const col = pc(owner), ROPE = 0x7a6448, WALL_H = 0.17, TH_R = 0.145, TH_H = 0.1;
     plinth(v, owner, 0.25);
-    v.rbox(0.34, 0.16, 0.24, 0, 0.08, 0, 0xeee6d2, 0.05); // limewashed dry-stone walls
-    v.roof(0.3, 0.38, 0.55, 0, 0.16 + 0.3 / Math.sqrt(3) / 2 * 0.55, 0, col); // thatch in the clan's colour
-    v.rbox(0.07, 0.11, 0.02, 0.05, 0.055, 0.12, 0x5a3a26, 0.015); // door
-    v.cyl(0.025, 0.03, 0.08, -0.1, 0.27, 0, 0x8a8698); // lum (chimney)
-    v.rbox(0.09, 0.07, 0.07, 0.24, 0.035, -0.05, 0x4a3020, 0.01); // peat stack
+    v.rbox(0.4, WALL_H, 0.26, 0, WALL_H / 2, 0, STONE, 0.07); // dry-stone walls
+    const stones = [[-0.13, 0.05], [0.0, 0.11], [0.12, 0.04], [-0.16, 0.12], [0.15, 0.12], [-0.04, 0.03]];
+    for (const [x, y] of stones) v.ball(0.03, 0.02, 0.012, x, y, 0.13, x > 0.05 ? 0xc4bead : 0x8f897c);
+    // The rounded thatch sits on the wall heads, its eaves just past the walls.
+    v.cap(TH_R, 0.12, 0, WALL_H, 0, col, 0, 0, Math.PI / 2, TH_H / TH_R, 1, 1);
+    v.cyl(0.005, 0.005, 0.36, 0, WALL_H + TH_H, 0, ROPE, 0, 0, Math.PI / 2); // ridge rope
+    for (const x of [-0.11, 0, 0.11]) {
+      v.arc(TH_R + 0.004, 0.005, x, WALL_H, 0, ROPE, 0, Math.PI / 2, 0, TH_H + 0.004); // heather ropes over the thatch
+      for (const z of [-0.152, 0.152]) v.ball(0.02, 0.024, 0.018, x, WALL_H - 0.03, z, 0x8a8698); // ...weighted with stones
+    }
+    v.rbox(0.07, 0.11, 0.02, -0.06, 0.055, 0.13, 0x5a3a26, 0.015); // door
+    v.rbox(0.05, 0.04, 0.02, 0.09, 0.1, 0.13, 0x2b2233, 0.01); // a small deep window
+    v.rbox(0.08, 0.16, 0.09, 0.17, 0.23, 0, STONE, 0.02); // the lum at the gable end
+    v.rbox(0.09, 0.02, 0.1, 0.17, 0.31, 0, 0x8f897c, 0.008);
+    v.rbox(0.09, 0.07, 0.07, -0.27, 0.035, -0.06, 0x4a3020, 0.01); // peat stack
   });
 }
 function towerModel(owner, wall, metro) {
@@ -274,10 +301,16 @@ function towerModel(owner, wall, metro) {
     v.rbox(0.285, 0.07, 0.285, 0, 0.47, 0, col, 0.02); // a band in the clan's colour
     for (const [x, z] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) v.rbox(0.08, 0.08, 0.08, x, 0.6, z, 0xd6cfbf, 0.015); // battlements
     v.cone(0.13, 0.2, 0, 0.68, 0, col); // cap house roof
-    for (const y of [0.2, 0.4]) v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, 0x2b2233, 0.01); // window slits
+    for (const y of [0.2, 0.4]) {
+      v.rbox(0.03, 0.08, 0.02, 0, y, 0.136, 0x2b2233, 0.01); // window slits
+      v.rbox(0.02, 0.08, 0.03, 0.136, y + 0.05, 0, 0x2b2233, 0.01);
+    }
+    v.cyl(0.01, 0.014, 0.1, 0.17, 0.09, 0.13, 0x3a3346); // a brazier by the door
+    v.cyl(0.045, 0.025, 0.04, 0.17, 0.15, 0.13, 0x3a3346);
+    v.ball(0.035, 0.012, 0.035, 0.17, 0.17, 0.13, 0xff7a2a);
     v.rbox(0.08, 0.13, 0.02, 0, 0.065, 0.136, 0x5a3a26, 0.02);
     v.cyl(0.008, 0.008, 0.22, 0, 0.88, 0, 0x6b4a2a); // flagpole
-    v.rbox(0.13, 0.08, 0.01, 0.07, 0.94, 0, metro ? 0xffd23f : col, 0.01);
+    // (the flag itself waves: see "life on the island")
     if (metro) {
       v.ball(0.035, 0.035, 0.035, 0, 1.0, 0, 0xffd23f);
       v.rbox(0.31, 0.04, 0.31, 0, 0.5, 0, 0xffd23f, 0.015); // gilded band
@@ -482,21 +515,11 @@ export function createWorld() {
   sun.shadow.bias = -0.0006;
   scene.add(hemi, sun, sun.target);
   const SUN_OFF = new THREE.Vector3(-5, 12, 4);
-  let mood = MOODS.light, lastView = null;
-  function setMood(name) {
-    mood = MOODS[name] || MOODS.light;
-    scene.background.setHex(mood.sky);
-    scene.fog.color.setHex(mood.sky);
-    hemi.color.setHex(mood.hemiSky);
-    hemi.groundColor.setHex(mood.hemiGround);
-    hemi.intensity = mood.hemi;
-    sun.color.setHex(mood.sun);
-    sun.intensity = mood.sunI;
-    SUN_OFF.y = mood.sunY;
-    post.uniforms.grade.value.setHex(mood.grade);
-    pieceMat.emissive.setHex(name === "dark" ? 0x464046 : 0x2a2a2a); // pieces stay bright in the gloaming
-    redrawMat.emissive.copy(pieceMat.emissive);
-    if (lastView) { builtSig = null; publicUpdate(lastView, select); } // rebuild the sea in the new colours
+  let lastView = null;
+  // The light follows the island's own clock (day and night, below), whatever the
+  // panels' theme; this only re-applies it.
+  function setMood() {
+    applyClock();
     placeCamera();
   }
 
@@ -597,6 +620,7 @@ export function createWorld() {
     post.uniforms.texelN.value.set(pn / size.x, pn / size.y);
     camera.aspect = w / h;
     camera.fov = w / h < 1 ? 60 : 42;
+    lifeScale.value = size.y / (2 * Math.tan((camera.fov * Math.PI) / 360)); // point sizes in world units
     refit();
     placeCamera();
   }
@@ -644,7 +668,7 @@ export function createWorld() {
     land.add(vb.mesh());
     // The sea reaches past the fog; foam flecks drift on it.
     const R = Math.max(x1 - x0, z1 - z0) + 40;
-    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), seaMaterial(mood.sea));
+    sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), seaMaterial(0x4fb4dc));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
     sea.receiveShadow = true;
@@ -652,7 +676,7 @@ export function createWorld() {
     for (let i = 0; i < 70; i++) {
       const fx = x0 - 6 + rnd() * (x1 - x0 + 12), fz = z0 - 6 + rnd() * (z1 - z0 + 12);
       if (view.board.hexes.some((h) => h.t !== "sea" && Math.hypot(hexToPixel(h.q, h.r).x - fx, hexToPixel(h.q, h.r).y - fz) < 1.2)) continue;
-      fv.ball(0.18 + rnd() * 0.14, 0.004, 0.025, fx, SEA_Y + 0.004, fz, mood.ripple, 0, rnd() * 3, 0); // a soft ripple, not a bird
+      fv.ball(0.18 + rnd() * 0.14, 0.004, 0.025, fx, SEA_Y + 0.004, fz, 0xffffff, 0, rnd() * 3, 0); // a soft ripple, not a bird
     }
     foam = fv.mesh(toon({ vertexColors: true }), false);
     foam.layers.set(GLOW_LAYER); // ripples get no ink outline
@@ -669,7 +693,8 @@ export function createWorld() {
     }
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: mood.lines, transparent: true, opacity: 0.35 }));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.35 }));
+    seaLines = lines;
     lines.layers.set(GLOW_LAYER);
     land.add(lines);
 
@@ -678,6 +703,8 @@ export function createWorld() {
     userMoved = false;
     refit();
     numbersKey = "";
+    knownPieces = null; // a new board: nothing on it pops in
+    applyClock();
     placeCamera();
   }
 
@@ -708,18 +735,232 @@ export function createWorld() {
   // drawn again on top (equal depth), wiping the silhouette off its own front.
   const xrayMat = new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
   const redrawMat = toon({ vertexColors: true, emissive: 0x2a2a2a, fog: false, depthWrite: false, depthFunc: THREE.EqualDepth });
+  // ----- day and night: a whole day passes every 4 rounds -----
+  // Dawn, day, the gloaming and night, one per round. Night stays well lit (a bright
+  // moon and a blue sky-glow), so the map is always easy to read.
+  const DAY = [
+    { at: 0, sky: 0xf2b9a6, hemiSky: 0xffe2d0, hemiGround: 0x7a6aa0, hemi: 1.12, sun: 0xffc49a, sunI: 2.5, sunX: -9, sunY: 6, sea: 0x55a9cf, ripple: 0xc6e4f2, lines: 0xd8e4f4, grade: 0xfff2ec, emis: 0x383232, smoke: 0xf2e6e6, night: 0.3 },
+    { at: 0.25, sky: 0xa8dcff, hemiSky: 0xfff4ec, hemiGround: 0x7d6fa8, hemi: 1.15, sun: 0xfff3dc, sunI: 2.9, sunX: -5, sunY: 12, sea: 0x4fb4dc, ripple: 0x9fdcf2, lines: 0xbfe9ff, grade: 0xffffff, emis: 0x2a2a2a, smoke: 0xeeeef2, night: 0 },
+    { at: 0.5, sky: 0x2b2a52, hemiSky: 0xc8c0f0, hemiGround: 0x3c3070, hemi: 1.0, sun: 0xffc89a, sunI: 2.4, sunX: 8, sunY: 7, sea: 0x2f6e9c, ripple: 0x6fa8cf, lines: 0x8fb4e0, grade: 0xe4dcff, emis: 0x464046, smoke: 0xb8b0d0, night: 0.7 },
+    { at: 0.75, sky: 0x18204a, hemiSky: 0xb4c0ff, hemiGround: 0x34407a, hemi: 1.2, sun: 0xc4d2ff, sunI: 1.8, sunX: -3, sunY: 11, sea: 0x245a88, ripple: 0x5a84bc, lines: 0x7a9ad0, grade: 0xcdd4f6, emis: 0x4a5066, smoke: 0x9aa4c8, night: 1 },
+  ];
+  const _ca = new THREE.Color(), _cb = new THREE.Color();
+  let clock = 0, clockTo = 0, clockSet = false, seaLines = null;
+  function applyClock() {
+    const c = ((clock % 1) + 1) % 1;
+    let i = DAY.length - 1;
+    while (i > 0 && DAY[i].at > c) i--;
+    const a = DAY[i], b = DAY[(i + 1) % DAY.length];
+    // Each part of the day holds for most of its round, then turns to the next during
+    // the round's last turns.
+    let f = (c - a.at) / (((b.at - a.at + 1) % 1) || 1);
+    f = Math.min(1, Math.max(0, (f - 0.55) / 0.45));
+    f = f * f * (3 - 2 * f);
+    const col = (k, out) => out.copy(_ca.setHex(a[k]).lerp(_cb.setHex(b[k]), f));
+    const num = (k) => a[k] + (b[k] - a[k]) * f;
+    col("sky", scene.background);
+    scene.fog.color.copy(scene.background);
+    col("hemiSky", hemi.color);
+    col("hemiGround", hemi.groundColor);
+    hemi.intensity = num("hemi");
+    col("sun", sun.color);
+    sun.intensity = num("sunI");
+    SUN_OFF.set(num("sunX"), num("sunY"), 4);
+    sun.position.set(cam.x, 0, cam.z).add(SUN_OFF);
+    col("grade", post.uniforms.grade.value);
+    col("emis", pieceMat.emissive);
+    redrawMat.emissive.copy(pieceMat.emissive);
+    flagMat.emissive.copy(pieceMat.emissive);
+    if (sea) col("sea", sea.material.color);
+    if (foam) col("ripple", foam.material.color);
+    if (seaLines) col("lines", seaLines.material.color);
+    col("smoke", smokeMat.uniforms.uColor.value);
+    glowMat.uniforms.uNight.value = num("night");
+    dirty = true;
+  }
+  // Where the clock should be for this view: a quarter of a day per round (each turn
+  // moves it on a little): round 1 morning, 2 midday, 3 the gloaming, 4 night, and so on.
+  function setClock(view) {
+    const n = view.players.length || 1;
+    const to = view.turn ? (view.turn.n - 1) / n / 4 : 0;
+    if (!clockSet || to < clockTo) {
+      clock = clockTo = to;
+      clockSet = true;
+      applyClock();
+    } else clockTo = to;
+  }
+  function stepClock(dt) {
+    if (clock === clockTo) return false;
+    clock = clockTo - clock > 0.6 ? clockTo : Math.min(clockTo, clock + dt * 0.06);
+    applyClock();
+    return true;
+  }
+
+  // ----- life on the island: chimney smoke, lit windows and fires, waving flags -----
+  // All cheap: smoke and lights are one point cloud each, moved entirely in their
+  // shaders; the flags are one instanced mesh. Nothing here adds a draw per building.
+  const lifeTime = { value: 0 }, lifeScale = { value: 400 };
+  const smokeMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: lifeTime, uScale: lifeScale, uColor: { value: new THREE.Color(0xeeeef2) } },
+    vertexShader: `
+      uniform float uTime, uScale;
+      attribute float aSeed;
+      varying float vA;
+      void main() {
+        float life = fract(uTime * 0.13 + aSeed);
+        vec3 p = position;
+        p.y += life * 0.7;
+        p.x += life * 0.2 + sin(uTime * 0.8 + aSeed * 20.0) * 0.04 * life;
+        p.z += life * 0.06;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = (0.06 + life * 0.18) * uScale / -mv.z;
+        vA = smoothstep(0.0, 0.2, life) * (1.0 - life) * 0.32;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying float vA;
+      void main() {
+        float a = smoothstep(0.5, 0.12, length(gl_PointCoord - 0.5)) * vA;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true, depthWrite: false, fog: false,
+  });
+  const glowMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: lifeTime, uScale: lifeScale, uNight: { value: 0 } },
+    vertexShader: `
+      uniform float uTime, uScale, uNight;
+      attribute float aSeed, aKind, aSize;
+      varying float vA, vKind;
+      void main() {
+        float fire = step(0.5, aKind);
+        float flick = mix(0.85 + 0.15 * sin(uTime * 2.0 + aSeed * 40.0),
+          0.7 + 0.3 * sin(uTime * 13.0 + aSeed * 40.0) * sin(uTime * 7.3 + aSeed * 13.0), fire);
+        vec3 p = position;
+        p.y += fire * 0.012 * sin(uTime * 11.0 + aSeed * 9.0);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aSize * (0.85 + 0.3 * flick) * uScale / -mv.z;
+        vA = flick * mix(uNight, 0.3 + 0.7 * uNight, fire); // braziers burn by day too, faintly
+        vKind = fire;
+      }`,
+    fragmentShader: `
+      varying float vA, vKind;
+      void main() {
+        float r = length(gl_PointCoord - 0.5);
+        float core = smoothstep(0.5, 0.0, r);
+        vec3 col = vKind > 0.5 ? mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.92, 0.55), core * core) : vec3(1.0, 0.72, 0.32);
+        float a = (core * 0.55 + core * core * 0.9) * vA; // a bright heart in a soft halo
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(col, a);
+      }`,
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+  });
+  const flagGeo = new THREE.BoxGeometry(0.13, 0.08, 0.012, 3, 1, 1).translate(0.067, 0, 0);
+  const flagMat = toon({ fog: false, emissive: 0x2a2a2a });
+  let smoke = null, glows = null, flags = null, flagAt = [];
+  function points(pos, attrs, mat) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    for (const [k, v] of Object.entries(attrs)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
+    const o = new THREE.Points(g, mat);
+    o.frustumCulled = false;
+    o.layers.set(GLOW_LAYER); // no ink outline
+    o.renderOrder = 25;
+    scene.add(o);
+    return o;
+  }
+  function buildLife(view) {
+    for (const o of [smoke, glows, flags]) if (o) { scene.remove(o); if (o !== flags) o.geometry.dispose(); else o.dispose(); }
+    smoke = glows = flags = null;
+    flagAt = [];
+    const sp = [], ss = [], gp = [], gs = [], gk = [], gz = [], fc = [];
+    for (const [id, b] of Object.entries(view.pieces.v)) {
+      const p = cornerToPixel(id), r = seeded(id);
+      if (b.kind === "tower") {
+        flagAt.push({ at: onCorner(p, FLAG_AT), seed: r() * 6 });
+        fc.push(b.metro ? "#ffd23f" : pc(b.owner));
+      } else {
+        const at = onCorner(p, CROFT_SMOKE), s0 = r();
+        for (let i = 0; i < 4; i++) { sp.push(...at); ss.push(i / 4 + s0 * 0.25); }
+      }
+      for (const l of b.kind === "tower" ? TOWER_LIGHTS : CROFT_LIGHTS) {
+        gp.push(...onCorner(p, l));
+        gs.push(r());
+        gk.push(l[3]);
+        gz.push(l[4] * BIG);
+      }
+    }
+    if (sp.length) smoke = points(sp, { aSeed: ss }, smokeMat);
+    if (gp.length) glows = points(gp, { aSeed: gs, aKind: gk, aSize: gz }, glowMat);
+    if (flagAt.length) {
+      flags = new THREE.InstancedMesh(flagGeo, flagMat, flagAt.length);
+      fc.forEach((c, i) => flags.setColorAt(i, _ca.set(c)));
+      flags.castShadow = true;
+      flags.frustumCulled = false;
+      scene.add(flags);
+      waveFlags(lifeTime.value);
+    }
+  }
+  function waveFlags(tt) {
+    if (!flags) return;
+    flagAt.forEach((f, i) => {
+      const flap = Math.sin(tt * 2.4 + f.seed) * 0.35 + Math.sin(tt * 5.1 + f.seed * 2) * 0.08;
+      _m4.compose(_w.set(...f.at), _q.setFromEuler(_e.set(0, RY + 0.6 + flap, 0)), _sc.set(BIG * (0.92 + 0.08 * Math.sin(tt * 6 + f.seed)), BIG, BIG));
+      flags.setMatrixAt(i, _m4);
+    });
+    flags.instanceMatrix.needsUpdate = true;
+  }
+
+  // ----- new pieces pop up onto the board -----
+  const POP_MS = 650;
+  let knownPieces = null, pops = [];
+  const popGroup = new THREE.Group();
+  scene.add(popGroup);
+  function stepPops(time) {
+    if (!pops.length) return false;
+    let done = false;
+    for (const p of pops) {
+      const k = Math.min(1, (time - p.t0) / POP_MS);
+      if (k >= 1) done = true;
+      const c1 = 1.9, back = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); // ease out, overshooting a little
+      p.mesh.scale.setScalar(Math.max(0.001, back));
+      p.mesh.position.y = p.y + (1 - k) * (1 - k) * 0.35;
+    }
+    if (done && lastView) buildPieces(lastView);
+    return true;
+  }
+
   function buildPieces(view) {
     for (const c of [...pieces.children]) { pieces.remove(c); c.geometry.dispose(); }
+    for (const p of pops) { popGroup.remove(p.mesh); p.mesh.geometry.dispose(); }
+    const now = performance.now();
+    const live = new Map(pops.filter((p) => now - p.t0 < POP_MS).map((p) => [p.key, p.t0]));
+    pops = [];
+    const seen = new Set();
     const vb = new VB(0.7);
+    // Each piece goes into the one merged mesh, unless it has just been built: then it
+    // gets its own mesh for a moment, to pop up, and joins the rest afterwards.
+    const put = (key, m, x, y, z, ry, s = 1) => {
+      seen.add(key);
+      if (knownPieces && !knownPieces.has(key) && !live.has(key)) live.set(key, now);
+      if (!live.has(key)) return vb.merge(m, x, y, z, ry, s);
+      const one = new VB(0.7).merge(m, 0, 0, 0, ry, s);
+      const mesh = one.mesh(pieceMat);
+      mesh.position.set(x, y, z);
+      popGroup.add(mesh);
+      pops.push({ key, mesh, y, t0: live.get(key) });
+    };
     for (const [id, b] of Object.entries(view.pieces.v)) {
       const p = cornerToPixel(id);
-      vb.merge(b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, 0.3, BIG);
+      put("v" + id + b.kind + (b.wall ? "w" : "") + (b.metro ? "m" : ""), b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, RY, BIG);
     }
     for (const [id, e] of Object.entries(view.pieces.e)) {
       const [ka, kb] = id.split("|");
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
       const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ang = -Math.atan2(b.y - a.y, b.x - a.x);
-      if (e.kind === "road") vb.merge(roadModel(e.owner), mx, TOP, mz, ang);
+      if (e.kind === "road") put("e" + id + "road", roadModel(e.owner), mx, TOP, mz, ang);
       else {
         // Birlinns float on the sea side of their edge.
         const seaHex = view.board.hexes.find((h) => h.t === "sea" && hexCorners(h.q, h.r).includes(ka) && hexCorners(h.q, h.r).includes(kb));
@@ -729,12 +970,12 @@ export function createWorld() {
           sx += (c.x - mx) * 0.22;
           sz += (c.y - mz) * 0.22;
         }
-        vb.merge(shipModel(e.owner), sx, SEA_Y, sz, ang);
+        put("e" + id + "ship", shipModel(e.owner), sx, SEA_Y, sz, ang);
       }
     }
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
       const p = cornerToPixel(id);
-      vb.merge(knightModel(k.owner, k.level, k.active), p.x, TOP, p.y, 0.6);
+      put("k" + id + k.level, knightModel(k.owner, k.level, k.active), p.x, TOP, p.y, 0.6);
     }
     if (view.board.robber) {
       const c = hexToPixel(...Object.values(splitKey(view.board.robber)));
@@ -758,6 +999,8 @@ export function createWorld() {
       redraw.layers.set(GLOW_LAYER);
       pieces.add(solid, xray, redraw);
     }
+    knownPieces = seen;
+    buildLife(view);
   }
   const splitKey = (k) => {
     const [q, r] = k.split(",").map(Number);
@@ -1000,6 +1243,8 @@ export function createWorld() {
     const tt = time / 1000;
     if (foam) foam.position.y = Math.sin(tt * 0.8) * 0.006;
     seaTime.value = tt;
+    lifeTime.value = tt;
+    waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
       m.material.opacity = m.material.color.getHex() === MARK_HOVER ? 1 : m.userData.subtle ? 0.4 : pulse;
@@ -1030,10 +1275,14 @@ export function createWorld() {
     renderer.autoClear = true;
     dirty = false;
   }
-  let lastFrame = 0;
+  let lastFrame = 0, lastTick = 0;
   function loop(time) {
     requestAnimationFrame(loop);
     if (document.hidden || !el.isConnected) return;
+    const dt = Math.min(0.1, (time - (lastTick || time)) / 1000);
+    lastTick = time;
+    if (stepClock(dt)) dirty = true;
+    if (stepPops(time)) dirty = true;
     // Full speed while something moves; a calm 15 fps otherwise (the foam still bobs).
     const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
@@ -1104,6 +1353,7 @@ export function createWorld() {
       builtSig = view.board.sig;
       buildLand(view);
     }
+    setClock(view);
     buildNumbers(view);
     buildPieces(view);
     buildMarkers(view, sel || null);

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Player bar portraits (test page)</title>
+  <link rel="stylesheet" href="../style.css">
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
+  <style>
+    body { padding: 8px; }
+    #rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
+    figure { margin: 0; text-align: center; font-size: 0.75rem; color: var(--text); }
+    .pface { display: inline-block; width: 64px; height: 64px; --pc: #d6b254; }
+  </style>
+</head>
+<body>
+  <!-- Every character's portrait as the player bar shows it, everyday and in Highland dress. -->
+  <div id="rows"></div>
+  <script type="module">
+    import { portrait, onPortraits } from "../portraits.js";
+    import { AVATARS } from "../avatar-list.js";
+    function draw() {
+      const rows = document.getElementById("rows");
+      rows.textContent = "";
+      for (const a of AVATARS) for (const hl of [false, true]) {
+        const f = document.createElement("figure"), face = document.createElement("span");
+        face.className = "pface";
+        face.style.setProperty("--pc", a.major);
+        const src = portrait(a.id, hl);
+        if (src) { const img = new Image(); img.src = src; face.append(img); }
+        f.append(face, document.createElement("br"), a.name + (hl ? " (kilt)" : ""));
+        rows.append(f);
+      }
+    }
+    onPortraits(draw);
+    draw();
+  </script>
+</body>
+</html>

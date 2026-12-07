@@ -209,7 +209,8 @@ body:has(.game) { overflow: hidden; overscroll-behavior: none; }
 }
 
 /* Players along the top */
-.pstrip { list-style: none; margin: 0; padding: 0; display: flex; gap: 5px; overflow-x: auto; flex: 1 1 auto; scrollbar-width: none; }
+/* Never scrolls sideways: players wrap onto more lines as the table fills. */
+.pstrip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; flex: 1 1 auto; min-width: 0; }
 .pstrip::-webkit-scrollbar { display: none; }
 .pchip { display: flex; align-items: center; gap: 4px; padding: 3px 7px 3px 4px; flex: 0 0 auto; max-width: 46vw; border-color: #2b1d33; }
 .pchip.current { box-shadow: 0 0 0 3px var(--oat), 0 3px 0 rgba(43, 29, 51, 0.35); }
@@ -233,7 +234,6 @@ body:has(.game) { overflow: hidden; overscroll-behavior: none; }
 .pstats, .pawards { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .pawards:empty { display: none; }
 .pmore { background: #efe6d6; border-radius: 6px; padding: 0 5px; font-size: 0.8rem; white-space: nowrap; }
-.pstrip-wrap.open .pstrip { flex-wrap: wrap; overflow: visible; }
 .pstrip-wrap.open .pchip { flex: 1 1 150px; max-width: none; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 18px; }
 .pstrip-wrap.open .pface { width: 54px; height: 54px; }
 .pstrip-wrap.open .pname { font-weight: bold; font-size: 0.95rem; max-width: 12em; }

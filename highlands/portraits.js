@@ -9,6 +9,10 @@
 import * as THREE from "three";
 import { buildAvatar, disposeAvatar } from "./avatars.js";
 
+// Characters with something tall above the head (Catstar's star, the Captain's guitar)
+// are framed from lower down, so the face sits in the middle of the circle.
+// top: how far up the frame reaches, as a share of the model's height.
+const FRAME = { catstar: { top: 0.74 }, captain: { top: 0.84, narrow: true, x: 0.03 } }; // narrow: ignore the width (his guitar); x: shift sideways, as a share of the width
 const SIZE = 160; // pixels; shown at 30-64 css px, so sharp on any screen
 const cache = new Map(); // key -> data URL
 const queue = new Set();
@@ -46,10 +50,12 @@ function draw(key) {
   // (characters face -z, as on the lobby knoll).
   const box = new THREE.Box3().setFromObject(m.group);
   const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const top = box.max.y, bottom = box.max.y - size.y * 0.6;
-  const span = Math.max(top - bottom, size.x * 0.95) * 1.08;
+  const fit = FRAME[id] || {};
+  const top = box.min.y + size.y * (fit.top || 1), bottom = top - size.y * 0.6 * (fit.top || 1);
+  const span = Math.max(top - bottom, fit.narrow ? 0 : size.x * 0.95) * 1.08;
   const lookY = (top + bottom) / 2;
   const dist = span / 2 / Math.tan((camera.fov * Math.PI) / 360);
+  mid.x += (fit.x || 0) * size.x;
   camera.position.set(mid.x + dist * 0.18, lookY + span * 0.1, mid.z - dist);
   camera.lookAt(mid.x, lookY, mid.z);
   renderer.render(scene, camera);
