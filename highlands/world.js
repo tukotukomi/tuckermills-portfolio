@@ -707,8 +707,8 @@ export function createWorld() {
       signs.add(sp);
     }
     land.add(vb.mesh());
-    // The sea reaches past the fog.
-    const R = Math.max(x1 - x0, z1 - z0) + 40;
+    // The sea reaches past the fog, however far out you zoom (the far isles stand on it).
+    const R = Math.max(x1 - x0, z1 - z0) + 140;
     sea = new THREE.Mesh(new THREE.CircleGeometry(R, 48), seaMaterial(0x4fb4dc));
     sea.rotation.x = -Math.PI / 2;
     sea.position.set((x0 + x1) / 2, SEA_Y, (z0 + z1) / 2);
@@ -851,6 +851,98 @@ export function createWorld() {
     scene.add(m);
     return m;
   })();
+
+  // ----- the far horizon: a few distant isles, and now and then a tall ship -----
+  // On a ring round the camera like the clouds, scaled out to the horizon (see render).
+  // Drawn hazy (blended toward the sky's colour, lit by the clouds' light), with no outline,
+  // as one merged mesh for the isles and one small one for the ship: next to no cost.
+  // Sparse on purpose: a handful of shapes with wide open sea between them.
+  const farMat = new THREE.ShaderMaterial({
+    uniforms: { uSky: { value: new THREE.Color() }, uLight: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0.45 } },
+    vertexColors: true,
+    vertexShader: "varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: `
+      uniform vec3 uSky, uLight; uniform float uHaze; varying vec3 vC;
+      void main() {
+        gl_FragColor = vec4(mix(vC * uLight, uSky, uHaze), 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const horizon = new THREE.Group();
+  horizon.layers.set(GLOW_LAYER);
+  scene.add(horizon);
+  const farIsles = (() => {
+    const v = new VB(0.5);
+    const HILL = 0x5f7a5a, MOOR = 0x7a6f86, ROCK = 0x7d7f8c, BASE = SEA_Y - 0.6;
+    const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+    // A tall, jagged isle of peaks (the biggest, alone in its stretch of sky).
+    { const [x, z] = at(0.5, 50), t = -0.5;
+      v.cone(5.2, 6.5, x, BASE + 3.25, z, MOOR, 0, t, 0);
+      v.cone(3.4, 4.6, x + Math.sin(0.5) * 3.8, BASE + 2.3, z - Math.cos(0.5) * 3.8, ROCK, 0, t, 0);
+      v.cone(3.8, 3.6, x - Math.sin(0.5) * 4.6, BASE + 1.8, z + Math.cos(0.5) * 4.6, HILL, 0, t, 0); }
+    // A long, low isle of rolling hills.
+    { const [x, z] = at(2.3, 47);
+      v.ball(7.5, 1.7, 2.4, x, BASE + 0.4, z, HILL, 0, -2.3 + Math.PI / 2, 0);
+      v.ball(3.2, 1.6, 2.0, x + Math.sin(2.3) * 2.5, BASE + 1.0, z - Math.cos(2.3) * 2.5, MOOR, 0, -2.3 + Math.PI / 2, 0); }
+    // Two sea stacks standing apart.
+    { const [x, z] = at(3.45, 44);
+      v.cyl(0.55, 0.9, 3.6, x, BASE + 1.8, z, ROCK);
+      v.cyl(0.4, 0.7, 2.4, x + Math.sin(3.45) * 2.2, BASE + 1.2, z - Math.cos(3.45) * 2.2, ROCK); }
+    // A small whaleback isle.
+    { const [x, z] = at(4.4, 48);
+      v.ball(3.4, 1.5, 2.2, x, BASE + 0.5, z, HILL, 0, -4.4 + Math.PI / 2, 0); }
+    // A middling isle with a single hill and a low tail.
+    { const [x, z] = at(5.55, 51);
+      v.cone(3.6, 3.4, x, BASE + 1.7, z, HILL);
+      v.ball(4.2, 1.1, 1.8, x - Math.sin(5.55) * 3.2, BASE + 0.4, z + Math.cos(5.55) * 3.2, MOOR, 0, -5.55 + Math.PI / 2, 0); }
+    const m = new THREE.Mesh(v.geometry(), farMat);
+    m.layers.set(GLOW_LAYER);
+    m.frustumCulled = false;
+    horizon.add(m);
+    return m;
+  })();
+  // A tall ship: a dark hull with a high stern, three masts of pale square sails.
+  const farShip = (() => {
+    const v = new VB(0.5), HULL = 0x3a2c2a, SAIL = 0xf2ece0, SPAR = 0x4a3a30;
+    v.rbox(4.4, 0.7, 1.0, 0, 0.35, 0, HULL, 0.2);
+    v.rbox(1.1, 0.6, 0.95, -1.7, 0.95, 0, HULL, 0.1); // the stern castle
+    v.cyl(0.06, 0.2, 1.4, 2.6, 0.9, 0, SPAR, 0, 0, -1.2); // bowsprit
+    for (const [x, h] of [[-0.9, 3.4], [0.4, 4.0], [1.6, 3.2]]) {
+      v.cyl(0.06, 0.08, h, x, 0.7 + h / 2, 0, SPAR);
+      for (const [y, w] of [[0.32, 1.0], [0.62, 0.82], [0.86, 0.6]]) v.rbox(0.08, h * 0.24, w * 1.9, x + 0.05, 0.7 + h * y, 0, SAIL, 0.04);
+    }
+    const m = new THREE.Mesh(v.geometry(), farMat);
+    m.layers.set(GLOW_LAYER);
+    m.frustumCulled = false;
+    m.visible = false;
+    horizon.add(m);
+    return m;
+  })();
+  // Every few minutes one sails slowly across a stretch of the horizon, then is gone.
+  let shipFrom = 0, shipNext = 90 + Math.random() * 90, shipPath = null, shipAim = null;
+  const SHIP_SECS = 80;
+  function stepFarShip(tt) {
+    if (!shipPath) {
+      if (tt < shipNext) return;
+      const a = shipAim ?? Math.random() * Math.PI * 2, span = 0.22, r = 44, dir = Math.random() < 0.5 ? 1 : -1;
+      const a0 = a - span * dir, a1 = a + span * dir;
+      shipPath = { x0: Math.cos(a0) * r, z0: Math.sin(a0) * r, x1: Math.cos(a1) * r, z1: Math.sin(a1) * r };
+      farShip.rotation.y = -Math.atan2(shipPath.z1 - shipPath.z0, shipPath.x1 - shipPath.x0);
+      shipFrom = tt;
+      shipAim = null;
+      farShip.visible = true;
+    }
+    const k = (tt - shipFrom) / SHIP_SECS;
+    if (k >= 1) {
+      shipPath = null;
+      farShip.visible = false;
+      shipNext = tt + 150 + Math.random() * 150;
+      return;
+    }
+    farShip.position.set(shipPath.x0 + (shipPath.x1 - shipPath.x0) * k, SEA_Y - 0.15 + Math.sin(tt * 0.9) * 0.05, shipPath.z0 + (shipPath.z1 - shipPath.z0) * k);
+    farShip.rotation.z = Math.sin(tt * 0.7) * 0.02;
+    farShip.scale.setScalar(0.45); // a big ship, but a long way off
+  }
   function applyClock() {
     const c = ((clock % 1) + 1) % 1;
     let i = DAY.length - 1;
@@ -889,6 +981,8 @@ export function createWorld() {
     if (seaLines) col("lines", seaLines.material.color);
     col("smoke", smokeMat.uniforms.uColor.value);
     col("cloud", cloudMat.color);
+    farMat.uniforms.uLight.value.copy(cloudMat.color);
+    farMat.uniforms.uSky.value.copy(scene.background);
     col("haar", haarMat.uniforms.uColor.value);
     glowMat.uniforms.uNight.value = num("night");
     seaLife.uNight.value = num("night");
@@ -1637,8 +1731,15 @@ export function createWorld() {
     stepGlide(time);
     const tt = time / 1000;
     lifeTime.value = tt;
-    clouds.position.set(camera.position.x, 0, camera.position.z);
+    // Always above the eye (however high you zoom out), so they only come into view when
+    // you look out toward the horizon, never when you look down on the board.
+    clouds.position.set(camera.position.x, camera.position.y - 1, camera.position.z);
     clouds.rotation.y = tt * 0.006; // drifting slowly round the sky
+    horizon.position.set(camera.position.x, 0, camera.position.z);
+    // Out where the sea is fading into the sky (partway into the fog, which moves with the
+    // zoom), so the isles always stand on the horizon you see, the same size to the eye.
+    horizon.scale.setScalar((scene.fog.near + 0.5 * (scene.fog.far - scene.fog.near)) / 46);
+    stepFarShip(tt);
     waveFlags(tt);
     for (const m of markers.children) {
       const pulse = 0.65 + 0.3 * Math.sin(tt * 4);
@@ -1806,8 +1907,9 @@ export function createWorld() {
     setMood,
     focusSpot,
     // The players' piece colours, in seat order (from their characters).
-    // For tests: call up a sighting now ("whale" or "birds").
+    // For tests: call up a sighting now ("whale", "birds" or "ship").
     sighting(kind) {
+      if (kind === "ship") { shipNext = 0; shipAim = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)); return; } // straight ahead
       if (kind === "whale") nextWhale = 0;
       else nextBirds = 0;
     },
