@@ -1,11 +1,117 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Hearth & Highlands: a hex of glen under a gloaming sky, a thistle at its heart. -->
-  <rect width="512" height="512" rx="96" fill="#2b2a52"/>
-  <polygon points="256,70 417,163 417,349 256,442 95,349 95,163" fill="#aee35e" stroke="#1d1424" stroke-width="18" stroke-linejoin="round"/>
-  <polygon points="256,110 382,183 382,329 256,402 130,329 130,183" fill="#9bd85a" opacity="0.6"/>
-  <path d="M256 372V268" stroke="#4f7a35" stroke-width="16" fill="none" stroke-linecap="round"/>
-  <path d="M256 330l-46-24 38 2M256 346l46-24-38 2" stroke="#4f7a35" stroke-width="12" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M206 268c0-40 24-50 50-50s50 10 50 50c-16 16-84 16-100 0z" fill="#6f9a4c" stroke="#1d1424" stroke-width="8"/>
-  <path d="M212 222c0-42 18-76 44-92 26 16 44 50 44 92-26-16-62-16-88 0z" fill="#a45bb5" stroke="#1d1424" stroke-width="8"/>
-  <path d="M230 186l26-52M256 192V126M282 186l-26-52" stroke="#d79be3" stroke-width="6" fill="none"/>
+  <!-- Hearth & Highlands: a glen hex seen at eye level in the gloaming, with a blackhouse
+       croft (red clan) and a peel tower (blue clan) on it, as they stand on the board.
+       Full bleed so phones can round or mask it; the subject stays inside the middle 80%. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2a52"/>
+      <stop offset="0.45" stop-color="#5a3f6e"/>
+      <stop offset="0.7" stop-color="#c8705a"/>
+      <stop offset="0.8" stop-color="#f0a860"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c6396"/>
+      <stop offset="1" stop-color="#152f4f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd27a" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Tuko's tartan (fox orange, blue line), woven as highland.js weaves it: warp over weft at half strength -->
+    <pattern id="tuko" patternUnits="userSpaceOnUse" width="24" height="24" patternTransform="translate(321 62) rotate(-8) scale(0.72)">
+      <rect y="0" width="24" height="7.2" fill="#6b3a12"/><rect y="7.2" width="24" height="4.8" fill="#ff8a2a"/><rect y="12" width="24" height="0.96" fill="#1d1424"/><rect y="12.96" width="24" height="1.44" fill="#6b3a12"/><rect y="14.4" width="24" height="1.2" fill="#3f8fe0"/><rect y="15.6" width="24" height="1.2" fill="#6b3a12"/><rect y="16.8" width="24" height="0.48" fill="#82b6eb"/><rect y="17.28" width="24" height="6.72" fill="#6b3a12"/>
+      <g opacity="0.5"><rect x="0" width="7.2" height="24" fill="#6b3a12"/><rect x="7.2" width="4.8" height="24" fill="#ff8a2a"/><rect x="12" width="0.96" height="24" fill="#1d1424"/><rect x="12.96" width="1.44" height="24" fill="#6b3a12"/><rect x="14.4" width="1.2" height="24" fill="#3f8fe0"/><rect x="15.6" width="1.2" height="24" fill="#6b3a12"/><rect x="16.8" width="0.48" height="24" fill="#82b6eb"/><rect x="17.28" width="6.72" height="24" fill="#6b3a12"/></g>
+    </pattern>
+  </defs>
+
+  <!-- Sky, a rising moon and a few stars -->
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="424" cy="206" r="22" fill="#fff4d6"/>
+  <circle cx="433" cy="200" r="18" fill="#5a3f6e" opacity="0.35"/>
+  <g fill="#fff4d6">
+    <circle cx="210" cy="96" r="3"/><circle cx="400" cy="130" r="2.5"/>
+    <circle cx="430" cy="96" r="2"/><circle cx="96" cy="180" r="2"/><circle cx="250" cy="150" r="2"/>
+  </g>
+
+  <!-- Far hills and the sea at the horizon -->
+  <path d="M0 312 L0 262 Q40 238 78 252 Q118 214 166 246 Q206 226 236 250 L290 236 Q330 206 378 238 Q420 222 452 246 Q484 236 512 250 L512 312 Z" fill="#4a3d6e"/>
+  <path d="M0 312 L0 284 Q60 270 120 286 Q190 268 260 290 Q340 272 420 288 Q470 278 512 286 L512 312 Z" fill="#3a2f58"/>
+  <rect y="310" width="512" height="202" fill="url(#sea)"/>
+  <g stroke="#9fd0f0" stroke-width="4" stroke-linecap="round" opacity="0.45">
+    <path d="M40 430h34M440 452h30M60 486h26M410 412h22"/>
+  </g>
+
+  <!-- The hex, seen nearly side-on: grass top, earth and rock sides -->
+  <g stroke="#1d1424" stroke-width="7" stroke-linejoin="round">
+    <path d="M86 330 L171 359 L171 414 L86 380 Z" fill="#8a6a4e"/>
+    <path d="M171 359 L341 359 L341 414 L171 414 Z" fill="#a47c56"/>
+    <path d="M341 359 L426 330 L426 380 L341 414 Z" fill="#6f5440"/>
+    <path d="M86 330 L171 301 L341 301 L426 330 L341 359 L171 359 Z" fill="#aee35e"/>
+  </g>
+  <!-- grass lip over the sides, strata and stones -->
+  <path d="M90 334 L171 362 L341 362 L422 334 L422 344 L341 372 L171 372 L90 344 Z" fill="#7fb848"/>
+  <g fill="none" stroke="#5e4634" stroke-width="4" stroke-linecap="round" opacity="0.7">
+    <path d="M190 392h46M262 386h56M106 366l40 14M370 372l36-14"/>
+  </g>
+  <g fill="#9bd85a">
+    <ellipse cx="128" cy="326" rx="16" ry="4"/><ellipse cx="372" cy="342" rx="18" ry="4"/>
+    <ellipse cx="300" cy="312" rx="14" ry="3"/>
+  </g>
+  <!-- heather tufts -->
+  <g fill="#b27ad2" stroke="#1d1424" stroke-width="3">
+    <circle cx="110" cy="330" r="5"/><circle cx="118" cy="326" r="4"/>
+    <circle cx="392" cy="332" r="5"/><circle cx="401" cy="336" r="4"/>
+  </g>
+
+  <!-- Peel tower (blue clan): pale stone, clan band, battlements, cap-house roof, flag -->
+  <g stroke="#1d1424" stroke-width="7" stroke-linejoin="round">
+    <path d="M350 152 L372 144 L372 318 L350 326 Z" fill="#a8a294"/>
+    <rect x="292" y="152" width="58" height="174" fill="#d6cfbf"/>
+    <path d="M350 176 L372 168 L372 186 L350 194 Z" fill="#234a85"/>
+    <rect x="290" y="176" width="62" height="18" fill="#2f5fa8"/>
+    <path d="M288 134 h16 v18 h-16 Z M313 134 h16 v18 h-16 Z M338 134 h16 v18 h-16 Z" fill="#d6cfbf"/>
+    <path d="M356 128 l14 -5 v18 l-14 5 Z" fill="#a8a294"/>
+    <path d="M300 134 L321 92 L342 134 Z" fill="#2f5fa8"/>
+  </g>
+  <path d="M321 92 V58" stroke="#1d1424" stroke-width="6" stroke-linecap="round"/>
+  <path transform="translate(321 62) scale(1.25) translate(-321 -62)" d="M321 62 Q338 56 352 64 Q364 70 376 64 L372 90 Q358 96 346 90 Q334 84 321 88 Z" fill="url(#tuko)" stroke="#1d1424" stroke-width="5" stroke-linejoin="round"/>
+  <!-- window slits aglow, door, brazier -->
+  <circle cx="321" cy="228" r="26" fill="url(#glow)"/>
+  <circle cx="321" cy="276" r="22" fill="url(#glow)" opacity="0.7"/>
+  <g stroke="#1d1424" stroke-width="4">
+    <rect x="315" y="214" width="12" height="28" rx="3" fill="#ffc35a"/>
+    <rect x="315" y="262" width="12" height="24" rx="3" fill="#ffc35a"/>
+    <path d="M308 326 V302 Q321 290 334 302 V326 Z" fill="#5a3a26" stroke-width="5"/>
+  </g>
+
+  <!-- Blackhouse croft (red clan): low stone walls, rounded roped thatch, lum, smoke -->
+  <g fill="#cfcac0" opacity="0.55">
+    <circle cx="144" cy="234" r="9"/><circle cx="154" cy="212" r="12"/>
+    <circle cx="172" cy="190" r="14"/><circle cx="194" cy="168" r="11"/><circle cx="214" cy="152" r="7"/>
+  </g>
+  <g stroke="#1d1424" stroke-width="7" stroke-linejoin="round">
+    <rect x="128" y="258" width="26" height="48" rx="4" fill="#a8a294"/>
+    <rect x="124" y="250" width="34" height="10" rx="3" fill="#8f897c"/>
+    <rect x="140" y="300" width="132" height="46" rx="12" fill="#a8a294"/>
+    <path d="M132 310 Q132 254 206 254 Q280 254 280 310 Z" fill="#b8352f"/>
+  </g>
+  <!-- ridge and heather ropes over the thatch, weighted with stones -->
+  <g fill="none" stroke="#7a6448" stroke-width="4" stroke-linecap="round">
+    <path d="M164 260 Q178 256 206 255 Q234 256 248 260"/>
+    <path d="M164 266 Q156 286 160 310M206 255 V310M248 266 Q256 286 252 310"/>
+  </g>
+  <g fill="#8a8698" stroke="#1d1424" stroke-width="3.5">
+    <ellipse cx="160" cy="314" rx="5.5" ry="6.5"/><ellipse cx="206" cy="314" rx="5.5" ry="6.5"/>
+    <ellipse cx="252" cy="314" rx="5.5" ry="6.5"/>
+  </g>
+  <g fill="#8f897c" opacity="0.8">
+    <ellipse cx="160" cy="334" rx="8" ry="5"/><ellipse cx="258" cy="332" rx="7" ry="5"/>
+  </g>
+  <circle cx="232" cy="332" r="18" fill="url(#glow)" opacity="0.8"/>
+  <g stroke="#1d1424" stroke-width="4" stroke-linejoin="round">
+    <path d="M172 346 V330 Q183 320 194 330 V346 Z" fill="#5a3a26" stroke-width="5"/>
+    <rect x="224" y="324" width="16" height="12" rx="2" fill="#ffc35a"/>
+  </g>
+  <!-- peat stack by the gable -->
+  <path d="M100 346 L102 330 Q114 322 126 330 L128 346 Z" fill="#4a3020" stroke="#1d1424" stroke-width="5" stroke-linejoin="round"/>
 </svg>
