@@ -1091,7 +1091,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   function soundFor(events, me) {
     let built = false, traded = false, played = false;
     for (const e of events) {
-      if (e.t === "roll") audio.roll();
+      if (e.t === "roll") audio.roll(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ROLL_LAND / 1000); // in step with the dice on screen
       else if (e.t === "build" && !built) { built = true; audio.build(); }
       else if (e.t === "discover") setTimeout(() => audio.card(4), 200); // a bright note: land ho
       else if (e.t === "robber" || e.t === "pirate") audio.reiver();

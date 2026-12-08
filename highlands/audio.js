@@ -365,11 +365,24 @@ export function createAudio() {
       burst(t, d, { vol: 0.05, dur: 0.04, freq: 2400, q: 1.5 });
       pluck(pent[i % pent.length] + 12, t + 0.01, d, 0.06, 0.5, "triangle");
     },
-    roll() {
+    // The dice, in step with their animation (table.js showRoll), land = seconds until they
+    // come to rest: a clatter as they tumble across, a knock as each first touches down
+    // (55% and 58% of the way, as in the keyframes), and a solid clack for each as it
+    // settles and the total pops up. land 0: just the clacks. Light on phones: a dozen
+    // short blips on the one shared noise buffer, much as the old roll was.
+    roll(land = 0.75) {
       const d = fx(); if (!d) return;
-      const t = ctx.currentTime;
-      for (let i = 0; i < 7; i++) burst(t + i * 0.045 + Math.random() * 0.02, d, { vol: 0.12, dur: 0.03, freq: 2500 + Math.random() * 1500, q: 2 });
-      for (const k of [0.38, 0.47]) { burst(t + k, d, { vol: 0.2, dur: 0.06, freq: 900, q: 1 }); thump(t + k, d, { vol: 0.12, from: 300, to: 160, dur: 0.08 }); }
+      const t = ctx.currentTime, L = land;
+      const knock = (at, vol) => burst(at, d, { vol: 0.2 * vol, dur: 0.06, freq: 900, q: 1 });
+      const clack = (at, vol) => { knock(at, vol); thump(at, d, { vol: 0.12 * vol, from: 300, to: 160, dur: 0.08 }); };
+      if (L > 0) {
+        for (let k = 0.08 * L; k < 0.5 * L; k += 0.04 + Math.random() * 0.015)
+          burst(t + k, d, { vol: 0.07 + 0.06 * (k / L), dur: 0.03, freq: 2500 + Math.random() * 1500, q: 2 });
+        knock(t + 0.55 * L, 0.8);
+        knock(t + 0.58 * L, 0.7);
+      }
+      clack(t + L, 1);
+      knock(t + L + 0.03, 0.85);
     },
     build() {
       const d = fx(); if (!d) return;
