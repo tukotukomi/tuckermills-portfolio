@@ -4,6 +4,8 @@
 //   const stage = createLobbyStage();   // throws without WebGL
 //   el.append(stage.el);
 //   stage.set([{ key, avatar, name, ready, color, me }, ...]);
+//   stage.carousel(ids, index, highland);   // or: the picker, one character at a time
+//   stage.carouselTo(index);               // slide to another (one out, the next in)
 //
 // Each character bobs gently; ready ones do a happy hop now and then. Name tags (with
 // the player's piece colour and whether they're ready) float under their feet.
@@ -120,6 +122,7 @@ export function createLobbyStage() {
     camera.lookAt(0, 0.62, 0);
   }
   function set(list) {
+    if (mode === "carousel") { dropRing(); mode = "people"; tags.style.display = ""; ringAngle = 0; }
     people = list;
     const keep = new Set(list.map((p) => p.key));
     for (const [key, s] of slots) {
@@ -164,6 +167,71 @@ export function createLobbyStage() {
     place();
   }
 
+  // ----- the carousel, for choosing a character -----
+  // One character on the knoll at a time. Changing slides them along a line: the one
+  // shown leaves past one edge as the next comes in from the other (spaced wider than the
+  // view, so only one is ever there at rest). Models are built once and kept.
+  const SPACING = 3.6;
+  let mode = "people", ring = [], ringAngle = 0, ringTarget = 0, ringLook = ""; // angle/target: in characters along the line
+  function dropRing() {
+    for (const r of ring) { scene.remove(r.model.group); disposeAvatar(r.model); }
+    ring = [];
+    ringLook = "";
+  }
+  function carousel(ids, index = 0, highland = false) {
+    // Leaving the table's people out of it while the carousel is up.
+    for (const [key, sl] of slots) { scene.remove(sl.model.group); disposeAvatar(sl.model); sl.tag.remove(); slots.delete(key); }
+    people = [];
+    const look = ids.join(",") + (highland ? ":highland" : "");
+    if (look !== ringLook) {
+      dropRing();
+      ringLook = look;
+      ring = ids.map((id, i) => {
+        const model = buildAvatar(id, { highland: !!highland });
+        model.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+        scene.add(model.group);
+        return { id, model, phase: i * 1.7 };
+      });
+    }
+    mode = "carousel";
+    tags.style.display = "none";
+    ringAngle = ringTarget = index; // opening (or a change of dress): on the chosen one, no slide
+    frameRing();
+  }
+  // How far character i is from the one shown, the short way round (the list wraps).
+  const wrap = (d, n) => ((((d + n / 2) % n) + n) % n) - n / 2;
+  function carouselTo(index) {
+    if (!ring.length) return;
+    const n = ring.length, d = wrap(index - ringTarget, n);
+    // A jump of several (a tap far along the row) still slides just one step's worth: the
+    // new one comes in from the side it lies on, without everyone between whizzing past.
+    if (Math.abs(d) > 1) ringAngle = ringTarget + d - Math.sign(d);
+    ringTarget += d;
+  }
+  function frameRing() {
+    camera.position.set(0, 1.45, -4.3);
+    camera.lookAt(0, 0.62, 0);
+  }
+  function stepRing(tt) {
+    ringAngle += (ringTarget - ringAngle) * 0.16;
+    if (Math.abs(ringTarget - ringAngle) < 0.001) ringAngle = ringTarget;
+    const n = ring.length;
+    ring.forEach((r, i) => {
+      const d = wrap(i - ringAngle, n); // 0: the one shown; +1: the next, waiting to the right
+      const g = r.model.group;
+      g.visible = Math.abs(d) < 1;
+      if (!g.visible) return;
+      // (the camera looks along +z, so -x is its right: the next one waits on the right)
+      g.position.set(-d * SPACING, Math.sin(tt * 2 + r.phase) * 0.02 + 0.02, 0);
+      g.rotation.y = Math.abs(d) < 0.02 ? Math.sin(tt * 0.7 + r.phase) * 0.18 : -d * 0.5; // turned a little as they go; looking about when settled
+      g.scale.setScalar(1);
+      for (const tail of r.model.tails || []) {
+        const ax = tail.userData.axis || "z";
+        tail.rotation[ax] = Math.sin(tt * 3 + r.phase) * 0.12 * (tail.userData.side || 1);
+      }
+    });
+  }
+
   // ----- drawing -----
   let w = 0, h = 0;
   function resize() {
@@ -181,7 +249,7 @@ export function createLobbyStage() {
     post.uniforms.texelN.value.set(px / size.x, px / size.y);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    place();
+    if (mode === "carousel") frameRing(); else place();
   }
   const v = new THREE.Vector3();
   function frame(now) {
@@ -189,6 +257,7 @@ export function createLobbyStage() {
     if (document.hidden || !el.isConnected) return; // off screen (in a game, or the tab hidden): rest
     resize();
     const tt = now / 1000;
+    if (mode === "carousel") stepRing(tt);
     for (const p of people) {
       const s = slots.get(p.key);
       if (!s || !s.model) continue;
@@ -225,5 +294,5 @@ export function createLobbyStage() {
   }
   requestAnimationFrame(frame);
 
-  return { el, set };
+  return { el, set, carousel, carouselTo };
 }

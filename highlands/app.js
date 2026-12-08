@@ -241,17 +241,42 @@ function stickyWatch() {
 // The character picker, as a card over the page: the 3D figure (swipe it, or use the
 // arrows, to step through the characters), the row of characters to tap, Highland dress,
 // and Done. Tapping outside the card or pressing Escape closes it too.
-function charPopup(me, pick) {
-  const list = AVATARS, i = Math.max(0, list.findIndex((a) => a.id === myAvatar()));
+// It's built once: choosing a character turns the 3D carousel to them and updates the
+// name, the row and the pill behind where they are, without redrawing anything.
+function charPopup() {
+  const list = AVATARS, ids = list.map((a) => a.id);
+  let i = Math.max(0, ids.indexOf(myAvatar()));
   const close = () => { charOpen = false; home(); };
-  const step = (d) => { pickerScroll = null; pick(list[(i + d + list.length) % list.length].id); }; // the row follows along
+  const nameEl = h("p", { class: "cp-name" }, list[i].name);
+  // The pill behind the card, redrawn on its own (keeping whether it's stuck to the top).
+  const refreshPill = () => {
+    const old = document.querySelector(".hero-sticky");
+    if (!old) return;
+    const fresh = heroChar();
+    fresh.classList.toggle("stuck", old.classList.contains("stuck"));
+    old.replaceWith(fresh);
+  };
+  const choose = (j) => {
+    i = (j + list.length) % list.length;
+    localStorage.setItem(AVATAR_KEY, ids[i]);
+    if (stage) stage.carouselTo(i);
+    nameEl.textContent = list[i].name;
+    [...row.children].forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-checked", String(k === i)); });
+    const btn = row.children[i];
+    if (btn) row.scrollTo({ left: btn.offsetLeft - row.clientWidth / 2 + btn.clientWidth / 2, behavior: "smooth" });
+    refreshPill();
+  };
+  pickerScroll = null; // open with the chosen one in the middle of the row
+  const row = avatarPicker(ids[i], (id) => choose(ids.indexOf(id)));
+  if (stage) stage.carousel(ids, i, myOutfit() === "highland");
   const scene = h("div", { class: "cp-scene" },
-    stageCard([me()]) || "",
-    h("button", { class: "icon-btn cp-step cp-prev", "aria-label": t("char.prev"), onclick: () => step(-1) }, "‹"),
-    h("button", { class: "icon-btn cp-step cp-next", "aria-label": t("char.next"), onclick: () => step(1) }, "›"));
+    stage ? stage.el : "",
+    h("button", { class: "icon-btn cp-step cp-prev", "aria-label": t("char.prev"), onclick: () => choose(i - 1) }, "‹"),
+    h("button", { class: "icon-btn cp-step cp-next", "aria-label": t("char.next"), onclick: () => choose(i + 1) }, "›"));
+  // Swipe the scene to turn the carousel.
   let sx = null;
   scene.addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) sx = e.clientX; });
-  scene.addEventListener("pointerup", (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); });
+  scene.addEventListener("pointerup", (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) choose(i + (dx < 0 ? 1 : -1)); });
   scene.addEventListener("pointercancel", () => (sx = null));
   return h("div", { class: "char-pop", role: "dialog", "aria-modal": "true", "aria-label": t("chooseAvatar"),
     onclick: (e) => { if (e.target === e.currentTarget) close(); } },
@@ -259,9 +284,13 @@ function charPopup(me, pick) {
       h("div", { class: "cp-head" }, h("h2", {}, t("chooseAvatar")),
         h("button", { class: "icon-btn", "aria-label": t("char.done"), onclick: close }, "✕")),
       scene,
-      h("p", { class: "cp-name" }, list[i].name),
-      avatarPicker(myAvatar(), pick),
-      outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); }),
+      nameEl,
+      row,
+      outfitToggle(myOutfit() === "highland", (on) => {
+        localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday");
+        if (stage) stage.carousel(ids, i, on); // everyone in (or out of) Highland dress
+        refreshPill();
+      }),
       h("button", { class: "primary", onclick: close }, t("char.done"))));
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && charOpen && homeShown) { charOpen = false; home(); } });
@@ -344,7 +373,7 @@ function home() {
       note),
   );
   // The character picker floats over the page (which holds still beneath it).
-  if (charOpen) app.append(charPopup(me, pick));
+  if (charOpen) app.append(charPopup());
   document.body.classList.toggle("modal-open", charOpen);
   stickyWatch();
   if (!name.value && !charOpen) name.focus();
