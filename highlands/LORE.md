@@ -39,7 +39,7 @@ names below (from the language files).
 |---|---|---|---|
 | `pine` | Pinewood (old Caledonian pine forest) | Timber | Paper |
 | `quarry` | Limestone Quarry (a pavement of pale limestone slabs, split by dark cracks with ferns in them, veined like marble, and a stack of cut blocks; was Turf Moss) | Limestone (key `limestone`, was `turf`) | — |
-| `glen` | Glen (sheep pasture) | Wool | Tweed |
+| `glen` | Hen Glen (hens running wild on bright grass, a tumbledown plank coop with a straw roof, a straw heap, the posts of an old fence; was the sheep Glen) | Chicken (key `chicken`, was `wool`) | Tweed |
 | `rigs` | Mana Spring (a big glowing pond of mana on deep teal grass, like a koi pond with mana for koi: lily pads, glowing blue and purple flowers, stepping stones, a broken ring of mossy limestone, an old carved fountain and a limestone mound with mana welling up; never built ruins. The hearth-magic of the land; code key stays `oats`) | Mana | — |
 | `crags` | Amethyst Crags (grey crags split open on clusters of violet crystal; code key stays `stone`) | Amethyst | Silver |
 | `moor` | Heather Moor (gives nothing; Gloom starts here) | — | — |

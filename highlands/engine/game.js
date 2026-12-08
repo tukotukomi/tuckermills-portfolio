@@ -931,8 +931,8 @@ H.bankTrade = (s, p, { give, get }) => {
   ev({ t: "bankTrade", p, give, get });
 };
 
-// An offer may leave one side empty: "I'd like 2 wool, what will you take?" (a request)
-// or "I've 2 wool to trade, what will you give?" Nobody can accept a one-sided offer as
+// An offer may leave one side empty: "I'd like 2 chickens, what will you take?" (a request)
+// or "I've 2 chickens to trade, what will you give?" Nobody can accept a one-sided offer as
 // it stands (that would be a gift): the others answer with a counter naming both sides.
 H.offer = (s, p, { give, get }) => {
   mainGate(s, p);

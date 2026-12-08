@@ -125,10 +125,10 @@ button.big { font-size: 1.2rem; padding: 14px 28px; }
 .res-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .res { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: #fff; border-left: 6px solid #ccc; }
 .res b { font-size: 1.15rem; }
-.c-timber { border-color: #3f6b3a; } .c-limestone { border-color: #c9cfd2; } .c-wool { border-color: #9cc06a; }
+.c-timber { border-color: #3f6b3a; } .c-limestone { border-color: #c9cfd2; } .c-chicken { border-color: #9cc06a; }
 .c-oats { border-color: #1e8fd6; } .c-stone { border-color: #9a5ce8; }
 .c-paper { border-color: #d9d2bf; } .c-tweed { border-color: #6e4a7e; } .c-silver { border-color: #b9c3cc; }
-.chip.c-timber, .chip.c-limestone, .chip.c-wool, .chip.c-oats, .chip.c-stone, .chip.c-paper, .chip.c-tweed, .chip.c-silver { border-left: 4px solid; }
+.chip.c-timber, .chip.c-limestone, .chip.c-chicken, .chip.c-oats, .chip.c-stone, .chip.c-paper, .chip.c-tweed, .chip.c-silver { border-left: 4px solid; }
 .counter { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 10px; background: #fff; border-left: 6px solid #ccc; }
 .counter b { min-width: 1.2em; text-align: center; }
 .cards h3 { margin: 0 0 6px; font-size: 1rem; font-weight: normal; color: var(--heather); }
@@ -275,7 +275,7 @@ body:has(.game) { overflow: hidden; overscroll-behavior: none; }
 .tile b { font-size: 1.15rem; }
 .tile small { font-size: 0.6rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile.empty { opacity: 0.55; }
-.tile.c-timber { border-top-color: #3f6b3a; } .tile.c-limestone { border-top-color: #c9cfd2; } .tile.c-wool { border-top-color: #9cc06a; }
+.tile.c-timber { border-top-color: #3f6b3a; } .tile.c-limestone { border-top-color: #c9cfd2; } .tile.c-chicken { border-top-color: #9cc06a; }
 .tile.c-oats { border-top-color: #1e8fd6; } .tile.c-stone { border-top-color: #9a5ce8; } .tile.c-paper { border-top-color: #d9d2bf; }
 .tile.c-tweed { border-top-color: #6e4a7e; } .tile.c-silver { border-top-color: #b9c3cc; }
 .dock-btns { display: flex; gap: 6px; }
@@ -464,7 +464,7 @@ button.primary { --sett-band: 8px; }
 .choice .row button .ricon { width: 30px; height: 30px; }
 .trade-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 :root[data-theme="dark"] .ricon { background: #efe6d6; border-radius: 6px; padding: 1px; }
-.chip.c-timber, .chip.c-limestone, .chip.c-wool, .chip.c-oats, .chip.c-stone, .chip.c-paper, .chip.c-tweed, .chip.c-silver { border-left: none; }
+.chip.c-timber, .chip.c-limestone, .chip.c-chicken, .chip.c-oats, .chip.c-stone, .chip.c-paper, .chip.c-tweed, .chip.c-silver { border-left: none; }
 /* "Build here?" buttons: the piece and its cost */
 .confirm-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 120px; min-height: 56px; }
 .confirm-btn .chips { justify-content: center; }

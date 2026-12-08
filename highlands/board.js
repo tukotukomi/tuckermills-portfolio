@@ -25,7 +25,7 @@ const TERRAIN = {
   pine: "#3f6b3a", quarry: "#e6e8e6", glen: "#9cc06a", rigs: "#2c6a6e", crags: "#373340",
   moor: "#a98bb0", gold: "#d8a821", sea: "#3d5a6c", fog: "#4a4866",
 };
-const RES_COLOR = { timber: "#3f6b3a", limestone: "#e8e9e6", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#f4efe4" };
+const RES_COLOR = { timber: "#3f6b3a", limestone: "#e8e9e6", chicken: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#f4efe4" };
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);
@@ -65,8 +65,10 @@ function glyph(t, x, y) {
       g.append(el("ellipse", { cx: 0, cy: -0.5, rx: 0.36, ry: 0.08, fill: dark }));
       g.append(el("ellipse", { cx: 0.06, cy: -0.64, rx: 0.2, ry: 0.06, fill: dark }));
       break;
-    case "glen":
-      for (const dx of [-0.25, 0.22]) g.append(el("ellipse", { cx: dx, cy: -0.55, rx: 0.13, ry: 0.09, fill: light }));
+    case "glen": // a hen: body, head and a cocked tail
+      g.append(el("ellipse", { cx: 0, cy: -0.55, rx: 0.15, ry: 0.1, fill: light }));
+      g.append(el("circle", { cx: 0.14, cy: -0.68, r: 0.06, fill: light }));
+      g.append(el("polygon", { points: "-0.12,-0.58 -0.22,-0.72 -0.08,-0.62", fill: light }));
       break;
     case "rigs":
       for (const dy of [-0.7, -0.58, -0.46]) g.append(el("line", { x1: -0.35, y1: dy, x2: 0.35, y2: dy, stroke: dark, "stroke-width": 0.04 }));

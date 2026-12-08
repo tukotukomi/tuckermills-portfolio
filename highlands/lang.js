@@ -48,9 +48,9 @@ const STRINGS = {
     "newGame": "Back to the table",
 
     // ----- the game table -----
-    "res.timber": "Timber", "res.limestone": "Limestone", "res.wool": "Wool", "res.oats": "Mana", "res.stone": "Amethyst",
+    "res.timber": "Timber", "res.limestone": "Limestone", "res.chicken": "Chicken", "res.oats": "Mana", "res.stone": "Amethyst",
     "comm.paper": "Paper", "comm.tweed": "Tweed", "comm.silver": "Silver",
-    "terrain.pine": "Pinewood", "terrain.quarry": "Limestone Quarry", "terrain.glen": "Glen", "terrain.rigs": "Mana Spring",
+    "terrain.pine": "Pinewood", "terrain.quarry": "Limestone Quarry", "terrain.glen": "Hen Glen", "terrain.rigs": "Mana Spring",
     "terrain.crags": "Amethyst Crags", "terrain.moor": "Heather Moor", "terrain.gold": "Gold Burn", "terrain.sea": "Sea", "terrain.fog": "Haar (not yet found)",
     "piece.road": "Drove road", "piece.ship": "Birlinn", "piece.croft": "Croft", "piece.tower": "Tower",
     "piece.wall": "Barmkin", "piece.knight": "Mana Torch",

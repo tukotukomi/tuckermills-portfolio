@@ -169,12 +169,21 @@ function conifer(vb, x, z, tiers, base, top, h, green, trunkH) {
     vb.cone(w / 2, step * 1.7, x, TOP + trunkH + step * (i + 0.75), z, i % 2 ? shade(green, 1.1) : green, 0, i * 0.7, 0);
   }
 }
-function sheep(vb, x, z, r) {
-  const a = r() * Math.PI * 2, s = 0.85 + r() * 0.3;
-  const fx = Math.cos(a), fz = Math.sin(a);
-  for (const [dx, dz] of [[0, 0], [0.05, 0.03], [-0.05, -0.02], [0.02, -0.05]]) vb.ball(0.07 * s, 0.06 * s, 0.07 * s, x + dx * s, TOP + 0.1 * s, z + dz * s, 0xfbf7ee);
-  vb.ball(0.035 * s, 0.04 * s, 0.03 * s, x + fx * 0.1 * s, TOP + 0.12 * s, z + fz * 0.1 * s, 0x2b2233);
-  for (const [dx, dz] of [[0.04, 0.03], [-0.04, 0.03], [0.04, -0.03], [-0.04, -0.03]]) vb.cyl(0.012, 0.012, 0.06, x + dx * s, TOP + 0.03, z + dz * s, 0x2b2233);
+// A hen, facing a random way: a plump body, a tail cocked up behind, a head with a red
+// comb and a yellow beak, two legs. White, russet, gold or dark speckled.
+const HENS = [0xfbf7ee, 0xc0652e, 0xe0a446, 0x4a3c40, 0xfbf7ee];
+const COMB = 0xe0443a, BEAK = 0xf5b324, STRAW = 0xe2c66a;
+function hen(vb, x, z, r) {
+  const a = r() * Math.PI * 2, s = 0.85 + r() * 0.3, col = HENS[Math.floor(r() * HENS.length)];
+  const fx = Math.cos(a) * s, fz = Math.sin(a) * s, ay = -a;
+  const peck = r() < 0.3; // now and then one has her head down, pecking
+  vb.ball(0.058 * s, 0.05 * s, 0.045 * s, x, TOP + 0.075 * s, z, col, 0, ay, 0); // body
+  vb.ball(0.026 * s, 0.045 * s, 0.022 * s, x - fx * 0.05, TOP + 0.11 * s, z - fz * 0.05, shade(col, 0.82), 0, ay, 0.5); // tail
+  const hx = x + fx * (peck ? 0.07 : 0.05), hy = TOP + (peck ? 0.05 : 0.135) * s, hz = z + fz * (peck ? 0.07 : 0.05);
+  vb.ball(0.028 * s, 0.03 * s, 0.026 * s, hx, hy, hz, col); // head
+  vb.ball(0.016 * s, 0.016 * s, 0.008 * s, hx - fx * 0.004, hy + 0.028 * s, hz - fz * 0.004, COMB, 0, ay, 0); // comb
+  vb.cone(0.011 * s, 0.03 * s, hx + fx * 0.032, hy - 0.004, hz + fz * 0.032, BEAK, 0, ay, -Math.PI / 2); // beak
+  for (const side of [-1, 1]) vb.cyl(0.006, 0.006, 0.05 * s, x - fz * 0.02 * side, TOP + 0.025 * s, z + fx * 0.02 * side, BEAK);
 }
 function rock(vb, x, z, s, col) {
   vb.ball(0.16 * s, 0.11 * s, 0.13 * s, x, TOP + 0.05 * s, z, col, 0, s * 3, 0);
@@ -208,12 +217,36 @@ function decorate(vb, h, cx, cz, glow) {
         : conifer(vb, x, z, 5, 0.27, 0.09, 0.7 + r() * 0.2, 0x2f7f66, 0.06);
       for (const [x, z] of spots(5, 0.25, 0.8)) vb.cone(0.02, 0.06, x, TOP + 0.03, z, 0x4f9a3a);
       break;
-    case "glen":
+    case "glen": { // a hen glen: hens running wild on bright grass, a lean-to coop knocked
+      // together from planks with a straw roof and a ramp, a heap of straw, a few posts
+      // left of an old fence. Homely and a bit tumbledown, nothing tidy or built-up.
       vb.ball(0.42, 0.14, 0.32, cx + 0.35, TOP - 0.03, cz - 0.3, shade(GROUND.glen, 0.94));
-      for (const [x, z] of spots(3, 0.35, 0.7)) sheep(vb, x, z, r);
+      const PLANK = 0x9a6a3c, PLANK_2 = 0x86592f, POST = 0xc9b08a;
+      { // the coop
+        const [[x, z]] = spots(1, 0.5, 0.6), ay = r() * Math.PI * 2;
+        const c = Math.cos(ay), sn = Math.sin(ay);
+        const at = (lx, lz) => [x + lx * c + lz * sn, z - lx * sn + lz * c]; // local -> world, turned by ay
+        for (const [lx, lz] of [[-0.09, -0.06], [0.09, -0.06], [-0.09, 0.06], [0.09, 0.06]]) { const [px, pz] = at(lx, lz); vb.cyl(0.01, 0.012, 0.07, px, TOP + 0.035, pz, PLANK_2); }
+        vb.rbox(0.22, 0.12, 0.15, x, TOP + 0.13, z, PLANK, 0.015, 0, ay, 0.04); // a little crooked
+        { const [px, pz] = at(0.111, 0); vb.rbox(0.01, 0.06, 0.05, px, TOP + 0.12, pz, 0x3a2a22, 0.004, 0, ay, 0); } // the pop-hole
+        for (const side of [-1, 1]) { const [px, pz] = at(0.055 * side, 0); vb.rbox(0.135, 0.016, 0.21, px, TOP + 0.215, pz, STRAW, 0.006, 0, ay, -0.55 * side); } // a straw roof
+        { const [px, pz] = at(0.17, 0); vb.rbox(0.13, 0.008, 0.045, px, TOP + 0.05, pz, PLANK_2, 0.003, 0, ay, -0.6); } // the ramp
+        const [sx, sz] = at(-0.05, 0.17);
+        vb.ball(0.09, 0.045, 0.07, sx, TOP + 0.015, sz, STRAW, 0, r() * 3, 0); // a heap of straw
+      }
+      for (const [x, z] of spots(5, 0.3, 0.75)) hen(vb, x, z, r);
       for (const [x, z] of spots(10, 0.25, 0.85)) vb.cone(0.018, 0.06, x, TOP + 0.03, z, 0x7cc24a);
-      for (let i = 0; i < 5; i++) vb.cyl(0.015, 0.015, 0.1, cx - 0.6 + i * 0.08, TOP + 0.05, cz + 0.55 - i * 0.05, 0xf4ead8); // a dyke of posts
+      { // what's left of an old fence: posts at odd spacings and leans, one rail still up
+        const a = r() * Math.PI * 2, d = 0.62, tx = -Math.sin(a), tz = Math.cos(a);
+        const bx = cx + Math.cos(a) * d, bz = cz + Math.sin(a) * d;
+        if (!nearCorner(a, d)) {
+          const ts = [-0.17, -0.06, 0.07, 0.16];
+          ts.forEach((t, i) => vb.cyl(0.013, 0.015, 0.08 + (i % 2) * 0.03, bx + tx * t, TOP + 0.045, bz + tz * t, POST, (r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3));
+          vb.cyl(0.008, 0.008, 0.13, bx + tx * 0.005, TOP + 0.07, bz + tz * 0.005, POST, 0, Math.PI / 2 - a, Math.PI / 2 + 0.08); // lying along the line
+        }
+      }
       break;
+    }
     case "rigs": {
       // A mana spring: one big pond of glowing mana in soft curves (a koi pond, with mana for
       // koi), lily pads and glowing blue and purple flowers on it, three stepping stones,
@@ -597,7 +630,7 @@ function numberSign(n, dim) {
   }
   return numberTex.get(key);
 }
-const RES_HEX = { timber: "#3f6b3a", limestone: "#eceeec", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
+const RES_HEX = { timber: "#3f6b3a", limestone: "#eceeec", chicken: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
 function harbourSign(kind) {
   return signTexture((g, w, h) => {
     g.fillStyle = RES_HEX[kind];
@@ -607,7 +640,7 @@ function harbourSign(kind) {
     g.roundRect(6, 6, w - 12, h - 12, 22);
     g.fill();
     g.stroke();
-    g.fillStyle = kind === "any" || kind === "wool" || kind === "limestone" ? "#2b1d33" : "#fff6e6";
+    g.fillStyle = kind === "any" || kind === "chicken" || kind === "limestone" ? "#2b1d33" : "#fff6e6";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = "bold 46px Georgia, serif";
@@ -2172,6 +2205,10 @@ void main() {
         gl_FragColor = vec4(uColor, a);
       }`,
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    // The board's sea hexes are pulled toward the camera in depth (see seaNear), by more
+    // the lower the view; the surf is pulled further still, or as the camera tilts down
+    // toward eye level the sea would swallow it. Free: no extra drawing at all.
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
   });
   function buildSurf(view) {
     const land = view.board.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").map((h) => hexToPixel(h.q, h.r));

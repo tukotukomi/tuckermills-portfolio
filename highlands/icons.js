@@ -15,9 +15,15 @@ export const ICONS = {
     <path d="M13.8 13.8l5.4-1.2.6 4.2-4.4 1.4z" fill="#e4e8ea" stroke="none"/><path d="M5.6 15.2c1.6-.5 2.4.5 3.8.1" fill="none" stroke="#c3ccd2" stroke-width=".7"/>
     <path d="M8 8.6 9.4 13l4.4.8 2.4-5M13.8 13.8l5.4-1.2" fill="none" stroke-width="1"/>
     <circle cx="6.4" cy="15.4" r=".7" fill="#c9a64a" stroke="none"/><circle cx="16.8" cy="10.6" r=".55" fill="#c9a64a" stroke="none"/>`),
-  // Wool: a fleece cloud
-  wool: s(`<path d="M6 17c-2.5 0-3.5-3-1.5-4.3-.6-2.4 2-4.2 4-2.7.6-2.6 4.4-3 5.4-.6 2-1.4 4.6.3 4 2.6 2.2.6 2 4.9-.5 5H6z" fill="#fbf7ee"/>
-    <path d="M9 14c1 .8 2 .8 3 0M13 13c1 .8 2 .8 3 0" fill="none" stroke-width="1"/>`),
+  // Chicken: a cartoon hen's head, after Farm Hop's rooster (never a drumstick): a big
+  // round head on a short neck, a three-lobed red comb, an open yellow beak, a wattle,
+  // a bright eye with a glint
+  chicken: s(`<g fill="#e2412f"><circle cx="8.6" cy="6.6" r="2.3"/><circle cx="11.9" cy="4.9" r="2.5"/><circle cx="15.2" cy="6.2" r="2.2"/></g><g fill="#e2412f" stroke="none"><circle cx="8.6" cy="6.6" r="2.3"/><circle cx="11.9" cy="4.9" r="2.5"/><circle cx="15.2" cy="6.2" r="2.2"/></g>
+    <path d="M15.6 7.4 22 11 15.6 14.6z" fill="#ffb000" stroke-width="1"/>
+    <path d="M7.6 14.6C6.8 16.8 6.4 19 6.6 21.4h8.6c-.4-2.2-.2-4.4.6-6.4z" fill="#fbf7ee"/>
+    <circle cx="12" cy="11.2" r="5.6" fill="#fbf7ee"/>
+    <path d="M15.2 15.4c-.4 3 1.6 4.2 2.8 2.6.9-1.3 0-3.4-2.8-2.6z" fill="#e2412f"/>
+    <circle cx="13.4" cy="10.2" r="1.3" fill="${INK}" stroke="none"/><circle cx="13.85" cy="9.7" r=".48" fill="#fff" stroke="none"/>`),
   // Mana (the "oats" resource): a magical orb of blue water, a wave swirling inside, a glint
   // on its glass and sparks of light about it
   oats: s(`<circle cx="12" cy="12.5" r="8" fill="#1e8fd6"/><path d="M4.3 13.6c2.4-1.6 4.6-1.6 7.2 0s4.9 1.6 8.2-.4a8 8 0 0 1-15.4.4z" fill="#5cc4f0" stroke-width="1"/>
@@ -54,8 +60,13 @@ export const TILE_ICONS = {
     <path fill="#dfe5e9" d="M13.7 14l5.1-1.1.6 4-4.4 1.5z"/>
     <path d="M5.4 15.6c1.6-.4 2.2.6 3.6.2" fill="none" stroke="#b7c3cc" stroke-width=".7" stroke-linecap="round"/>
     <path d="M8.2 9.2 9.5 13.2l4.2.8 2.3-4.6M13.7 14l5.1-1.1" fill="none" stroke="#7f93a2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>`),
-  // Wool (glen green): a fleece
-  wool: tile("#8fd81e", `<path fill="${CUT}" d="M6.6 17.4c-2.4 0-3.2-2.8-1.3-4-.5-2.2 1.9-3.9 3.7-2.5.6-2.4 4.1-2.8 5-.6 1.9-1.3 4.3.3 3.7 2.4 2 .6 1.9 4.6-.5 4.7z"/>`),
+  // Chicken (glen green): the same cartoon hen's head, comb, open beak and wattle
+  chicken: tile("#8fd81e", `<g fill="${CUT}"><circle cx="8.6" cy="6.6" r="2.3"/><circle cx="11.9" cy="4.9" r="2.5"/><circle cx="15.2" cy="6.2" r="2.2"/>
+    <path d="M15.6 7.4 22 11 15.6 14.6z"/>
+    <path d="M7.6 14.6C6.8 16.8 6.4 19 6.6 20.6h8.6c-.4-2-.2-4 .6-5.6z"/><circle cx="12" cy="11.2" r="5.6"/>
+    <path d="M15.2 15.4c-.4 3 1.6 4.2 2.8 2.6.9-1.3 0-3.4-2.8-2.6z"/></g>
+    <path d="M7.6 7.8A5.6 5.6 0 0 1 16.6 8" fill="none" stroke="#8fd81e" stroke-width=".9" stroke-linecap="round"/>
+    <circle cx="13.4" cy="10.2" r="1.3" fill="#8fd81e"/>`),
   // Mana (well blue): an orb of water, a wave inside it, a spark beside it
   oats: tile("#1e8fd6", `<circle cx="11.5" cy="12.8" r="6.6" fill="${CUT}"/>
     <path d="M5.2 13.6c2-1.3 3.8-1.3 6 0s4 1.3 6.8-.3" fill="none" stroke="#1e8fd6" stroke-width="1.3" stroke-linecap="round"/>

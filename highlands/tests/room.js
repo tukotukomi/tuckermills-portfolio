@@ -86,7 +86,7 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
       const probe = new RoomCore(structuredClone(room.d));
       let t = 0;
       probe.now = () => t;
-      probe.d.game.offer = { from: g.turn.player, give: { timber: 1 }, get: { wool: 1 }, resp: {} };
+      probe.d.game.offer = { from: g.turn.player, give: { timber: 1 }, get: { chicken: 1 }, resp: {} };
       if (probe.botWaitMs() !== 5000) fail("a bot offer should give people 5 s, not " + probe.botWaitMs());
       for (let i = 0; i < 8 && probe.botWork(); i++); // the other bots answer...
       if (!probe.d.game.offer || probe.botWork() !== null) fail("a bot moved on before people could answer its offer");

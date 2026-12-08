@@ -1,18 +1,18 @@
 // Fixed rules data for Hearth & Highlands. Display names live in the language files;
 // see LORE.md for what each key is called in the game.
 
-export const RES = ["timber", "limestone", "wool", "oats", "stone"];
+export const RES = ["timber", "limestone", "chicken", "oats", "stone"];
 export const COMM = ["paper", "tweed", "silver"];
 
 export const COST = {
   road: { timber: 1, limestone: 1 },
-  ship: { timber: 1, wool: 1 },
-  croft: { timber: 1, limestone: 1, wool: 1, oats: 1 },
+  ship: { timber: 1, chicken: 1 },
+  croft: { timber: 1, limestone: 1, chicken: 1, oats: 1 },
   tower: { oats: 2, stone: 3 },
-  dev: { wool: 1, oats: 1, stone: 1 },
+  dev: { chicken: 1, oats: 1, stone: 1 },
   wall: { limestone: 2 },
-  knight: { wool: 1, stone: 1 },
-  promote: { wool: 1, stone: 1 },
+  knight: { chicken: 1, stone: 1 },
+  promote: { chicken: 1, stone: 1 },
   activate: { oats: 1 },
 };
 

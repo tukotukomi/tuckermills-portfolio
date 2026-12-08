@@ -11,7 +11,7 @@
 
 import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
 
-export const PRODUCES = { pine: "timber", quarry: "limestone", glen: "wool", rigs: "oats", crags: "stone" };
+export const PRODUCES = { pine: "timber", quarry: "limestone", glen: "chicken", rigs: "oats", crags: "stone" };
 export const COMMODITY = { pine: "paper", glen: "tweed", crags: "silver" };
 
 const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
@@ -20,7 +20,7 @@ const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
 const FOG_STACK = { sea: 2, gold: 2, rigs: 2, quarry: 2, crags: 2, glen: 1, pine: 1 };
 const FOG_NUMBERS = [3, 4, 5, 6, 8, 9, 10, 11, 11, 12];
 const FOG_HOME_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 12];
-const STD_HARBORS = ["any", "any", "any", "any", "timber", "limestone", "wool", "oats", "stone"];
+const STD_HARBORS = ["any", "any", "any", "any", "timber", "limestone", "chicken", "oats", "stone"];
 
 export const SCENARIOS = {
   base: {
@@ -247,7 +247,7 @@ export function generateBoard(sc, rnd, players = 4) {
   const kinds = shuffleWith(rnd, STD_HARBORS.slice()).slice(0, harborCount);
   // Keep all five specific harbours when there are fewer than nine.
   while (kinds.filter((k) => k !== "any").length < Math.min(5, harborCount)) {
-    const missing = ["timber", "limestone", "wool", "oats", "stone"].find((k) => !kinds.includes(k));
+    const missing = ["timber", "limestone", "chicken", "oats", "stone"].find((k) => !kinds.includes(k));
     kinds[kinds.indexOf("any")] = missing;
   }
   const harbors = [];
