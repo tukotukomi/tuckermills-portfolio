@@ -1012,9 +1012,9 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       const changed = !snap || key(next.view) !== key(snap.view);
       const prevView = snap && snap.view;
       snap = next;
-      // Tempest on the 3D board: he passes over when he comes (the wards that were charged
-      // fire at him if they held), and breaks each tower lost. Told before the redraw, so a
-      // struck tower is still standing when he arrives.
+      // Tempest on the 3D board: she passes over when she comes (the wards that were charged
+      // fire at her if they held), and breaks each tower lost. Told before the redraw, so a
+      // struck tower is still standing when she arrives.
       if (world) for (const e of next.events || []) {
         if (e.t === "attack") {
           const wards = prevView ? Object.entries(prevView.pieces.k || {}).filter(([, k]) => k.active).map(([at, k]) => ({ at, level: k.level })) : [];

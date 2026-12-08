@@ -1502,16 +1502,16 @@ export function createWorld() {
     gloomFig.rotation.set(0, cam.yaw + Math.sin(tt * 0.6) * 0.15, Math.sin(tt * 0.9) * 0.04);
   }
   // ----- Tempest (the barbarians): a lightning dragon -----
-  // He comes when his track fills. If the mana wards are strong enough they blast him
-  // away (tempestPass); if not, each player who must lose a tower picks one, and he flies
-  // to it and breaks it with lightning he breathes (strike). Until his bolt lands the tower is still
+  // She comes when her track fills. If the mana wards are strong enough they blast her
+  // away (tempestPass); if not, each player who must lose a tower picks one, and she flies
+  // to it and breaks it with lightning she breathes (strike). Until her bolt lands the tower is still
   // drawn standing (held), so you see it fall: a flash, the bolt, stones flying and smoke,
   // then the croft (or bare ground) the rules left. All cheap: one dragon, made once.
-  // Tempest himself: a black storm dragon in faceted low-poly stone, upright and lean,
-  // lightning glowing cyan in his chest, his eyes and his open jaws; bat wings of long bony
+  // Tempest herself: a black storm dragon in faceted low-poly stone, upright and lean,
+  // lightning glowing cyan in her chest, her eyes and her open jaws; bat wings of long bony
   // fingers with glowing cyan skin stretched between, scalloped at the edge; curled bony
   // horns, clawed arms and legs, a long spined tail ending in a blade.
-  // Kept light: his body one faceted hull (about 400 triangles in all), two wings each
+  // Kept light: her body one faceted hull (about 400 triangles in all), two wings each
   // one small mesh of bones and a few flat triangles of skin, and four glowing points.
   const ROCK_A = 0x15171f, ROCK_B = 0x1f2331, ROCK_C = 0x33405a, CLAW = 0xcfd6e8;
   const SKIN_IN = 0x9ff0ff, SKIN_OUT = 0x2aa8e8;
@@ -1534,9 +1534,9 @@ export function createWorld() {
   const tempestGlow = [];
   {
     const v = new VB(0.6);
-    // A faceted loft: a row of six-sided rings along his spine, joined into one hull.
+    // A faceted loft: a row of six-sided rings along her spine, joined into one hull.
     // Each ring is [x, y, half its height, half its width]; a ring of size 0 is a point.
-    // The top corner is pushed up into a ridge down his back. Back, flanks and belly
+    // The top corner is pushed up into a ridge down her back. Back, flanks and belly
     // each get their own shade, one per facet, so it reads as cut stone.
     const loft = (rings, { k = 6, z = 0, ridge = 1.3, tones = [ROCK_A, ROCK_B, ROCK_C] } = {}) => {
       const pts = rings.map((r, i) => {
@@ -1580,7 +1580,7 @@ export function createWorld() {
       g.computeVertexNormals();
       v.add(g, null);
     };
-    // One hull from the tail's tip to his nose: a long tail curling under him and ending
+    // One hull from the tail's tip to her nose: a long tail curling under her and ending
     // in a flat spade of a blade, heavy haunches, a deep chest, a strong neck and a big
     // wedge of a skull.
     const hull = [
@@ -1597,25 +1597,25 @@ export function createWorld() {
       const bx = x + nx * h * 1.1, by = y + ny * h * 1.1, len = 0.05 + h;
       claw([bx, by, 0], [bx + nx * len - (tx / tl) * len * 0.7, by + ny * len - (ty / tl) * len * 0.7, 0], h * 0.45, ROCK_C);
     }
-    // His lower jaw, thrown open: a short hull of its own.
+    // Her lower jaw, thrown open: a short hull of its own.
     loft([[0.6, 0.37, 0.03, 0.05], [0.72, 0.32, 0.025, 0.045], [0.84, 0.29, 0, 0]]);
     shard(v, 0.06, 0.035, 0.09, 0.76, 0.35, 0, CLAW, 0, 0, -0.3); // fangs
     for (const z of [-1, 1]) {
-      // Horns: faceted bone, sweeping back from his brow, then curling down and forward.
+      // Horns: faceted bone, sweeping back from her brow, then curling down and forward.
       loft([
         [0.58, 0.49, 0.032, 0.03, 0.05 * z], [0.5, 0.58, 0.027, 0.026, 0.075 * z], [0.4, 0.61, 0.021, 0.021, 0.095 * z],
         [0.32, 0.56, 0.016, 0.016, 0.11 * z], [0.3, 0.48, 0.01, 0.01, 0.115 * z], [0.34, 0.43, 0, 0, 0.115 * z],
       ], { k: 4, ridge: 1, tones: [0xb8bfcf, 0x8e97ab, 0x667086] });
-      // Arms: faceted like his body, high on his chest, bent at the elbow, reaching
+      // Arms: faceted like her body, high on her chest, bent at the elbow, reaching
       // forward; three hooked claws on each hand.
       loft([[0.42, 0.25, 0.045, 0.04], [0.47, 0.09, 0.032, 0.03], [0.58, 0.04, 0.022, 0.024], [0.63, 0.03, 0, 0]], { k: 4, z: z * 0.1, ridge: 1 });
       for (const d of [-1, 0, 1]) claw([0.6, 0.035, z * 0.1 + d * 0.012], [0.68, -0.02, z * 0.1 + d * 0.026], 0.011);
-      // Hind legs: a heavy haunch, the shin bent back down under him, a clawed foot.
+      // Hind legs: a heavy haunch, the shin bent back down under her, a clawed foot.
       loft([[0.03, 0.01, 0.085, 0.065], [0.16, -0.15, 0.055, 0.05], [0.07, -0.29, 0.028, 0.028], [0.12, -0.35, 0.018, 0.024], [0.16, -0.36, 0, 0]], { k: 4, z: z * 0.1, ridge: 1 });
       for (const d of [-1, 0, 1]) claw([0.13, -0.35, z * 0.1 + d * 0.016], [0.21, -0.41, z * 0.1 + d * 0.034], 0.012);
       tempestGlow.push([0.68, 0.485, z * 0.066, 0.12]); // eyes
     }
-    tempestGlow.push([0.78, 0.36, 0, 0.16], [0.36, 0.16, 0, 0.22]); // the lightning in his jaws and his chest
+    tempestGlow.push([0.78, 0.36, 0, 0.16], [0.36, 0.16, 0, 0.22]); // the lightning in her jaws and her chest
     tempest.add(new THREE.Mesh(v.geometry(), VMAT));
     // Wings: an arm to the wrist, three long fingers, a hooked thumb; skin between them as
     // flat glowing triangles, scalloped at the trailing edge. Each its own group to beat.
@@ -1641,12 +1641,12 @@ export function createWorld() {
       g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
       g.computeVertexNormals();
       wing.add(new THREE.Mesh(g, skinMat));
-      wing.position.set(0.3, 0.32, side * 0.07); // high on his shoulders
+      wing.position.set(0.3, 0.32, side * 0.07); // high on her shoulders
       wing.userData.side = side;
       tempest.add(wing);
       tempestWings.push(wing);
     }
-    // The glow: a few points riding with him.
+    // The glow: a few points riding with her.
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(tempestGlow.flatMap((p) => p.slice(0, 3)), 3));
     g.setAttribute("aSize", new THREE.Float32BufferAttribute(tempestGlow.map((p) => p[3]), 1));
@@ -1676,10 +1676,10 @@ export function createWorld() {
     tempest.scale.setScalar(1.25);
     tempest.rotation.order = "YZX"; // heading (y), then pitch (z: nose up/down), then bank (x)
   }
-  // His body is built rearing (hips to chest climbing about 40 degrees): tipped nose-down
-  // by this much he flies level with the ground.
+  // Her body is built rearing (hips to chest climbing about 40 degrees): tipped nose-down
+  // by this much she flies level with the ground.
   const LEVEL = -0.62;
-  // His approach: as his track fills, a second Tempest circles out over the sea, nearer
+  // Her approach: as her track fills, a second Tempest circles out over the sea, nearer
   // and lower with every step (far out on the horizon at first, close over the island by
   // the end). It shares the model's geometry and materials: no extra cost but the draw.
   const tempestFar = tempest.clone(true);
@@ -1687,7 +1687,7 @@ export function createWorld() {
   tempestFar.visible = false;
   tempestFar.scale.setScalar(1.6);
   scene.add(tempestFar);
-  // Is the circling Tempest on screen? (Then the board draws at full speed, so he flies
+  // Is the circling Tempest on screen? (Then the board draws at full speed, so she flies
   // smoothly; out of view it stays at the calm idle rate.)
   const _fs = new THREE.Vector3();
   function farOnScreen() {
@@ -1701,11 +1701,11 @@ export function createWorld() {
     tempestFar.visible = show;
     if (!show) return;
     const k = Math.min(1, pos / 6), b = cam.bounds;
-    // Out beyond the island on the far side from you (so he's always somewhere ahead in
+    // Out beyond the island on the far side from you (so she's always somewhere ahead in
     // the sky), sweeping slowly back and forth across it.
     const R = 32 - k * 19, H = 3 + k * 1.6, w = 0.08 + k * 0.04;
     const a0 = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)), a = a0 + Math.sin(tt * w) * Math.asin(Math.min(1, 5 / R)); // about 5 units each way: in view even on a narrow phone
-    const dir = Math.cos(tt * w) >= 0 ? 1 : -1; // which way along the arc he's flying
+    const dir = Math.cos(tt * w) >= 0 ? 1 : -1; // which way along the arc she's flying
     tempestFar.position.set((b.x0 + b.x1) / 2 + Math.cos(a) * R, H + Math.sin(tt * 0.7) * 0.25, (b.z0 + b.z1) / 2 + Math.sin(a) * R);
     tempestFar.rotation.set(0.22 * dir, Math.atan2(-Math.cos(a) * dir, -Math.sin(a) * dir), LEVEL); // level, banked into the turn
     for (const w of farWings) w.rotation.x = w.userData.side * (0.2 + Math.sin(tt * 4) * 0.5);
@@ -1798,10 +1798,10 @@ export function createWorld() {
   }
   // The towers held up until their strike lands: vertex -> owner.
   const held = new Map();
-  // What he's doing: a queue of flights, each { kind, ... } played one after another.
+  // What she's doing: a queue of flights, each { kind, ... } played one after another.
   const flights = [];
   let flight = null, lastTT = 0, posed = false;
-  // For a portrait (tests and artwork): hold him still in front of the camera, three-quarter on.
+  // For a portrait (tests and artwork): hold her still in front of the camera, three-quarter on.
   // turn: radians from side-on (0 = head to the right); lift: raised above the view line; wings: their angle.
   function poseTempest(on = true, { turn = Math.PI - 0.7, lift = 0, wings = 0.35 } = {}) {
     posed = !!on;
@@ -1819,7 +1819,7 @@ export function createWorld() {
     const u = 1 - t;
     return out.set(0, 0, 0).addScaledVector(a, u * u * u).addScaledVector(b, 3 * u * u * t).addScaledVector(c, 3 * u * t * t).addScaledVector(d, t * t * t);
   };
-  // Where he comes from and goes to: out past the island, high up, on the far side from you.
+  // Where she comes from and goes to: out past the island, high up, on the far side from you.
   function farPoint(target, side = 1) {
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     return new THREE.Vector3(target.x - s * 9 + c * 6 * side, 5.5, target.z - c * 9 - s * 6 * side);
@@ -1839,13 +1839,13 @@ export function createWorld() {
     const f = flight;
     if (f.t0 == null) f.t0 = tt;
     const t = tt - f.t0;
-    // The path: in from afar to his hover point, a pause, then away the other side.
+    // The path: in from afar to her hover point, a pause, then away the other side.
     const IN = 1.7, HOLD = f.kind === "strike" ? 1.3 : 1.2, OUT = 1.6;
     if (t < IN) bez(f.from, f.c1, f.c2, f.hover, (t / IN) * (2 - t / IN), _fp);
     else if (t < IN + HOLD) _fp.copy(f.hover).add(_fq.set(0, Math.sin((t - IN) * 3) * 0.06, 0));
     else if (t < IN + HOLD + OUT) { const k = (t - IN - HOLD) / OUT; bez(f.hover, f.c3, f.c4, f.to, k * k, _fp); }
     else { flight = null; f.done && f.done(); return; }
-    // Face where he's going (or, hovering, the target).
+    // Face where she's going (or, hovering, the target).
     _fd.copy(_fp).sub(tempest.position);
     if (t >= IN && t < IN + HOLD) _fd.copy(f.look).sub(_fp);
     tempest.position.copy(_fp);
@@ -1856,7 +1856,7 @@ export function createWorld() {
     // The moment it all happens.
     const hitAt = IN + 0.45;
     if (f.kind === "strike") {
-      // He draws breath: lightning crackles at his jaws...
+      // She draws breath: lightning crackles at her jaws...
       const mouth = tempest.localToWorld(_fq.set(0.84, 0.36, 0)).clone();
       const slot = Math.floor(t * 12);
       if (t >= IN + 0.05 && t < hitAt && slot !== f.slot) {
@@ -1879,7 +1879,7 @@ export function createWorld() {
       }
       if (f.hit && f.bolt && t > hitAt + 0.12 && !f.flick) { f.flick = true; dropBolt(f.bolt2); f.bolt2 = null; }
       if (f.hit && f.bolt && t > hitAt + 0.3) { dropBolt(f.bolt); f.bolt = null; }
-    } else if (f.kind === "pass" && f.wards.length) { // the wards fire: beams of mana at him
+    } else if (f.kind === "pass" && f.wards.length) { // the wards fire: beams of mana at her
       const fireAt = IN + 0.2;
       if (t >= fireAt && !f.fired) {
         f.fired = true;
@@ -1893,8 +1893,8 @@ export function createWorld() {
       if (f.fired && f.beams && t > fireAt + 0.45) { f.beams.forEach(dropBolt); f.beams = null; }
     }
   }
-  // He comes and goes over the island: driven off by the wards' mana if they're strong
-  // enough (wards: where the charged ones stand), or circling off to wait for his prey.
+  // She comes and goes over the island: driven off by the wards' mana if they're strong
+  // enough (wards: where the charged ones stand), or circling off to wait for her prey.
   function tempestPass(wardSpots, driven) {
     if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches || !lastView) return;
     const ext = cam.bounds, mid = new THREE.Vector3((ext.x0 + ext.x1) / 2, TOP, (ext.z0 + ext.z1) / 2);
@@ -1907,14 +1907,14 @@ export function createWorld() {
       wards: driven ? wardSpots.map((v) => { const p = cornerToPixel(v.at); return new THREE.Vector3(p.x, TOP + (WARD_ORB[v.level] || 0.4), p.y); }) : [],
     });
   }
-  // He breaks the tower at corner v (owner's), already turned to a croft in the view.
+  // She breaks the tower at corner v (owner's), already turned to a croft in the view.
   function strike(v, owner) {
     const p = cornerToPixel(v);
     const target = new THREE.Vector3(p.x, TOP, p.y);
     if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     held.set(v, owner);
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
-    const hover = target.clone().add(new THREE.Vector3(-s * 1.0 + c * 0.5, 1.15, -c * 1.0 - s * 0.5)); // beyond it, so you see his face
+    const hover = target.clone().add(new THREE.Vector3(-s * 1.0 + c * 0.5, 1.15, -c * 1.0 - s * 0.5)); // beyond it, so you see her face
     const from = farPoint(target, 1), to = farPoint(target, -1).setY(8);
     flights.push({
       kind: "strike", v, target, top: target.clone().setY(TOP + 0.75), col: new THREE.Color(pc(owner)).getHex(),
@@ -2784,12 +2784,12 @@ export function createWorld() {
     el,
     setMood,
     focusSpot,
-    // Tempest: he passes over (driven off by the wards at these corners, or not), and
+    // Tempest: she passes over (driven off by the wards at these corners, or not), and
     // breaks a tower (call strike before the update that shows it gone).
     tempestPass,
     strike,
     poseTempest,
-    // For tests: what Tempest is doing (null when he's gone), and towers still held up.
+    // For tests: what Tempest is doing (null when she's gone), and towers still held up.
     // For tests: draw one frame at a given time (ms), even in a hidden page.
     drawFrame(time) { resize(); render(time); },
     tempestState: () => { const p = tempest.position.clone().project(camera); return { flight: flight && flight.kind, queued: flights.length, held: [...held.keys()], debris: debris.length,
