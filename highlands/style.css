@@ -743,3 +743,8 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 .change-btn { display: inline-flex; align-items: center; gap: 5px; }
 .change-btn .swap-icon { width: 15px; height: 15px; display: inline-block; }
 .change-btn .swap-icon svg { width: 100%; height: 100%; display: block; }
+/* The "you" card: your name, then the Google sign-in line under it. */
+.you-card .name-field { align-items: center; gap: 6px; }
+.you-card .account-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  border-top: 1px solid rgba(214, 178, 84, 0.25); padding-top: 10px; margin-top: 2px; }
+.you-card .account-row .hint { margin: 0; flex: 1 1 200px; text-align: left; }

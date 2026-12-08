@@ -279,7 +279,7 @@ function home() {
   app.replaceChildren(
     h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, heroChar()), corner()),
     resume || "",
-    accountCard() || "",
+    ...youCard(name),
     // The full picker only when asked for (Change character): the 3D figure, the list and
     // Highland dress.
     charOpen ? h("section", { class: "card stack stage-card" },
@@ -289,7 +289,7 @@ function home() {
       outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); }),
       h("button", { class: "primary", onclick: () => { charOpen = false; home(); } }, t("char.done"))) : "",
     h("section", { class: "card stack" },
-      h("label", { for: "name" }, t("yourName")), name,
+      h("h2", {}, t("startGame")),
       h("button", { class: "primary", onclick: () => go(false) }, t("newTable")),
       h("p", { class: "hint" }, t("newTableHint")),
       h("button", { onclick: () => go(true) }, t("boardScreen")),
@@ -306,7 +306,8 @@ function home() {
 // Sign in with Google, so your game follows you to your other devices.
 let homeShown = false;
 if (account) account.on(() => { if (!room && homeShown) home(); });
-function accountCard() {
+// inner: the sign-in line alone (no card of its own), to sit in the "you" card.
+function accountCard(inner = false) {
   if (!account) return null;
   const st = account.state, c = st.conflict;
   if (c) { // this device and the account each have a different game: which one?
@@ -321,13 +322,21 @@ function accountCard() {
   if (!st.ready) return null;
   if (!st.user) {
     account.prepare(); // load sign-in now, so the tap opens Google straight away
-    return h("section", { class: "card account-row" },
+    return h(inner ? "div" : "section", { class: (inner ? "" : "card ") + "account-row" },
       h("p", { class: "hint" }, t("acct.why")),
       h("button", { onclick: () => account.signIn().catch((e) => { console.warn(e); errorFlash(t("acct.failed")); }) }, t("acct.signIn")));
   }
-  return h("section", { class: "card account-row" },
+  return h(inner ? "div" : "section", { class: (inner ? "" : "card ") + "account-row" },
     h("p", { class: "hint" }, t(st.status === "error" ? "acct.error" : "acct.in", { name: st.user.name || st.user.email })),
     h("button", { class: "small", onclick: () => account.signOut() }, t("acct.signOut")));
+}
+// You: your name, and signing in with Google (to pick your game up on another device).
+// If the account and this device each have a different game, that question gets its own
+// card above.
+function youCard(nameInput) {
+  const field = h("div", { class: "stack name-field" }, h("label", { for: "name" }, t("yourName")), nameInput);
+  const c = account && account.state.conflict ? accountCard() : null;
+  return [c || "", h("section", { class: "card stack you-card" }, field, c ? "" : accountCard(true) || "")];
 }
 function errorFlash(msg) {
   const n = document.getElementById("codeNote");
