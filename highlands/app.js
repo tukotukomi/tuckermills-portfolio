@@ -259,7 +259,7 @@ function charPopup() {
   const choose = (j) => {
     i = (j + list.length) % list.length;
     localStorage.setItem(AVATAR_KEY, ids[i]);
-    if (stage) stage.carouselTo(i);
+    if (stage && stage.carouselTo) stage.carouselTo(i);
     nameEl.textContent = list[i].name;
     [...row.children].forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-checked", String(k === i)); });
     const btn = row.children[i];
@@ -268,18 +268,34 @@ function charPopup() {
   };
   pickerScroll = null; // open with the chosen one in the middle of the row
   const row = avatarPicker(ids[i], (id) => choose(ids.indexOf(id)));
-  if (stage) stage.carousel(ids, i, myOutfit() === "highland");
+  if (stage && stage.carousel) stage.carousel(ids, i, myOutfit() === "highland"); // (an older cached stage has no carousel: the picker still works without it)
   const scene = h("div", { class: "cp-scene" },
     stage ? stage.el : "",
     h("button", { class: "icon-btn cp-step cp-prev", "aria-label": t("char.prev"), onclick: () => choose(i - 1) }, "‹"),
     h("button", { class: "icon-btn cp-step cp-next", "aria-label": t("char.next"), onclick: () => choose(i + 1) }, "›"));
-  // Swipe the scene to turn the carousel.
+  // Swipe the scene to change character. The scene keeps hold of the finger (pointer
+  // capture), and a swipe counts as soon as it has moved far enough, so it doesn't matter
+  // where the finger is lifted (usually outside the picture).
   let sx = null;
-  scene.addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) sx = e.clientX; });
-  scene.addEventListener("pointerup", (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) choose(i + (dx < 0 ? 1 : -1)); });
-  scene.addEventListener("pointercancel", () => (sx = null));
+  scene.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    sx = e.clientX;
+    try { scene.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  scene.addEventListener("pointermove", (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx;
+    if (Math.abs(dx) > 40) { sx = null; choose(i + (dx < 0 ? 1 : -1)); }
+  });
+  const endSwipe = () => (sx = null);
+  scene.addEventListener("pointerup", endSwipe);
+  scene.addEventListener("pointercancel", endSwipe);
+  // Tapping the dim background closes the card, but only a tap that began there too (a
+  // swipe that ends outside the card is still a swipe).
+  let downOnBack = false;
   return h("div", { class: "char-pop", role: "dialog", "aria-modal": "true", "aria-label": t("chooseAvatar"),
-    onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+    onpointerdown: (e) => (downOnBack = e.target === e.currentTarget),
+    onclick: (e) => { if (e.target === e.currentTarget && downOnBack) close(); downOnBack = false; } },
     h("section", { class: "card stack char-pop-card" },
       h("div", { class: "cp-head" }, h("h2", {}, t("chooseAvatar")),
         h("button", { class: "icon-btn", "aria-label": t("char.done"), onclick: close }, "✕")),
@@ -288,7 +304,7 @@ function charPopup() {
       row,
       outfitToggle(myOutfit() === "highland", (on) => {
         localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday");
-        if (stage) stage.carousel(ids, i, on); // everyone in (or out of) Highland dress
+        if (stage && stage.carousel) stage.carousel(ids, i, on); // everyone in (or out of) Highland dress
         refreshPill();
       }),
       h("button", { class: "primary", onclick: close }, t("char.done"))));
