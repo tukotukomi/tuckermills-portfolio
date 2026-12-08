@@ -61,6 +61,14 @@ function keepSeatId(r, pid) {
   if (pid && pid !== playerId()) all[r] = pid;
   localStorage.setItem(SEATS_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-8))));
 }
+// Sent over from Farm Hop's Game Lounge, signed in there with the same Tuko account: the
+// seat you hold at this table, in the link's #seat= (never the query, so it isn't sent to
+// the server that serves the page). Kept like a seat picked up through the account.
+{
+  const seat = new URLSearchParams(location.hash.slice(1)).get("seat");
+  if (seat && roomCode(room) && /^[A-Za-z0-9_-]{8,64}$/.test(seat)) keepSeatId(room, seat);
+  if (seat) history.replaceState(null, "", location.pathname + location.search);
+}
 function rememberTable(s) {
   if (role !== "player" || s.you < 0) return;
   if (s.t === "game" && s.view.winner !== null) return forgetTable();
