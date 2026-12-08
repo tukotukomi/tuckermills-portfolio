@@ -598,8 +598,15 @@ function harbourSign(kind) {
 }
 
 // ---------- outline pass ----------
-export function makePost(rtColor, rtNormal) {
+// srgbOut: write the finished picture already in sRGB, for a smoothing pass after it (the
+// board's), rather than straight to the screen (the lobby's). glowFlag: the normal pass
+// marks glowing mana in its alpha (the board's normalMat), to ink it lightly.
+export function makePost(rtColor, rtNormal, { srgbOut = false, glowFlag = false } = {}) {
+  const defines = {};
+  if (srgbOut) defines.SRGB_OUT = 1;
+  if (glowFlag) defines.GLOW_FLAG = 1;
   return new THREE.ShaderMaterial({
+    defines,
     uniforms: {
       tColor: { value: rtColor.texture },
       tNormal: { value: rtNormal.texture },
@@ -656,9 +663,19 @@ export function makePost(rtColor, rtNormal) {
         // only real outlines (a croft against the hill behind it) still pass.
         de *= max(abs(N(vUv).z * 2. - 1.), 0.05);
         float fade = 1.0 - smoothstep(fadeNear, fadeFar, L);
-        float edge = max(smoothstep(0.035, 0.08, de), smoothstep(0.4, 0.65, ne)) * fade;
+        // Soft shoulders, so a faint edge gets a faint line rather than all or nothing:
+        // the lines' own ends and corners come out smoother, less stepped.
+        float edge = max(smoothstep(0.03, 0.1, de), smoothstep(0.35, 0.75, ne)) * fade;
+        // Glowing mana (flagged in the normal pass's alpha) keeps only a light line on its
+        // own side, so the blue shines rather than sitting inside a heavy black ring.
+        #ifdef GLOW_FLAG
+        edge *= 1. - 0.8 * (1. - texture2D(tNormal, vUv).a);
+        #endif
         gl_FragColor = vec4(mix(col, ink, edge * inkMix), 1.);
         #include <colorspace_fragment>
+        #ifdef SRGB_OUT
+        gl_FragColor.rgb = mix(gl_FragColor.rgb * 12.92, 1.055 * pow(clamp(gl_FragColor.rgb, 0., 1.), vec3(1. / 2.4)) - 0.055, step(0.0031308, gl_FragColor.rgb));
+        #endif
       }`,
     depthTest: false,
     depthWrite: false,
@@ -701,11 +718,54 @@ export function createWorld() {
   // Multisampled too, so the ink is found on smoothed edges: lines come out even, not stepped.
   const rtNormal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
   rtNormal.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
-  const normalMat = new THREE.MeshNormalMaterial();
-  const post = makePost(rtColor, rtNormal);
-  const inkPx = new THREE.Vector2(1e-3, 1e-3); // one screen pixel, in the ink pass's texture units (see inkWidth)
+  // Normals for the ink, plus a flag in alpha: 0 where the surface is glowing mana (its
+  // vertex colour one of the mana blues), 1 everywhere else, background included.
+  const normalMat = new THREE.MeshNormalMaterial({ vertexColors: true });
+  normalMat.onBeforeCompile = (sh) => {
+    sh.uniforms.manaA = { value: new THREE.Color(MANA_POOL) };
+    sh.uniforms.manaB = { value: new THREE.Color(MANA_DEEP) };
+    sh.vertexShader = sh.vertexShader.replace("void main() {", `varying vec3 vInkCol;
+void main() {
+  vInkCol = vec3(0.);
+  #ifdef USE_COLOR
+  vInkCol = color.rgb;
+  #endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("void main() {", "uniform vec3 manaA, manaB;\nvarying vec3 vInkCol;\nvoid main() {")
+      .replace(/gl_FragColor = vec4\( packNormalToRGB\( normal \), opacity \);/,
+        "gl_FragColor = vec4( packNormalToRGB( normal ), step( 0.03, min( distance( vInkCol, manaA ), distance( vInkCol, manaB ) ) ) );");
+  };
+  const post = makePost(rtColor, rtNormal, { srgbOut: true, glowFlag: true });
+  const inkPx = new THREE.Vector2(1e-3, 1e-3); // the ink's sample spacing at its finest, in texture units (see inkWidth)
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post);
+  // The inked picture goes to rtInk, then a light smoothing pass (FXAA) takes the stair
+  // steps off every line on its way to the screen: one more full-screen pass, nine reads.
+  const rtInk = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const smooth = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: rtInk.texture }, px: { value: new THREE.Vector2(1e-3, 1e-3) } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }",
+    fragmentShader: `
+      uniform sampler2D tex; uniform vec2 px; varying vec2 vUv;
+      void main() {
+        const vec3 W = vec3(0.299, 0.587, 0.114);
+        vec3 m = texture2D(tex, vUv).rgb;
+        float lNW = dot(texture2D(tex, vUv + vec2(-1., -1.) * px).rgb, W), lNE = dot(texture2D(tex, vUv + vec2(1., -1.) * px).rgb, W);
+        float lSW = dot(texture2D(tex, vUv + vec2(-1., 1.) * px).rgb, W), lSE = dot(texture2D(tex, vUv + vec2(1., 1.) * px).rgb, W);
+        float lM = dot(m, W);
+        float lo = min(lM, min(min(lNW, lNE), min(lSW, lSE))), hi = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+        vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+        float red = max((lNW + lNE + lSW + lSE) * (0.25 / 8.), 1. / 128.);
+        dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8., 8.) * px;
+        vec3 a = 0.5 * (texture2D(tex, vUv + dir * (1. / 3. - 0.5)).rgb + texture2D(tex, vUv + dir * (2. / 3. - 0.5)).rgb);
+        vec3 b = a * 0.5 + 0.25 * (texture2D(tex, vUv - dir * 0.5).rgb + texture2D(tex, vUv + dir * 0.5).rgb);
+        float lB = dot(b, W);
+        gl_FragColor = vec4(lB < lo || lB > hi ? a : b, 1.);
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const smoothQuad = new THREE.Mesh(postQuad.geometry, smooth);
 
   const land = new THREE.Group(), pieces = new THREE.Group(), signs = new THREE.Group(), markers = new THREE.Group(), picks = new THREE.Group();
   scene.add(land, pieces, markers, picks);
@@ -783,11 +843,11 @@ export function createWorld() {
 
   // ----- sizing -----
   let dirty = true, width = 0, height = 0;
-  // How far apart the ink pass looks: one screen pixel, and up to twice that up close, so
-  // outlines thicken as you zoom in (as a drawn line would) and rounded corners, whose
-  // turn spreads over more pixels up close, still get their line.
+  // How far apart the ink pass looks: three quarters of a CSS pixel, and up to 1.7 times
+  // that up close, so outlines thicken a little as you zoom in (as a drawn line would) and
+  // rounded corners, whose turn spreads over more pixels up close, still get their line.
   function inkWidth() {
-    const k = clamp(9 / cam.dist, 1, 2);
+    const k = clamp(9 / cam.dist, 1, 1.7);
     post.uniforms.texel.value.copy(inkPx).multiplyScalar(k);
     post.uniforms.texelN.value.copy(inkPx).multiplyScalar(k);
   }
@@ -801,7 +861,11 @@ export function createWorld() {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     rtColor.setSize(size.x, size.y);
     rtNormal.setSize(size.x, size.y);
-    inkPx.set(Math.max(1, renderer.getPixelRatio()) / size.x, Math.max(1, renderer.getPixelRatio()) / size.y);
+    rtInk.setSize(size.x, size.y);
+    smooth.uniforms.px.value.set(1 / size.x, 1 / size.y);
+    // Three quarters of a CSS pixel (never under one real pixel): a finer line than before.
+    const ip = Math.max(1, renderer.getPixelRatio() * 0.75);
+    inkPx.set(ip / size.x, ip / size.y);
     camera.aspect = w / h;
     camera.fov = w / h < 1 ? 60 : 42;
     lifeScale.value = size.y / (2 * Math.tan((camera.fov * Math.PI) / 360)); // point sizes in world units
@@ -844,7 +908,7 @@ export function createWorld() {
       const dx = sc.x - mx, dz = sc.y - mz, ang = Math.atan2(dz, dx);
       vb.rbox(0.6, 0.04, 0.16, mx + dx * 0.32, 0.02, mz + dz * 0.32, 0x9c6b3c, 0.015, 0, -ang, 0);
       for (const s of [-1, 1]) for (const f of [0.15, 0.5]) vb.cyl(0.02, 0.02, 0.26, mx + dx * f + Math.sin(ang) * s * 0.08, -0.06, mz + dz * f - Math.cos(ang) * s * 0.08, 0x6b4a2a);
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: harbourSign(hb.kind), depthWrite: false, fog: false, alphaTest: 0.5, transparent: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: harbourSign(hb.kind), depthWrite: false, fog: false, alphaTest: 0.02, transparent: true }));
       sp.userData.base = 0.42;
       sp.userData.aspect = 0.34 / 0.42;
       sp.material.depthTest = false;
@@ -923,7 +987,7 @@ export function createWorld() {
       if (!h.n) continue;
       const c = hexToPixel(h.q, h.r), robbed = hexKey(h.q, h.r) === view.board.robber;
       // Always drawn over the scenery, so trees and crags never hide a number.
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false, depthTest: false, fog: false, alphaTest: 0.5, transparent: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false, depthTest: false, fog: false, alphaTest: 0.02, transparent: true }));
       sp.renderOrder = 20;
       sp.userData.base = 0.36;
       sp.position.set(c.x, TOP + 0.3, c.y);
@@ -2666,8 +2730,10 @@ export function createWorld() {
     scene.overrideMaterial = null;
     scene.background = bg;
     scene.fog = fog;
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(rtInk);
     renderer.render(postQuad, postCam);
+    renderer.setRenderTarget(null);
+    renderer.render(smoothQuad, postCam);
     renderer.autoClear = false;
     renderer.clearDepth();
     camera.layers.enable(GLOW_LAYER);

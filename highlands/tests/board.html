@@ -40,6 +40,14 @@
       const coast = [...topo(s).edges.values()].filter((e) => e.hexes.some((k) => kind.get(k) === "sea") && e.hexes.some((k) => kind.get(k) && kind.get(k) !== "sea" && kind.get(k) !== "fog"));
       coast.filter((_, i) => i % 5 === 0).forEach((e, i) => { s.pieces.e[e.id] = { owner: i % 3, kind: "ship" }; });
     }
+    // &wards: mana torches, totems and turrets (charged and not) on free land corners.
+    if (q.has("wards")) {
+      const land = new Set(s.board.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").map((h) => h.q + "," + h.r));
+      s.pieces.k = {};
+      [...topo(s).vertices.entries()].filter(([vid, v]) => !s.pieces.v[vid] && v.hexes.every((k) => land.has(k)))
+        .filter((_, i) => i % 4 === 1).slice(0, 9)
+        .forEach(([id], i) => { s.pieces.k[id] = { owner: i % 3, level: 1 + (i % 3), active: i % 4 !== 3 }; });
+    }
     // &gloom=N: Gloom on the Nth land hex (the first if no number), for looking at her.
     if (q.has("gloom")) {
       const lands = s.board.hexes.filter((h) => h.t !== "sea" && h.t !== "fog");
