@@ -974,10 +974,10 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const hud = h("div", { class: "hud" },
       h("div", { class: "hud-top" },
         playerStrip(view, s),
+        longshipBar(view), // Tempest's track: up in the top bar, out of the board's way
         h("div", { class: "hud-top-right" },
           fsBtn,
           h("button", { class: "icon-btn", "aria-label": t("menu"), title: t("menu"), onclick: () => setUI({ sheet: ui.sheet === "menu" ? null : "menu", panel: null, leaving: false }) }, "☰"))),
-      longshipBar(view),
       h("div", { class: "banner" + (myTurn || (mode && isPlayer) || (p && isPlayer) ? " mine" : "") },
         diceChips(view),
         h("span", {}, headline),

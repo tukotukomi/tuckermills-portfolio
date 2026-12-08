@@ -680,3 +680,13 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 @keyframes cards-over { 0%, 100% { background: #c62a2a; color: #fff; } 50% { background: #ffb3a6; color: #5a0c0c; } }
 :root[data-theme="dark"] .pcards.over { animation-name: cards-over; }
 @media (prefers-reduced-motion: reduce) { .pcards.over { animation: none; background: #c62a2a; color: #fff; } }
+
+/* ----- Tempest's track, in the top bar: between the players and the menu in portrait,
+   beside the menu buttons in landscape; below the players when their panel is open ----- */
+.hud-top:has(.pstrip-wrap.open) { flex-wrap: wrap; } /* only the open panel needs a second line */
+.pstrip-wrap:not(.open) { flex: 0 0 auto; } /* the pills keep their size; the track gives way */
+.hud-top .longships { flex: 0 1 auto; min-width: 0; margin: 0 auto; align-self: flex-start; gap: 3px 5px; flex-wrap: wrap; justify-content: center; }
+.hud-top .longships .track-bar { width: clamp(36px, 16vw, 110px); }
+.hud-top .longships .ls-str { white-space: nowrap; }
+@media (orientation: landscape) { .hud-top .longships { margin: 0 0 0 auto; } }
+.pstrip-wrap.open ~ .longships { order: 3; margin: 0 auto 0 0; }
