@@ -210,15 +210,61 @@ function heroChar() {
   // A pill as wide as the cards, framed in their tartan (thick at the ends, a thin band top
   // and bottom), its middle the page's own colour so the text reads; it stays at the top
   // of the screen as the page scrolls.
-  return h("div", { class: "hero-char", style: `--pc:${av.major};--cm:${rgb(av.major)};--cd:${rgb(av.minor)}` },
+  // Once it's stuck to the top, a slim title bar shows above it and its tartan stretches
+  // across the whole window (see stickyWatch).
+  return h("div", { class: "hero-sticky" }, h("div", { class: "mini-title", "aria-hidden": "true" }, t("title")),
+   h("div", { class: "hero-char", style: `--pc:${av.major};--cm:${rgb(av.major)};--cd:${rgb(av.minor)}` },
     h("div", { class: "hero-char-in" },
       h("span", { class: "pface" }, img),
       h("span", { class: "hc-text" },
         h("b", {}, av.name),
         h("span", { class: "av-dots", "aria-hidden": "true", style: `--major:${av.major};--minor:${av.minor}` })),
-      h("button", { class: "small change-btn", "aria-expanded": String(charOpen), "aria-label": t(charOpen ? "char.done" : "char.changeFull"),
-        onclick: () => { charOpen = !charOpen; home(); } }, charOpen ? t("char.done") : [swapIcon(), t("char.change")])));
+      h("button", { class: "small change-btn", "aria-haspopup": "dialog", "aria-label": t("char.changeFull"),
+        onclick: () => { charOpen = true; pickerScroll = null; home(); } }, swapIcon(), t("char.change")))));
 }
+// Is the pill stuck to the top? Then mark its holder (title bar on, tartan full width).
+// One listener for the page; it looks the holder up each time, as home() redraws it.
+let stickyWatching = false;
+function stickyWatch() {
+  if (stickyWatching) return;
+  stickyWatching = true;
+  const check = () => {
+    const el = document.querySelector(".hero-sticky");
+    if (!el) return;
+    const top = parseFloat(getComputedStyle(el).top) || 0;
+    el.classList.toggle("stuck", scrollY > 0 && el.getBoundingClientRect().top <= top + 0.5);
+  };
+  addEventListener("scroll", check, { passive: true });
+  addEventListener("resize", check);
+  requestAnimationFrame(check);
+}
+// The character picker, as a card over the page: the 3D figure (swipe it, or use the
+// arrows, to step through the characters), the row of characters to tap, Highland dress,
+// and Done. Tapping outside the card or pressing Escape closes it too.
+function charPopup(me, pick) {
+  const list = AVATARS, i = Math.max(0, list.findIndex((a) => a.id === myAvatar()));
+  const close = () => { charOpen = false; home(); };
+  const step = (d) => { pickerScroll = null; pick(list[(i + d + list.length) % list.length].id); }; // the row follows along
+  const scene = h("div", { class: "cp-scene" },
+    stageCard([me()]) || "",
+    h("button", { class: "icon-btn cp-step cp-prev", "aria-label": t("char.prev"), onclick: () => step(-1) }, "‹"),
+    h("button", { class: "icon-btn cp-step cp-next", "aria-label": t("char.next"), onclick: () => step(1) }, "›"));
+  let sx = null;
+  scene.addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) sx = e.clientX; });
+  scene.addEventListener("pointerup", (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); });
+  scene.addEventListener("pointercancel", () => (sx = null));
+  return h("div", { class: "char-pop", role: "dialog", "aria-modal": "true", "aria-label": t("chooseAvatar"),
+    onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+    h("section", { class: "card stack char-pop-card" },
+      h("div", { class: "cp-head" }, h("h2", {}, t("chooseAvatar")),
+        h("button", { class: "icon-btn", "aria-label": t("char.done"), onclick: close }, "✕")),
+      scene,
+      h("p", { class: "cp-name" }, list[i].name),
+      avatarPicker(myAvatar(), pick),
+      outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); }),
+      h("button", { class: "primary", onclick: close }, t("char.done"))));
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape" && charOpen && homeShown) { charOpen = false; home(); } });
 // Two arrows chasing round a circle: "change".
 function swapIcon() {
   const el = h("span", { class: "swap-icon", "aria-hidden": "true" });
@@ -285,14 +331,6 @@ function home() {
     heroChar(),
     resume || "",
     ...youCard(name),
-    // The full picker only when asked for (Change character): the 3D figure, the list and
-    // Highland dress.
-    charOpen ? h("section", { class: "card stack stage-card" },
-      stageCard([me()]),
-      h("h2", {}, t("chooseAvatar")),
-      avatarPicker(myAvatar(), pick),
-      outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); }),
-      h("button", { class: "primary", onclick: () => { charOpen = false; home(); } }, t("char.done"))) : "",
     h("section", { class: "card stack" },
       h("h2", {}, t("startGame")),
       h("button", { class: "primary", onclick: () => go(false) }, t("newTable")),
@@ -305,7 +343,11 @@ function home() {
       h("div", { class: "row code-row" }, codeIn, h("button", { class: "primary", type: "submit" }, t("code.go"))),
       note),
   );
-  if (!name.value) name.focus();
+  // The character picker floats over the page (which holds still beneath it).
+  if (charOpen) app.append(charPopup(me, pick));
+  document.body.classList.toggle("modal-open", charOpen);
+  stickyWatch();
+  if (!name.value && !charOpen) name.focus();
 }
 
 // Sign in with Google, so your game follows you to your other devices.

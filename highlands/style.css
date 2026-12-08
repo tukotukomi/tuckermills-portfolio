@@ -733,8 +733,8 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
    stuck to the top of the screen as you scroll. The pill is framed in their own tartan
    (thick at both ends, a thin band along the top and bottom; see .dock.clan for the sett);
    its middle is the page's own card colour so the name and button read clearly. ----- */
-.hero-char { --sett-band: 6px; position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5;
-  width: min(100%, 520px); margin: 0 auto 16px; box-sizing: border-box; padding: 4px 18px; border-radius: 999px;
+.hero-char { --sett-band: 6px;
+  width: min(100%, 520px); margin: 0 auto; box-sizing: border-box; padding: 4px 18px; border-radius: 999px;
   border: 2px solid #2b1d33; background-color: #2a2236; background-image: var(--twill), var(--tartan-warp), var(--tartan-weft);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .hero-char-in { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 5px; border-radius: 999px;
@@ -770,3 +770,36 @@ body {
     radial-gradient(ellipse at top, rgba(43, 42, 82, 0.62), rgba(22, 18, 29, 0.84) 70%),
     url("home-bg.jpg") center 35% / cover no-repeat fixed, #16121d;
 }
+
+/* ----- the pill's holder: stuck to the top as the page scrolls. Room is kept above the
+   pill for a slim title bar, shown only once it's stuck; then the pill's tartan frame
+   stretches across the whole window, its dark middle staying as wide as the cards. ----- */
+.hero-sticky { position: sticky; top: calc(32px + env(safe-area-inset-top)); z-index: 5; margin: 0 auto 16px; }
+.mini-title { position: absolute; left: 0; right: 0; bottom: 100%; height: calc(32px + env(safe-area-inset-top)); box-sizing: border-box;
+  padding-top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: center;
+  font: 600 1.05rem/1 Georgia, "Iowan Old Style", serif; letter-spacing: 0.03em; color: var(--limewash);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.hero-sticky.stuck { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
+.hero-sticky.stuck .mini-title { opacity: 1; background: #2b1d33; color: #f1e9da; border-bottom: 1px solid rgba(214, 178, 84, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+:root[data-theme="dark"] .hero-sticky.stuck .mini-title { background: var(--panel); color: var(--gold); }
+.hero-sticky.stuck .hero-char { width: 100%; border-radius: 0; border-left: 0; border-right: 0;
+  padding: 4px max(18px, calc((100% - 520px) / 2 + 18px)); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35); }
+
+/* ----- the character picker, a card over the page ----- */
+body.modal-open { overflow: hidden; }
+.char-pop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
+  background: rgba(13, 10, 18, 0.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: pop-fade 0.18s ease-out; }
+@keyframes pop-fade { from { opacity: 0; } }
+.char-pop-card { width: min(100%, 460px); max-height: calc(100dvh - 32px); overflow-y: auto; margin: 0; gap: 12px;
+  border-radius: 20px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55); animation: pop-up 0.22s ease-out; }
+@keyframes pop-up { from { transform: translateY(18px) scale(0.97); opacity: 0; } }
+.cp-head { display: flex; align-items: center; gap: 8px; }
+.cp-head h2 { flex: 1; text-align: left; margin: 0; }
+.cp-head .icon-btn { width: 34px; height: 34px; box-shadow: none; }
+.cp-scene { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.cp-scene .lobby-stage { height: clamp(200px, 38vh, 320px); }
+.cp-step { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; font-size: 1.6rem; line-height: 1;
+  border-radius: 50%; display: grid; place-items: center; padding: 0; opacity: 0.9; z-index: 2; }
+.cp-prev { left: 8px; } .cp-next { right: 8px; }
+.cp-name { margin: -4px 0 0; text-align: center; font-weight: bold; font-size: 1.1rem; }
