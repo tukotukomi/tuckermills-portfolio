@@ -1507,48 +1507,146 @@ export function createWorld() {
   // to it and breaks it with lightning he breathes (strike). Until his bolt lands the tower is still
   // drawn standing (held), so you see it fall: a flash, the bolt, stones flying and smoke,
   // then the croft (or bare ground) the rules left. All cheap: one dragon, made once.
-  // Tempest himself: a beast of jagged storm-rock, his hide in sharp plates like stones
-  // torn up and flung by a gale, his eyes and throat lit with lightning. Kept as light as
-  // the gannets: a few dozen flat-faced shards (8 triangles each) in the plain toon
-  // material, wings as two meshes to beat, and three glowing points.
-  const ROCK_A = 0x262833, ROCK_B = 0x343846, ROCK_C = 0x4a5064;
+  // Tempest himself: a black storm dragon in faceted low-poly stone, upright and lean,
+  // lightning glowing cyan in his chest, his eyes and his open jaws; bat wings of long bony
+  // fingers with glowing cyan skin stretched between, scalloped at the edge; curled bony
+  // horns, clawed arms and legs, a long spined tail ending in a blade.
+  // Kept light: his body one faceted hull (about 400 triangles in all), two wings each
+  // one small mesh of bones and a few flat triangles of skin, and four glowing points.
+  const ROCK_A = 0x15171f, ROCK_B = 0x1f2331, ROCK_C = 0x33405a, CLAW = 0xcfd6e8;
+  const SKIN_IN = 0x9ff0ff, SKIN_OUT = 0x2aa8e8;
   const SHARD = (() => { const g = new THREE.OctahedronGeometry(1, 0).toNonIndexed(); g.computeVertexNormals(); return g; })();
   const shard = (v, w, h, d, x, y, z, col, ax = 0, ay = 0, az = 0) => v.add(SHARD, col, x, y, z, ax, ay, az, w, h, d);
+  // A shard stretched from point a to point b (thick across): for bones, claws, horns.
+  const _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _sq = new THREE.Quaternion(), _se = new THREE.Euler(), _sy = new THREE.Vector3(0, 1, 0);
+  const span = (v, a, b, thick, col) => {
+    _sa.set(...a); _sb.set(...b);
+    const len = _sa.distanceTo(_sb);
+    _sq.setFromUnitVectors(_sy, _sb.clone().sub(_sa).normalize());
+    _se.setFromQuaternion(_sq);
+    const m = _sa.clone().add(_sb).multiplyScalar(0.5);
+    v.add(SHARD, col, m.x, m.y, m.z, _se.x, _se.y, _se.z, thick, len / 2, thick);
+  };
   const tempest = new THREE.Group();
   tempest.visible = false;
   scene.add(tempest);
   const tempestWings = [];
-  const tempestGlow = []; // eyes and throat
+  const tempestGlow = [];
   {
     const v = new VB(0.6);
-    // The body: seven overlapping plates along a gentle S, head toward +x, a spine on each
-    // of the larger ones, a blade at the tail.
-    for (let i = 0; i < 7; i++) {
-      const u = i / 6, x = 0.45 - u * 1.4, y = Math.sin(u * 4.5) * 0.09, rad = 0.16 * (1 - u * 0.65) + 0.04;
-      shard(v, Math.max(rad * 1.9, 0.16), rad, rad * 1.1, x, y, 0, i % 2 ? ROCK_B : ROCK_A, 0.2 * (i % 3), 0.15 * i, 0.1); // overlapping, nose to tail
-      if (i < 5) shard(v, rad * 0.28, rad * 1.6, rad * 0.2, x - 0.02, y + rad * 1.2, 0, ROCK_C, 0, 0, -0.4); // a spine, raked back
+    // A faceted loft: a row of six-sided rings along his spine, joined into one hull.
+    // Each ring is [x, y, half its height, half its width]; a ring of size 0 is a point.
+    // The top corner is pushed up into a ridge down his back. Back, flanks and belly
+    // each get their own shade, one per facet, so it reads as cut stone.
+    const loft = (rings, { k = 6, z = 0, ridge = 1.3, tones = [ROCK_A, ROCK_B, ROCK_C] } = {}) => {
+      const pts = rings.map((r, i) => {
+        const p = rings[Math.max(0, i - 1)], q = rings[Math.min(rings.length - 1, i + 1)];
+        const tx = q[0] - p[0], ty = q[1] - p[1], tl = Math.hypot(tx, ty);
+        const nx = -ty / tl, ny = tx / tl; // up, square to the spine
+        return Array.from({ length: k }, (_, j) => {
+          const an = (j * 2 * Math.PI) / k, up = Math.cos(an) * r[2] * (j === 0 ? ridge : 1);
+          return [r[0] + nx * up, r[1] + ny * up, z + (r[4] || 0) + Math.sin(an) * r[3]];
+        });
+      });
+      const pos = [], col = [], tone = tones.map((c) => new THREE.Color(c));
+      for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < k; j++) {
+        const a = pts[i][j], b = pts[i][(j + 1) % k], c = pts[i + 1][j], d = pts[i + 1][(j + 1) % k];
+        const up = Math.cos(((j + 0.5) * 2 * Math.PI) / k), sh = tone[up > 0.5 ? 0 : up < -0.5 ? 2 : 1]; // back, flank or belly
+        for (const t of [[a, c, b], [b, c, d]]) for (const p of t) { pos.push(...p); col.push(sh.r, sh.g, sh.b); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      v.add(g, null);
+    };
+    // A claw: a three-sided spike from a base point (r across) to its tip, pale as bone
+    // unless given another colour.
+    const claw = (base, tip, r, colour = CLAW) => {
+      const clawCol = new THREE.Color(colour);
+      const B = new THREE.Vector3(...base), T = new THREE.Vector3(...tip), dir = T.clone().sub(B).normalize();
+      const s1 = new THREE.Vector3(0, 0, 1).cross(dir).normalize(), s2 = dir.clone().cross(s1);
+      const ring = [0, 1, 2].map((j) => B.clone().addScaledVector(s1, Math.cos(j * 2.094) * r).addScaledVector(s2, Math.sin(j * 2.094) * r));
+      const mid = B.clone().lerp(T, 0.3), pos = [], col = [];
+      for (let j = 0; j < 3; j++) {
+        let t = [ring[j], ring[(j + 1) % 3], T];
+        const n = t[1].clone().sub(t[0]).cross(t[2].clone().sub(t[0]));
+        if (n.dot(t[0].clone().sub(mid)) < 0) t = [t[1], t[0], t[2]]; // face outward
+        for (const p of t) { pos.push(p.x, p.y, p.z); col.push(clawCol.r, clawCol.g, clawCol.b); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      v.add(g, null);
+    };
+    // One hull from the tail's tip to his nose: a long tail curling under him and ending
+    // in a flat spade of a blade, heavy haunches, a deep chest, a strong neck and a big
+    // wedge of a skull.
+    const hull = [
+      [-0.2, -1.0, 0, 0], [-0.29, -0.91, 0.065, 0.012], [-0.36, -0.8, 0.012, 0.012], [-0.42, -0.64, 0.02, 0.02],
+      [-0.36, -0.44, 0.03, 0.03], [-0.22, -0.26, 0.042, 0.04], [-0.06, -0.1, 0.06, 0.055], [0.08, 0.02, 0.095, 0.077],
+      [0.24, 0.13, 0.12, 0.098], [0.38, 0.26, 0.095, 0.077], [0.48, 0.36, 0.062, 0.053], [0.58, 0.44, 0.085, 0.075],
+      [0.68, 0.45, 0.07, 0.065], [0.8, 0.42, 0.04, 0.045], [0.88, 0.4, 0, 0],
+    ];
+    loft(hull);
+    // Spines down the tail's ridge, raking back toward the blade.
+    for (const i of [3, 4, 5]) {
+      const [x, y, h] = hull[i], p = hull[i - 1], q = hull[i + 1];
+      const tx = q[0] - p[0], ty = q[1] - p[1], tl = Math.hypot(tx, ty), nx = -ty / tl, ny = tx / tl;
+      const bx = x + nx * h * 1.1, by = y + ny * h * 1.1, len = 0.05 + h;
+      claw([bx, by, 0], [bx + nx * len - (tx / tl) * len * 0.7, by + ny * len - (ty / tl) * len * 0.7, 0], h * 0.45, ROCK_C);
     }
-    shard(v, 0.32, 0.05, 0.07, -1.1, 0.05, 0, ROCK_C, 0, 0, -0.1); // the tail's blade
-    // The head: a wedge of a skull, an open jaw, two swept horns.
-    shard(v, 0.24, 0.1, 0.12, 0.72, 0.11, 0, ROCK_B, 0, 0, -0.05);
-    shard(v, 0.18, 0.045, 0.08, 0.84, 0.01, 0, ROCK_C, 0, 0, -0.35); // the jaw, hung open
-    for (const z of [-1, 1]) shard(v, 0.03, 0.22, 0.025, 0.56, 0.26, z * 0.07, ROCK_C, z * 0.35, 0, 1.0); // horns
-    shard(v, 0.04, 0.03, 0.12, 0.79, 0.07, 0, 0xe8e4f4, 0, 0, 0.2); // a row of fangs
-    tempestGlow.push([0.78, 0.155, 0.055, 0.13, 1], [0.78, 0.155, -0.055, 0.13, 1], [0.86, 0.06, 0, 0.15, 1]);
+    // His lower jaw, thrown open: a short hull of its own.
+    loft([[0.6, 0.37, 0.03, 0.05], [0.72, 0.32, 0.025, 0.045], [0.84, 0.29, 0, 0]]);
+    shard(v, 0.06, 0.035, 0.09, 0.76, 0.35, 0, CLAW, 0, 0, -0.3); // fangs
+    for (const z of [-1, 1]) {
+      // Horns: faceted bone, sweeping back from his brow, then curling down and forward.
+      loft([
+        [0.58, 0.49, 0.032, 0.03, 0.05 * z], [0.5, 0.58, 0.027, 0.026, 0.075 * z], [0.4, 0.61, 0.021, 0.021, 0.095 * z],
+        [0.32, 0.56, 0.016, 0.016, 0.11 * z], [0.3, 0.48, 0.01, 0.01, 0.115 * z], [0.34, 0.43, 0, 0, 0.115 * z],
+      ], { k: 4, ridge: 1, tones: [0xb8bfcf, 0x8e97ab, 0x667086] });
+      // Arms: faceted like his body, high on his chest, bent at the elbow, reaching
+      // forward; three hooked claws on each hand.
+      loft([[0.42, 0.25, 0.045, 0.04], [0.47, 0.09, 0.032, 0.03], [0.58, 0.04, 0.022, 0.024], [0.63, 0.03, 0, 0]], { k: 4, z: z * 0.1, ridge: 1 });
+      for (const d of [-1, 0, 1]) claw([0.6, 0.035, z * 0.1 + d * 0.012], [0.68, -0.02, z * 0.1 + d * 0.026], 0.011);
+      // Hind legs: a heavy haunch, the shin bent back down under him, a clawed foot.
+      loft([[0.03, 0.01, 0.085, 0.065], [0.16, -0.15, 0.055, 0.05], [0.07, -0.29, 0.028, 0.028], [0.12, -0.35, 0.018, 0.024], [0.16, -0.36, 0, 0]], { k: 4, z: z * 0.1, ridge: 1 });
+      for (const d of [-1, 0, 1]) claw([0.13, -0.35, z * 0.1 + d * 0.016], [0.21, -0.41, z * 0.1 + d * 0.034], 0.012);
+      tempestGlow.push([0.68, 0.485, z * 0.066, 0.12]); // eyes
+    }
+    tempestGlow.push([0.78, 0.36, 0, 0.16], [0.36, 0.16, 0, 0.22]); // the lightning in his jaws and his chest
     tempest.add(new THREE.Mesh(v.geometry(), VMAT));
-    // Wings: a long bone and a torn membrane each, its own mesh so it can beat.
+    // Wings: an arm to the wrist, three long fingers, a hooked thumb; skin between them as
+    // flat glowing triangles, scalloped at the trailing edge. Each its own group to beat.
+    const skinMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }); // one-sided: the skin carries its own back faces
     for (const side of [1, -1]) {
-      const w = new VB(0.6);
-      shard(w, 0.03, 0.03, 0.5, -0.05, 0.03, side * 0.5, ROCK_C, 0, -side * 0.15, 0); // bone
-      shard(w, 0.28, 0.015, 0.42, -0.2, 0, side * 0.42, ROCK_A, 0, -side * 0.35, 0); // membrane, torn in two
-      shard(w, 0.2, 0.012, 0.3, -0.42, -0.01, side * 0.62, ROCK_B, 0, -side * 0.7, 0);
-      const m = new THREE.Mesh(w.geometry(), VMAT);
-      m.position.set(0.3, 0.1, side * 0.08);
-      m.userData.side = side;
-      tempest.add(m);
-      tempestWings.push(m);
+      const P = (x, y, z) => [x, y, z * side];
+      const S = P(0, 0, 0), W = P(0.1, 0.18, 0.42);
+      const F = [P(0.05, 0.42, 1.15), P(-0.42, 0.22, 1.02), P(-0.74, 0.08, 0.62)];
+      const notch = [P(-0.14, 0.2, 0.84), P(-0.44, 0.1, 0.72), P(-0.62, 0.02, 0.28)];
+      const back = P(-0.42, 0, 0.04);
+      const b = new VB(0.6);
+      span(b, S, W, 0.04, ROCK_B);
+      for (const f of F) span(b, W, f, 0.022, ROCK_A);
+      span(b, W, P(0.2, 0.3, 0.44), 0.02, CLAW); // the thumb's hook
+      const wing = new THREE.Group();
+      wing.add(new THREE.Mesh(b.geometry(), VMAT));
+      // The skin: a fan of triangles from the wrist, bright by the bones, deeper outward.
+      const tris = [[W, F[0], notch[0]], [W, notch[0], F[1]], [W, F[1], notch[1]], [W, notch[1], F[2]], [W, F[2], notch[2]], [W, notch[2], back], [W, back, S]];
+      const pos = [], col = [], cIn = new THREE.Color(SKIN_IN), cOut = new THREE.Color(SKIN_OUT);
+      for (const t of tris) for (const tt of [t, [t[0], t[2], t[1]]]) tt.forEach((p, i) => { pos.push(...p); const c = i === 0 ? cIn : cOut; col.push(c.r, c.g, c.b); }); // front and back faces
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      wing.add(new THREE.Mesh(g, skinMat));
+      wing.position.set(0.3, 0.32, side * 0.07); // high on his shoulders
+      wing.userData.side = side;
+      tempest.add(wing);
+      tempestWings.push(wing);
     }
-    // The glow: three points riding with him.
+    // The glow: a few points riding with him.
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(tempestGlow.flatMap((p) => p.slice(0, 3)), 3));
     g.setAttribute("aSize", new THREE.Float32BufferAttribute(tempestGlow.map((p) => p[3]), 1));
@@ -1567,7 +1665,7 @@ export function createWorld() {
           float core = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
           float a = core * 0.6 + core * core;
           if (a < 0.01) discard;
-          gl_FragColor = vec4(mix(vec3(0.35, 0.75, 1.0), vec3(1.0), core * core), a);
+          gl_FragColor = vec4(mix(vec3(0.35, 0.85, 1.0), vec3(1.0), core * core), a);
         }`,
       transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
     }));
@@ -1747,7 +1845,7 @@ export function createWorld() {
     const hitAt = IN + 0.45;
     if (f.kind === "strike") {
       // He draws breath: lightning crackles at his jaws...
-      const mouth = tempest.localToWorld(_fq.set(0.95, 0.07, 0)).clone();
+      const mouth = tempest.localToWorld(_fq.set(0.84, 0.36, 0)).clone();
       const slot = Math.floor(t * 12);
       if (t >= IN + 0.05 && t < hitAt && slot !== f.slot) {
         f.slot = slot;
