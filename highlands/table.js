@@ -1114,18 +1114,34 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   function dieFace(el, n) {
     el.replaceChildren(...Array.from({ length: 9 }, (_, i) => h("i", { class: PIPS[n].includes(i) ? "pip" : "" })));
   }
+  // Nudge text so its ink (not its line box) sits in the middle of its box: the serif's
+  // old-style numbers ride high or dip low, so the offset is measured, digit by digit.
+  let inkCtx = null;
+  function inkCentre(el) {
+    const cs = getComputedStyle(el), size = parseFloat(cs.fontSize);
+    inkCtx = inkCtx || document.createElement("canvas").getContext("2d");
+    inkCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    const m = inkCtx.measureText(el.textContent);
+    if (!m.fontBoundingBoxAscent) return; // an older browser: leave it as laid out
+    const base = (size - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent; // baseline, from the top of the line
+    const dy = size / 2 - (base + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2);
+    const dx = m.width / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+    el.style.transform = "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)";
+  }
   function showRoll(e, view) {
     if (document.hidden) return;
     if (rollShow) rollShow.remove();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const red = h("div", { class: "rs-die red" }), yellow = h("div", { class: "rs-die yellow" });
     const ev = e.event && h("div", { class: "rs-die event e-" + e.event }, e.event === "ship" ? "⚡" : t("track." + e.event).slice(0, 1));
-    const total = h("div", { class: "rs-total" + (e.total === 7 ? " seven" : "") }, String(e.total));
+    const digits = h("span", {}, String(e.total));
+    const total = h("div", { class: "rs-total" + (e.total === 7 ? " seven" : "") }, digits);
     const who = view.players[e.p] ? h("div", { class: "rs-who" }, view.players[e.p].name) : null;
     const box = h("div", { class: "roll-show" + (calm ? " landed" : ""), "aria-hidden": "true" },
       h("div", { class: "rs-dice" }, red, yellow, ev), total, who);
     rollShow = box;
     document.body.append(box);
+    inkCentre(digits);
     const land = () => { dieFace(red, e.red); dieFace(yellow, e.yellow); box.classList.add("landed"); };
     if (calm) land();
     else {

@@ -826,11 +826,13 @@ body.modal-open { overflow: hidden; }
 .roll-show.landed .rs-die.event { opacity: 1; transform: none; }
 .roll-show.landed .rs-die:not(.event) { animation: rs-land 0.3s ease-out both; }
 .rs-total {
-  font-size: 2.6rem; font-weight: 900; line-height: 1; color: #fff8ec; min-width: 64px; text-align: center;
-  padding: 4px 16px 6px; border-radius: 99px; background: #2b1d33; border: 3px solid #e4c15e;
+  font-size: 2.6rem; font-weight: 900; line-height: 1; color: #fff8ec;
+  width: 70px; height: 70px; box-sizing: border-box; display: grid; place-items: center; /* a true circle; the digits centred by their ink (table.js) */
+  border-radius: 50%; background: #2b1d33; border: 3px solid #e4c15e;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
   opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
+.rs-total span { display: block; line-height: 1; }
 .rs-total.seven { color: #ff8a7a; border-color: #b8352f; }
 .rs-who { font-size: 0.85rem; color: #fff8ec; background: rgba(43, 29, 51, 0.8); padding: 2px 10px; border-radius: 99px; opacity: 0; transition: opacity 0.2s; }
 .roll-show.landed .rs-total { opacity: 1; transform: none; }
