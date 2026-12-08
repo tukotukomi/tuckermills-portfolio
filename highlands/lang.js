@@ -163,7 +163,7 @@ const STRINGS = {
     "photo.mode": "Photo mode", "photo.take": "Take a photo", "photo.close": "Leave photo mode",
     "stat.road": "Longest drove road: {n}", "stat.wards": "Charged mana wards: {n}",
     "overLimit": "over {n}: a 7 will cost half of them",
-    "code.join": "Join with a code", "code.go": "Join", "code.orType": "Or type this code:", "code.table": "Table code:",
+    "code.join": "Join with a Code", "code.go": "Join", "code.orType": "Or type this code:", "code.table": "Table code:",
     "code.bad": "That isn't a table code. Codes have six letters and numbers, like ABC-DEF.",
     "code.none": "No open table has the code {code}. Check it with the host and try again.", "leave.game": "Leave game", "leave.lobby": "Leave table", "leave.yes": "Leave",
     "leave.ask": "Leave this game? A bot will take over your seat and play on, and you'll be free to join another table.",

@@ -207,13 +207,17 @@ function heroChar() {
   const fill = () => { const src = portraitMod && portraitMod.portrait(av.id, highland); if (src) img.src = src; return !!src; };
   if (!fill()) portraitsReady.then(() => { if (!fill() && portraitMod) { const off = portraitMod.onPortraits(() => { if (fill()) off(); }); } });
   const rgb = (hex) => { const n = parseInt(hex.replace("#", ""), 16); return `${n >> 16} ${(n >> 8) & 255} ${n & 255}`; };
+  // A pill as wide as the cards, framed in their tartan (thick at the ends, a thin band top
+  // and bottom), its middle the page's own colour so the text reads; it stays at the top
+  // of the screen as the page scrolls.
   return h("div", { class: "hero-char", style: `--pc:${av.major};--cm:${rgb(av.major)};--cd:${rgb(av.minor)}` },
-    h("span", { class: "pface" }, img),
-    h("span", { class: "hc-text" },
-      h("b", {}, av.name),
-      h("span", { class: "av-dots", "aria-hidden": "true", style: `--major:${av.major};--minor:${av.minor}` })),
-    h("button", { class: "small change-btn", "aria-expanded": String(charOpen), "aria-label": t(charOpen ? "char.done" : "char.changeFull"),
-      onclick: () => { charOpen = !charOpen; home(); } }, charOpen ? t("char.done") : [swapIcon(), t("char.change")]));
+    h("div", { class: "hero-char-in" },
+      h("span", { class: "pface" }, img),
+      h("span", { class: "hc-text" },
+        h("b", {}, av.name),
+        h("span", { class: "av-dots", "aria-hidden": "true", style: `--major:${av.major};--minor:${av.minor}` })),
+      h("button", { class: "small change-btn", "aria-expanded": String(charOpen), "aria-label": t(charOpen ? "char.done" : "char.changeFull"),
+        onclick: () => { charOpen = !charOpen; home(); } }, charOpen ? t("char.done") : [swapIcon(), t("char.change")])));
 }
 // Two arrows chasing round a circle: "change".
 function swapIcon() {
@@ -277,7 +281,8 @@ function home() {
       } }, t("resume.go")),
       h("button", { onclick: () => { forgetTable(); home(); } }, t("resume.forget"))));
   app.replaceChildren(
-    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, heroChar()), corner()),
+    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), corner()),
+    heroChar(),
     resume || "",
     ...youCard(name),
     // The full picker only when asked for (Change character): the 3D figure, the list and

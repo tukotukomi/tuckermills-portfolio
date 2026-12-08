@@ -729,17 +729,22 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
   .hud-bottom > .sheet { width: min(100% - 330px, 560px); min-width: 300px; } /* clear of the pills and buttons */
 }
 
-/* ----- your character in brief, on the home page beside the theme button: portrait chit,
-   name and colours on a ground of their own tartan (see .dock.clan for the sett) ----- */
-.hero-char { --sett-band: 6px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: 999px;
+/* ----- your character in brief, at the top of the home page: as wide as the cards and
+   stuck to the top of the screen as you scroll. The pill is framed in their own tartan
+   (thick at both ends, a thin band along the top and bottom; see .dock.clan for the sett);
+   its middle is the page's own card colour so the name and button read clearly. ----- */
+.hero-char { --sett-band: 6px; position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5;
+  width: min(100%, 520px); margin: 0 auto 16px; box-sizing: border-box; padding: 4px 18px; border-radius: 999px;
   border: 2px solid #2b1d33; background-color: #2a2236; background-image: var(--twill), var(--tartan-warp), var(--tartan-weft);
-  color: #fff8e6; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); box-shadow: 0 2px 0 rgba(43, 29, 51, 0.35); }
-.hero-char .pface { width: 40px; height: 40px; background: rgba(255, 248, 230, 0.85); }
-.hero-char .hc-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.1; }
-.hero-char .hc-text b { font-size: 0.95rem; }
-.hero-char .av-dots { width: 26px; height: 12px; border-width: 1.5px; }
-.hero-char button { margin-left: 4px; white-space: nowrap; }
-.hero-tools { flex-wrap: wrap; align-items: center; gap: 8px; }
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.hero-char-in { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 5px; border-radius: 999px;
+  background-color: var(--limewash); color: var(--ink); }
+:root[data-theme="dark"] .hero-char-in { background-color: var(--panel); background-image: var(--twill); color: var(--text); }
+.hero-char .pface { width: 42px; height: 42px; background: rgba(255, 248, 230, 0.9); }
+.hero-char .hc-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; line-height: 1.1; }
+.hero-char .hc-text b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hero-char .av-dots { width: 28px; height: 12px; border-width: 1.5px; }
+.hero-char button { white-space: nowrap; flex: 0 0 auto; }
 .change-btn { display: inline-flex; align-items: center; gap: 5px; }
 .change-btn .swap-icon { width: 15px; height: 15px; display: inline-block; }
 .change-btn .swap-icon svg { width: 100%; height: 100%; display: block; }
@@ -748,3 +753,6 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 .you-card .account-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   border-top: 1px solid rgba(214, 178, 84, 0.25); padding-top: 10px; margin-top: 2px; }
 .you-card .account-row .hint { margin: 0; flex: 1 1 200px; text-align: left; }
+/* On the home page the full-screen button scrolls away with the title, leaving the top of
+   the screen to your character pill. */
+.hero .corner-tools { position: absolute; }
