@@ -12,7 +12,7 @@
 import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
 
 export const PRODUCES = { pine: "timber", quarry: "limestone", glen: "chicken", rigs: "oats", crags: "stone" };
-export const COMMODITY = { pine: "paper", glen: "tweed", crags: "silver" };
+export const COMMODITY = { pine: "paper", glen: "feathers", crags: "silver" };
 
 const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
 // The fog's hidden stack, as in the standard fog-islands game (four players): 12 hexes

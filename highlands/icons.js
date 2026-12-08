@@ -37,9 +37,10 @@ export const ICONS = {
   // Paper: a scroll
   paper: s(`<rect x="5" y="5" width="13" height="14" rx="1" fill="#f6efdc"/><path d="M5 5a2 2 0 1 0 0 4M18 19a2 2 0 1 0 0-4" fill="#e3d6b4"/>
     <path d="M8 9h7M8 12h7M8 15h5" fill="none" stroke-width="1"/>`),
-  // Tweed: a folded bolt of cloth, checked
-  tweed: s(`<rect x="3" y="7" width="18" height="11" rx="2" fill="#6e4a7e"/><path d="M3 11h18M3 14.5h18M9 7v11M15 7v11" fill="none" stroke="#c9a4dd" stroke-width="1"/>
-    <path d="M3 9.5h18" fill="none" stroke="#d6b254" stroke-width="0.8"/>`),
+  // Feathers: a hen's russet feather, a notch in its vane, its quill running down the middle
+  feathers: s(`<path d="M6.2 18.6C6 12.4 10.4 5.2 19.4 3.8 19.6 7.6 18 10.4 15.6 11.6l1.4.4c-2.2 3.8-6 6.2-10.8 6.6z" fill="#c0652e"/>
+    <path d="M9.4 15.6 8.8 12M12.2 13.2l-.2-4M14.6 10.6l.1-3.6" fill="none" stroke="#f0a46a" stroke-width=".9"/>
+    <path d="M3.6 20.8 17.6 6" fill="none" stroke-width="1.3"/>`),
   // Silver: a coin
   silver: s(`<circle cx="12" cy="12" r="8" fill="#d4dbe2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke-width="1"/>
     <path d="M12 8.5v7M10 10l2-1.5 2 1.5" fill="none" stroke-width="1.2"/>`),

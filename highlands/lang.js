@@ -49,7 +49,7 @@ const STRINGS = {
 
     // ----- the game table -----
     "res.timber": "Timber", "res.limestone": "Limestone", "res.chicken": "Chicken", "res.oats": "Mana", "res.stone": "Amethyst",
-    "comm.paper": "Paper", "comm.tweed": "Tweed", "comm.silver": "Silver",
+    "comm.paper": "Paper", "comm.feathers": "Feathers", "comm.silver": "Silver",
     "terrain.pine": "Pinewood", "terrain.quarry": "Limestone Quarry", "terrain.glen": "Hen Glen", "terrain.rigs": "Mana Spring",
     "terrain.crags": "Amethyst Crags", "terrain.moor": "Heather Moor", "terrain.gold": "Gold Burn", "terrain.sea": "Sea", "terrain.fog": "Haar (not yet found)",
     "piece.road": "Drove road", "piece.ship": "Birlinn", "piece.croft": "Croft", "piece.tower": "Tower",
@@ -58,7 +58,7 @@ const STRINGS = {
     "track.learning": "Learning", "track.trade": "Trade", "track.clan": "Clan",
     "impr.learning.1": "Parish School", "impr.learning.2": "Kirk Library", "impr.learning.3": "Printing House",
     "impr.learning.4": "University", "impr.learning.5": "Enlightenment",
-    "impr.trade.1": "Market Cross", "impr.trade.2": "Tweed Hall", "impr.trade.3": "Merchant Guild",
+    "impr.trade.1": "Market Cross", "impr.trade.2": "Feather Hall", "impr.trade.3": "Merchant Guild",
     "impr.trade.4": "Royal Burgh", "impr.trade.5": "Tolbooth Exchange",
     "impr.clan.1": "Muster Ground", "impr.clan.2": "Clan Hall", "impr.clan.3": "Fortress",
     "impr.clan.4": "Council of the Isles", "impr.clan.5": "High Seat",

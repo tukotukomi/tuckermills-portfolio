@@ -2,7 +2,7 @@
 // see LORE.md for what each key is called in the game.
 
 export const RES = ["timber", "limestone", "chicken", "oats", "stone"];
-export const COMM = ["paper", "tweed", "silver"];
+export const COMM = ["paper", "feathers", "silver"];
 
 export const COST = {
   road: { timber: 1, limestone: 1 },
@@ -21,7 +21,7 @@ export const BANK_RES = 19;
 export const BANK_COMM = 12;
 
 // Improvement track -> the commodity that pays for it.
-export const TRACKS = { learning: "paper", trade: "tweed", clan: "silver" };
+export const TRACKS = { learning: "paper", trade: "feathers", clan: "silver" };
 
 export const DEV_DECK = { knight: 14, vp: 5, roads: 2, plenty: 2, monopoly: 2 };
 

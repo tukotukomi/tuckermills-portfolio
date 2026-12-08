@@ -30,7 +30,7 @@ names below (from the language files).
 | **Fiery Cross** card | The *crann-tàra*, a burning cross carried from glen to glen to summon a clan to arms. |
 | **The Covenant** card | The National Covenant of 1638. |
 | **Learning** track | Scotland's parish schools (the 1696 Education Act set out a school in every parish) and its old universities (St Andrews, 1413). |
-| **Tweed** | Woollen cloth from Highland and Island weavers. |
+| **Feathers** | Hen feathers, gathered for quills, bedding and bonnet plumes (key `feathers`, was `tweed`). |
 
 ## Names players see
 
@@ -39,7 +39,7 @@ names below (from the language files).
 |---|---|---|---|
 | `pine` | Pinewood (old Caledonian pine forest) | Timber | Paper |
 | `quarry` | Limestone Quarry (a pavement of pale limestone slabs, split by dark cracks with ferns in them, veined like marble, and a stack of cut blocks; was Turf Moss) | Limestone (key `limestone`, was `turf`) | — |
-| `glen` | Hen Glen (hens running wild on bright grass, a tumbledown plank coop with a straw roof, a straw heap, the posts of an old fence; was the sheep Glen) | Chicken (key `chicken`, was `wool`) | Tweed |
+| `glen` | Hen Glen (hens running wild on bright grass, a tumbledown plank coop with a straw roof, a straw heap, the posts of an old fence; was the sheep Glen) | Chicken (key `chicken`, was `wool`) | Feathers |
 | `rigs` | Mana Spring (a big glowing pond of mana on deep teal grass, like a koi pond with mana for koi: lily pads, glowing blue and purple flowers, stepping stones, a broken ring of mossy limestone, an old carved fountain and a limestone mound with mana welling up; never built ruins. The hearth-magic of the land; code key stays `oats`) | Mana | — |
 | `crags` | Amethyst Crags (grey crags split open on clusters of violet crystal; code key stays `stone`) | Amethyst | Silver |
 | `moor` | Heather Moor (gives nothing; Gloom starts here) | — | — |
@@ -108,10 +108,10 @@ it; play any number, any time after rolling (Laird's Almanac before); used and d
 cards go under their deck.
 
 ### City improvements (knights rules)
-| Level | Learning (Paper) | Trade (Tweed) | Clan (Silver) |
+| Level | Learning (Paper) | Trade (Feathers) | Clan (Silver) |
 |---|---|---|---|
 | 1 | Parish School | Market Cross | Muster Ground |
-| 2 | Kirk Library | Tweed Hall | Clan Hall |
+| 2 | Kirk Library | Feather Hall | Clan Hall |
 | 3 | Printing House — *Mill Lade*: if a roll gives you nothing, take 1 resource | Merchant Guild — *commodities trade 2:1* | Fortress — *Mana Turret allowed* |
 | 4 | University (metropolis) | Royal Burgh (metropolis) | Council of the Isles (metropolis; Finlaggan was the Lordship's seat) |
 | 5 | Enlightenment | Tolbooth Exchange | High Seat |
