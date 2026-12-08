@@ -1218,34 +1218,64 @@ void main() {
   // northern sun does, so they're seen at eye level and never over the board. The moon
   // waxes and wanes through its phases every 16 rounds. Two sprites: next to no cost.
   const SKY_D = 58;
-  const discTexture = (draw) => {
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 128;
-    draw(cv.getContext("2d"));
-    const tx = new THREE.CanvasTexture(cv);
+  // A soft glow that fades out to nothing, as a texture. A canvas keeps its pixels
+  // premultiplied by their alpha, so where a glow is all but gone it holds almost no
+  // colour; read back out for the GPU, those pixels come back any colour at all (on
+  // iPhones the gradient's dithering came out as a scatter of green specks round the
+  // sunrise glow). So it's drawn twice, once opaque for its colours and once in white for
+  // its alpha (c() gives the colour for each pass), and the two are joined straight into
+  // the texture, never through a canvas again.
+  const glowImage = (w, h, draw) => {
+    const pass = (c) => {
+      const cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      const g = cv.getContext("2d", { willReadFrequently: true });
+      draw(g, c);
+      return g.getImageData(0, 0, w, h).data;
+    };
+    const rgb = pass((r, gr, b) => `rgb(${r},${gr},${b})`);
+    const alpha = pass((r, gr, b, a) => `rgba(255,255,255,${a})`);
+    const out = new ImageData(w, h);
+    for (let i = 0; i < out.data.length; i += 4) {
+      out.data[i] = rgb[i]; out.data[i + 1] = rgb[i + 1]; out.data[i + 2] = rgb[i + 2];
+      out.data[i + 3] = alpha[i + 3];
+    }
+    return out;
+  };
+  const imageTexture = (img) => {
+    const tx = new THREE.Texture(img);
     tx.colorSpace = THREE.SRGBColorSpace;
+    tx.needsUpdate = true;
     return tx;
   };
-  const sunTex = discTexture((g) => {
+  const glowTexture = (w, h, draw) => imageTexture(glowImage(w, h, draw));
+  const sunTex = glowTexture(128, 128, (g, c) => {
     const halo = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-    halo.addColorStop(0, "rgba(255,246,214,0.9)");
-    halo.addColorStop(0.32, "rgba(255,226,150,0.35)");
-    halo.addColorStop(1, "rgba(255,210,130,0)");
+    halo.addColorStop(0, c(255, 246, 214, 0.9));
+    halo.addColorStop(0.32, c(255, 226, 150, 0.35));
+    halo.addColorStop(1, c(255, 210, 130, 0));
     g.fillStyle = halo;
     g.fillRect(0, 0, 128, 128);
-    g.fillStyle = "#fff8de";
+    g.fillStyle = c(255, 248, 222, 1);
     g.beginPath(); g.arc(64, 64, 22, 0, Math.PI * 2); g.fill();
   });
   // The moon's face for a phase (0 new, 0.5 full): the lit part bounded by the limb on one
   // side and the terminator (an ellipse) on the other, the dark part faintly showing.
-  function drawMoon(g, p) {
+  // Its faint halo is a glow image (see glowImage); the face, drawn on a canvas, is laid
+  // over it here pixel by pixel, so the halo's colour stays true however faint it gets.
+  const moonFace = document.createElement("canvas");
+  moonFace.width = moonFace.height = 128;
+  function moonImage(p) {
     const r = 30, c = 64;
+    const halo = glowImage(128, 128, (g, col) => {
+      const h = g.createRadialGradient(c, c, r * 0.8, c, c, 62);
+      h.addColorStop(0, col(220, 230, 255, 0.35 * Math.sin(Math.PI * p)));
+      h.addColorStop(1, col(220, 230, 255, 0));
+      g.fillStyle = h;
+      g.fillRect(0, 0, 128, 128);
+    });
+    const g = moonFace.getContext("2d", { willReadFrequently: true });
     g.clearRect(0, 0, 128, 128);
-    const halo = g.createRadialGradient(c, c, r * 0.8, c, c, 62);
-    halo.addColorStop(0, "rgba(220,230,255," + (0.35 * Math.sin(Math.PI * p)).toFixed(3) + ")");
-    halo.addColorStop(1, "rgba(220,230,255,0)");
-    g.fillStyle = halo;
-    g.fillRect(0, 0, 128, 128);
     g.fillStyle = "rgba(60,70,110,0.35)"; // the unlit face
     g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.fill();
     const waxing = p < 0.5, k = Math.cos(2 * Math.PI * p); // 1 new, -1 full
@@ -1256,11 +1286,17 @@ void main() {
     g.fill();
     g.fillStyle = "rgba(170,175,190,0.35)"; // a few seas
     for (const [x, y, rr] of [[-8, -9, 6], [7, 4, 8], [-4, 12, 4]]) { g.beginPath(); g.arc(c + x, c + y, rr, 0, Math.PI * 2); g.fill(); }
+    const face = g.getImageData(0, 0, 128, 128).data, o = halo.data;
+    for (let i = 0; i < o.length; i += 4) { // the face over the halo
+      const fa = face[i + 3] / 255;
+      if (fa === 0) continue;
+      const ha = (o[i + 3] / 255) * (1 - fa), a = fa + ha;
+      for (let k = 0; k < 3; k++) o[i + k] = (face[i + k] * fa + o[i + k] * ha) / a;
+      o[i + 3] = a * 255;
+    }
+    return halo;
   }
-  const moonCanvas = document.createElement("canvas");
-  moonCanvas.width = moonCanvas.height = 128;
-  const moonTex = new THREE.CanvasTexture(moonCanvas);
-  moonTex.colorSpace = THREE.SRGBColorSpace;
+  const moonTex = imageTexture(moonImage(0));
   let moonDrawn = -1;
   const skyDisc = (map, size) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false }));
@@ -1274,22 +1310,16 @@ void main() {
   const sunDisc = skyDisc(sunTex, 13), moonDisc = skyDisc(moonTex, 8);
   // The sunrise and sunset glow: a wide, flat wash of warm light along the horizon behind
   // the sun, only there while the sun is low. One more sprite.
-  const glowTex = (() => {
-    const cv = document.createElement("canvas");
-    cv.width = 256; cv.height = 64;
-    const g = cv.getContext("2d");
+  const glowTex = glowTexture(256, 64, (g, c) => {
     g.setTransform(1, 0, 0, 0.25, 0, 0); // a round gradient squashed flat
     const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r.addColorStop(0, "rgba(255,236,190,1)");
-    r.addColorStop(0.25, "rgba(255,170,96,0.75)");
-    r.addColorStop(0.6, "rgba(240,110,80,0.3)");
-    r.addColorStop(1, "rgba(200,80,90,0)");
+    r.addColorStop(0, c(255, 236, 190, 1));
+    r.addColorStop(0.25, c(255, 170, 96, 0.75));
+    r.addColorStop(0.6, c(240, 110, 80, 0.3));
+    r.addColorStop(1, c(200, 80, 90, 0));
     g.fillStyle = r;
     g.fillRect(0, 0, 256, 256);
-    const tx = new THREE.CanvasTexture(cv);
-    tx.colorSpace = THREE.SRGBColorSpace;
-    return tx;
-  })();
+  });
   const sunGlow = skyDisc(glowTex, 1);
   sunGlow.scale.set(80, 20, 1);
   sunGlow.renderOrder = -2; // behind the sun
@@ -1333,7 +1363,7 @@ void main() {
     const phase = Math.round((((clock / 4) % 1) + 1) % 1 * 48) / 48; // a lunar month: 16 rounds
     if (phase !== moonDrawn) {
       moonDrawn = phase;
-      drawMoon(moonCanvas.getContext("2d"), phase);
+      moonTex.image = moonImage(phase);
       moonTex.needsUpdate = true;
     }
   }
