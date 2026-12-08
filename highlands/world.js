@@ -2817,13 +2817,16 @@ export function createWorld() {
     tempestPass,
     strike,
     poseTempest,
-    // Photo mode: the island alone (no number chits, harbour signs, highlights or ghost).
+    // Photo mode: the island alone (no number chits, harbour signs, highlights, ghost or
+    // x-ray outlines of buildings behind the hills).
     setPhotoMode(on) {
       on = !!on;
       if (signs.visible === !on && markers.visible === !on) return;
       signs.visible = !on;
       markers.visible = !on;
       if (ghost) ghost.visible = !on;
+      // No x-ray: buildings hidden behind hills stay hidden, for a natural picture.
+      xrayMat.visible = redrawMat.visible = !on;
       dirty = true;
     },
     // The picture as it is now: a fresh frame, read straight off the canvas, as a PNG blob.
