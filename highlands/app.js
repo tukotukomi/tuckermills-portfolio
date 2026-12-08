@@ -194,6 +194,34 @@ function leaveTable() {
   }, 350);
 }
 
+// Character portraits (portraits.js), drawn in the background, for the badge on the home page.
+let portraitMod = null;
+const portraitsReady = import("./portraits.js").then((m) => (portraitMod = m)).catch(() => {});
+// Whether the home page's full character picker (3D figure, list, Highland dress) is open.
+let charOpen = false;
+// Your character in brief, by the theme button: their portrait chit, name and two colours
+// on a ground of their own tartan, and a button to open the full picker.
+function heroChar() {
+  const av = avatarById(myAvatar()), highland = myOutfit() === "highland";
+  const img = h("img", { alt: "" });
+  const fill = () => { const src = portraitMod && portraitMod.portrait(av.id, highland); if (src) img.src = src; return !!src; };
+  if (!fill()) portraitsReady.then(() => { if (!fill() && portraitMod) { const off = portraitMod.onPortraits(() => { if (fill()) off(); }); } });
+  const rgb = (hex) => { const n = parseInt(hex.replace("#", ""), 16); return `${n >> 16} ${(n >> 8) & 255} ${n & 255}`; };
+  return h("div", { class: "hero-char", style: `--pc:${av.major};--cm:${rgb(av.major)};--cd:${rgb(av.minor)}` },
+    h("span", { class: "pface" }, img),
+    h("span", { class: "hc-text" },
+      h("b", {}, av.name),
+      h("span", { class: "av-dots", "aria-hidden": "true", style: `--major:${av.major};--minor:${av.minor}` })),
+    h("button", { class: "small change-btn", "aria-expanded": String(charOpen), "aria-label": t(charOpen ? "char.done" : "char.changeFull"),
+      onclick: () => { charOpen = !charOpen; home(); } }, charOpen ? t("char.done") : [swapIcon(), t("char.change")]));
+}
+// Two arrows chasing round a circle: "change".
+function swapIcon() {
+  const el = h("span", { class: "swap-icon", "aria-hidden": "true" });
+  el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4.6L4 8.5"/><path d="M4 3.5v5h5"/><path d="M4 13a8 8 0 0 0 14 4.6l2-2.1"/><path d="M20 20.5v-5h-5"/></svg>';
+  return el;
+}
+
 // ---------- screens ----------
 function home() {
   const name = h("input", { id: "name", maxlength: 24, autocomplete: "nickname", value: localStorage.getItem(NAME_KEY) || "" });
@@ -249,14 +277,17 @@ function home() {
       } }, t("resume.go")),
       h("button", { onclick: () => { forgetTable(); home(); } }, t("resume.forget"))));
   app.replaceChildren(
-    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, themeToggle()), corner()),
+    h("header", { class: "hero" }, h("h1", {}, t("title")), h("p", {}, t("tagline")), h("div", { class: "row hero-tools" }, heroChar()), corner()),
     resume || "",
     accountCard() || "",
-    h("section", { class: "card stack stage-card" },
+    // The full picker only when asked for (Change character): the 3D figure, the list and
+    // Highland dress.
+    charOpen ? h("section", { class: "card stack stage-card" },
       stageCard([me()]),
       h("h2", {}, t("chooseAvatar")),
       avatarPicker(myAvatar(), pick),
-      outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); })),
+      outfitToggle(myOutfit() === "highland", (on) => { localStorage.setItem(OUTFIT_KEY, on ? "highland" : "everyday"); home(); }),
+      h("button", { class: "primary", onclick: () => { charOpen = false; home(); } }, t("char.done"))) : "",
     h("section", { class: "card stack" },
       h("label", { for: "name" }, t("yourName")), name,
       h("button", { class: "primary", onclick: () => go(false) }, t("newTable")),

@@ -618,7 +618,7 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 /* Your own dock wears your clan's sett: --cm is the colour your pieces are in on the board
    (the ground and broad checks), --cd your character's other colour (the over-checks and
    fine lines), both as "r g b". Set by table.js. */
-.dock.clan {
+.dock.clan, .hero-char {
   --tartan-warp: repeating-linear-gradient(90deg,
       rgb(var(--cm) / 0.55) 0 var(--sett-band), transparent var(--sett-band) calc(var(--sett-band) * 2),
       rgb(var(--cm) / 0.3) calc(var(--sett-band) * 2) calc(var(--sett-band) * 2.6),
@@ -701,3 +701,45 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 /* A card's name at its top edge, where it shows above the dock (buttons centre their
    text otherwise, and the dock's edge hid it). */
 .slot-card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+
+/* ----- the dock never leaves the bottom of the screen -----
+   Everything in the HUD column may give way except the dock (and the cards and Tempest's
+   track just above it): a tall trade sheet, an offer or a pile of toasts shrinks and
+   scrolls instead of pushing your hand off the screen. */
+.hud { min-height: 0; }
+.hud > .hud-top, .hud > .banner { flex-shrink: 0; }
+.hud > .toasts { flex-shrink: 1; min-height: 0; overflow: hidden; }
+.hud-bottom { flex: 0 1 auto; min-height: 0; }
+.hud-bottom > .sheet { flex: 0 1 auto; min-height: 0; }
+.sheet-body { flex: 1 1 auto; min-height: 0; }
+.hud-bottom > .offers { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.hud-bottom > .dock, .hud-bottom > .dock-top, .hud-bottom > .claim { flex-shrink: 0; }
+/* The character picker scrolls inside its box: as wide as the box, never wider (in the
+   box's column layout it used to size to every character and hang out both sides). */
+.picker-row { align-self: stretch; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+/* Short landscape phones: the stacked player pills would eat the height a sheet needs, and
+   there's width to spare, so the top bar floats over the corners (out of the column) and
+   the banner and sheets get the full height beside it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud > .hud-top { position: absolute; top: max(6px, env(safe-area-inset-top)); left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right)); z-index: 3; }
+  .hud > .banner { align-self: center; max-width: 52vw; }
+  .hud-top { justify-content: space-between; }
+  .hud-top .pstrip-wrap:not(.open) { flex: 0 0 auto; } /* only as wide as the pills: taps beside them reach the board */
+  .hud-bottom > .sheet { width: min(100% - 330px, 560px); min-width: 300px; } /* clear of the pills and buttons */
+}
+
+/* ----- your character in brief, on the home page beside the theme button: portrait chit,
+   name and colours on a ground of their own tartan (see .dock.clan for the sett) ----- */
+.hero-char { --sett-band: 6px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: 999px;
+  border: 2px solid #2b1d33; background-color: #2a2236; background-image: var(--twill), var(--tartan-warp), var(--tartan-weft);
+  color: #fff8e6; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); box-shadow: 0 2px 0 rgba(43, 29, 51, 0.35); }
+.hero-char .pface { width: 40px; height: 40px; background: rgba(255, 248, 230, 0.85); }
+.hero-char .hc-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.1; }
+.hero-char .hc-text b { font-size: 0.95rem; }
+.hero-char .av-dots { width: 26px; height: 12px; border-width: 1.5px; }
+.hero-char button { margin-left: 4px; white-space: nowrap; }
+.hero-tools { flex-wrap: wrap; align-items: center; gap: 8px; }
+.change-btn { display: inline-flex; align-items: center; gap: 5px; }
+.change-btn .swap-icon { width: 15px; height: 15px; display: inline-block; }
+.change-btn .swap-icon svg { width: 100%; height: 100%; display: block; }

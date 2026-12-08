@@ -169,7 +169,7 @@ const STRINGS = {
     "leave.ask": "Leave this game? A bot will take over your seat and play on, and you'll be free to join another table.",
     "claim.ask": "This game is under way. Take over a seat a player left:", "claim.watching": "This game is under way: you're watching.",
     "claim.take": "Take over from {name}",
-    "chooseAvatar": "Choose your character", "outfit.highland": "Highland dress (kilt, sash and sporran in your own tartan)", "ready.yes": "Ready", "ready.no": "Not ready",
+    "chooseAvatar": "Choose your character", "char.change": "Change", "char.changeFull": "Change character", "char.done": "Done", "outfit.highland": "Highland dress (kilt, sash and sporran in your own tartan)", "ready.yes": "Ready", "ready.no": "Not ready",
     "readyUp": "I'm ready", "unready": "Not ready yet", "needReady": "Waiting for everyone to be ready",
     "fullscreen.enter": "Full screen", "fullscreen.exit": "Leave full screen",
     "fullscreen.ios": "iPhones don't let web pages go full screen. To play full screen, tap Safari's Share button, then “Add to Home Screen”: Hearth & Highlands then opens full screen from its icon.",
