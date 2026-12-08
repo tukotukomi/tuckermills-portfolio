@@ -1674,7 +1674,11 @@ export function createWorld() {
     glow.renderOrder = 26;
     tempest.add(glow);
     tempest.scale.setScalar(1.25);
+    tempest.rotation.order = "YZX"; // heading (y), then pitch (z: nose up/down), then bank (x)
   }
+  // His body is built rearing (hips to chest climbing about 40 degrees): tipped nose-down
+  // by this much he flies level with the ground.
+  const LEVEL = -0.62;
   // His approach: as his track fills, a second Tempest circles out over the sea, nearer
   // and lower with every step (far out on the horizon at first, close over the island by
   // the end). It shares the model's geometry and materials: no extra cost but the draw.
@@ -1683,6 +1687,14 @@ export function createWorld() {
   tempestFar.visible = false;
   tempestFar.scale.setScalar(1.6);
   scene.add(tempestFar);
+  // Is the circling Tempest on screen? (Then the board draws at full speed, so he flies
+  // smoothly; out of view it stays at the calm idle rate.)
+  const _fs = new THREE.Vector3();
+  function farOnScreen() {
+    if (!tempestFar.visible) return false;
+    _fs.copy(tempestFar.position).project(camera);
+    return _fs.z < 1 && Math.abs(_fs.x) < 1.15 && Math.abs(_fs.y) < 1.15;
+  }
   function stepTempestFar(tt) {
     const pos = lastView && lastView.barbarian ? lastView.barbarian.pos : 0;
     const show = pos > 0 && !flight && !flights.length;
@@ -1695,7 +1707,7 @@ export function createWorld() {
     const a0 = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)), a = a0 + Math.sin(tt * w) * Math.asin(Math.min(1, 5 / R)); // about 5 units each way: in view even on a narrow phone
     const dir = Math.cos(tt * w) >= 0 ? 1 : -1; // which way along the arc he's flying
     tempestFar.position.set((b.x0 + b.x1) / 2 + Math.cos(a) * R, H + Math.sin(tt * 0.7) * 0.25, (b.z0 + b.z1) / 2 + Math.sin(a) * R);
-    tempestFar.rotation.set(0, Math.atan2(-Math.cos(a) * dir, -Math.sin(a) * dir), -0.25 * dir); // banked into the turn
+    tempestFar.rotation.set(0.22 * dir, Math.atan2(-Math.cos(a) * dir, -Math.sin(a) * dir), LEVEL); // level, banked into the turn
     for (const w of farWings) w.rotation.x = w.userData.side * (0.2 + Math.sin(tt * 4) * 0.5);
   }
   // A lightning bolt: a jagged chain of thin glowing rods, made fresh each flicker.
@@ -1839,7 +1851,7 @@ export function createWorld() {
     tempest.position.copy(_fp);
     if (_fd.lengthSq() > 1e-6) tempest.rotation.y = Math.atan2(-_fd.z, _fd.x);
     const rear = t >= IN && t < IN + HOLD ? 0.35 : 0;
-    tempest.rotation.z += ((rear + (t < IN ? -0.15 : 0.1)) - tempest.rotation.z) * 0.1;
+    tempest.rotation.z += ((LEVEL + rear + (t < IN ? -0.1 : 0.08)) - tempest.rotation.z) * 0.1; // level in flight, rearing to breathe
     for (const w of tempestWings) w.rotation.x = w.userData.side * (0.2 + Math.sin(tt * (t >= IN && t < IN + HOLD ? 9 : 6)) * 0.55);
     // The moment it all happens.
     const hitAt = IN + 0.45;
@@ -2645,7 +2657,7 @@ export function createWorld() {
     if (stepClock(dt)) dirty = true;
     if (stepPops(time)) dirty = true;
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
-    if (flight || flights.length || debris.length) dirty = true; // Tempest is about: full speed
+    if (flight || flights.length || debris.length || farOnScreen()) dirty = true; // Tempest is about (or in view): full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
     const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
