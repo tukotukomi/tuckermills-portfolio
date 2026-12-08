@@ -1047,6 +1047,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     lastCard = cardKey;
   }
 
+  // The rolling dice (showRoll, below): how long they tumble, how long they rest, their pips.
+  const ROLL_LAND = 750, ROLL_HOLD = 1500;
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  let rollShow = null;
+
   return {
     update(next) {
       const key = (v) => JSON.stringify([v.turn && v.turn.n, v.turn && v.turn.rolled, v.pending, v.setup, v.winner]);
@@ -1075,6 +1080,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: ui.sheet === "menu" ? "menu" : null, // the menu stays open while others play
          confirm: null, place: null, card: null, bag: {}, bag2: {} };
       draw();
+      const roll = (next.events || []).find((e) => e.t === "roll");
+      if (roll) showRoll(roll, next.view);
       flyCards(next.events || [], next.view, next.you);
       if (audio) soundFor(next.events || [], next.you);
     },
@@ -1098,6 +1105,37 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       else if ((e.t === "trade" || e.t === "bankTrade") && !traded) { traded = true; audio.trade(); }
       else if (e.t === "turn" && e.p === me && role === "player") setTimeout(() => audio.yourTurn(), 250);
     }
+  }
+
+  // ---------- the dice, rolled across the middle of the screen ----------
+  // Every roll (anyone's) tumbles two dice in across the table for a moment, lands them on
+  // their faces with the total beneath, then clears: a cue that the turn has moved on.
+  // Drawn over everything but never in the way (no taps); the toast says it for screen readers.
+  function dieFace(el, n) {
+    el.replaceChildren(...Array.from({ length: 9 }, (_, i) => h("i", { class: PIPS[n].includes(i) ? "pip" : "" })));
+  }
+  function showRoll(e, view) {
+    if (document.hidden) return;
+    if (rollShow) rollShow.remove();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const red = h("div", { class: "rs-die red" }), yellow = h("div", { class: "rs-die yellow" });
+    const ev = e.event && h("div", { class: "rs-die event e-" + e.event }, e.event === "ship" ? "⚡" : t("track." + e.event).slice(0, 1));
+    const total = h("div", { class: "rs-total" + (e.total === 7 ? " seven" : "") }, String(e.total));
+    const who = view.players[e.p] ? h("div", { class: "rs-who" }, view.players[e.p].name) : null;
+    const box = h("div", { class: "roll-show" + (calm ? " landed" : ""), "aria-hidden": "true" },
+      h("div", { class: "rs-dice" }, red, yellow, ev), total, who);
+    rollShow = box;
+    document.body.append(box);
+    const land = () => { dieFace(red, e.red); dieFace(yellow, e.yellow); box.classList.add("landed"); };
+    if (calm) land();
+    else {
+      const rnd = () => 1 + Math.floor(Math.random() * 6);
+      dieFace(red, rnd()); dieFace(yellow, rnd());
+      const spin = setInterval(() => { dieFace(red, rnd()); dieFace(yellow, rnd()); }, 80);
+      setTimeout(() => { clearInterval(spin); if (rollShow === box) land(); }, ROLL_LAND);
+    }
+    setTimeout(() => box.classList.add("out"), ROLL_LAND + ROLL_HOLD);
+    setTimeout(() => { box.remove(); if (rollShow === box) rollShow = null; }, ROLL_LAND + ROLL_HOLD + 400);
   }
 
   // ---------- cards flying round the table ----------
@@ -1168,7 +1206,9 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         add(chip(e.p), center(), null, e.n);
       }
     }
-    flights.slice(0, 24).forEach((f, i) => launch(f, i * 70, i));
+    // After a roll, the harvest waits for the dice to land, so it reads as their result.
+    const after = events.some((e) => e.t === "roll") ? ROLL_LAND : 0;
+    flights.slice(0, 24).forEach((f, i) => launch(f, after + i * 70, i));
   }
 
   function launch({ from, to, k }, delay, i = 0) {

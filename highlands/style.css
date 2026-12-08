@@ -803,3 +803,51 @@ body.modal-open { overflow: hidden; }
   border-radius: 50%; display: grid; place-items: center; padding: 0; opacity: 0.9; z-index: 2; }
 .cp-prev { left: 8px; } .cp-next { right: 8px; }
 .cp-name { margin: -4px 0 0; text-align: center; font-weight: bold; font-size: 1.1rem; }
+
+/* ---------- the dice, rolled across the middle of the screen (table.js showRoll) ---------- */
+.roll-show {
+  position: fixed; left: 50%; top: 40%; z-index: 60; pointer-events: none;
+  transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.roll-show.out { opacity: 0; transform: translate(-50%, -62%) scale(0.85); }
+.rs-dice { display: flex; gap: 14px; align-items: center; }
+.rs-die {
+  width: 58px; height: 58px; border-radius: 12px; border: 3px solid #2b1d33; box-sizing: border-box;
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 8px; gap: 2px;
+  box-shadow: 0 4px 0 #2b1d33, 0 10px 18px rgba(0, 0, 0, 0.45);
+  animation: rs-tumble 0.75s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+.rs-die.yellow { animation-name: rs-tumble-2; }
+.rs-die.red { background: #b8352f; } .rs-die.yellow { background: #e4c15e; }
+.rs-die i { border-radius: 50%; place-self: center; width: 100%; height: 100%; max-width: 10px; max-height: 10px; }
+.rs-die.red i.pip { background: #fff8ec; } .rs-die.yellow i.pip { background: #2b1d33; }
+.rs-die.event { display: grid; place-items: center; grid-template: 1fr / 1fr; padding: 0; background: #fff8ec; color: #2b1d33; font-size: 1.6rem; font-weight: bold; opacity: 0; transform: scale(0.4); transition: opacity 0.2s, transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.roll-show.landed .rs-die.event { opacity: 1; transform: none; }
+.roll-show.landed .rs-die:not(.event) { animation: rs-land 0.3s ease-out both; }
+.rs-total {
+  font-size: 2.6rem; font-weight: 900; line-height: 1; color: #fff8ec; min-width: 64px; text-align: center;
+  padding: 4px 16px 6px; border-radius: 99px; background: #2b1d33; border: 3px solid #e4c15e;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.rs-total.seven { color: #ff8a7a; border-color: #b8352f; }
+.rs-who { font-size: 0.85rem; color: #fff8ec; background: rgba(43, 29, 51, 0.8); padding: 2px 10px; border-radius: 99px; opacity: 0; transition: opacity 0.2s; }
+.roll-show.landed .rs-total { opacity: 1; transform: none; }
+.roll-show.landed .rs-who { opacity: 1; }
+@keyframes rs-tumble {
+  0% { transform: translate(-46vw, -14vh) rotate(-620deg) scale(0.7); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translate(-6vw, 0) rotate(-90deg) scale(1.05); }
+  72% { transform: translate(0, -18px) rotate(-20deg); }
+  100% { transform: none; }
+}
+@keyframes rs-tumble-2 {
+  0% { transform: translate(-40vw, 10vh) rotate(-520deg) scale(0.7); opacity: 0; }
+  14% { opacity: 1; }
+  58% { transform: translate(-4vw, 0) rotate(-70deg) scale(1.05); }
+  76% { transform: translate(0, -12px) rotate(15deg); }
+  100% { transform: none; }
+}
+@keyframes rs-land { 0% { transform: scale(1.18); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-die { animation: none !important; } }
