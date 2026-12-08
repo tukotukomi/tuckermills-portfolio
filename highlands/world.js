@@ -1572,14 +1572,39 @@ void main() {
     gloom.add(m);
     return m;
   })();
+  // When she's sent to another tile she doesn't just appear there: she rises out of her old
+  // tile, sweeps across in a low arc with her mist about her, and settles on the new one,
+  // the tile's dark tint fading out behind her and in beneath her (gloomMove). Under a
+  // second, and only moves what's already there.
+  const GLOOM_MOVE_MS = 850;
+  let gloomAt = null, gloomMove = null;
   function placeGloom(key) {
+    if (key === gloomAt) return;
+    const was = gloomAt;
+    gloomAt = key;
     gloom.visible = !!key;
+    gloomMove = null;
+    gloomTint.material.opacity = 0.55;
+    gloomTint.position.y = TOP + 0.012;
     if (!key) return;
     const c = hexToPixel(...Object.values(splitKey(key)));
-    gloom.position.set(c.x, 0, c.y);
+    if (was && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      gloomMove = { fx: gloom.position.x, fz: gloom.position.z, tx: c.x, tz: c.y, t0: performance.now() };
+    else gloom.position.set(c.x, 0, c.y);
+  }
+  function stepGloomMove() {
+    if (!gloomMove) return;
+    const m = gloomMove, k = Math.min(1, (performance.now() - m.t0) / GLOOM_MOVE_MS);
+    const e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); // ease in and out
+    const y = Math.sin(Math.PI * e) * 0.8; // up and over
+    gloom.position.set(m.fx + (m.tx - m.fx) * e, y, m.fz + (m.tz - m.fz) * e);
+    gloomTint.position.y = TOP + 0.012 - y; // the tint stays on the ground...
+    gloomTint.material.opacity = 0.55 * Math.min(1, Math.max(0, 1 - k / 0.15, (k - 0.7) / 0.3)); // ...gone while she flies
+    if (k >= 1) gloomMove = null;
   }
   function stepGloom(tt) {
     if (!gloom.visible) return;
+    stepGloomMove();
     // On your side of the number sign and off to its right (so it never hides her),
     // facing you, drifting up and down.
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
@@ -2753,7 +2778,7 @@ void main() {
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
     if (flight || flights.length || debris.length || farOnScreen()) dirty = true; // Tempest is about (or in view): full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
-    const busy = dirty || glide || ghost || markers.children.some((m) => !m.userData.subtle) || pointers.size;
+    const busy = dirty || glide || ghost || gloomMove || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
     resize();
