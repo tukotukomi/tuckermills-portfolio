@@ -693,6 +693,35 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const rgb = (hex) => { const n = parseInt(hex.replace("#", ""), 16); return `${n >> 16} ${(n >> 8) & 255} ${n & 255}`; };
     return `--cm:${rgb(inPlay)};--cd:${rgb(other)}`;
   }
+  // The photo mode's two buttons: the shutter (save or share the picture) and the way out.
+  function photoBar(w3) {
+    const shoot = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const blob = await w3.capture();
+        const name = "hearth-and-highlands-" + new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-") + ".png";
+        const file = new File([blob], name, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "Hearth & Highlands" }).catch(() => {}); // a phone: its share sheet saves or sends it
+        } else {
+          const a = h("a", { href: URL.createObjectURL(blob), download: name });
+          document.body.append(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        }
+        const flash = h("div", { class: "photo-flash" });
+        root.querySelector(".game")?.append(flash);
+        setTimeout(() => flash.remove(), 500);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    return h("div", { class: "photo-bar" },
+      h("button", { class: "icon-btn photo-shutter", "aria-label": t("photo.take"), title: t("photo.take"), onclick: shoot }, "📷"),
+      h("button", { class: "icon-btn", "aria-label": t("photo.close"), title: t("photo.close"), onclick: () => setUI({ photo: false }) }, "✕"));
+  }
+
   function menuSheet(view, s) {
     const me = s.you, pl = me >= 0 ? view.players[me] : null;
     const theme = getTheme();
@@ -721,6 +750,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           class: "small icon-style" + (iconStyle() === name ? " on" : ""), role: "radio", "aria-checked": String(iconStyle() === name),
           onclick: () => { setIconStyle(name); draw(); },
         }, stylePeek(name), t("icons." + name)))),
+      world && h("button", { class: "photo-btn", onclick: () => setUI({ photo: true, sheet: null, panel: null }) }, "📷 " + t("photo.mode")),
       h("p", { class: "hint" }, t("vpGoal", { n: view.rules.vpGoal })),
       code && h("p", { class: "code-show" }, h("small", {}, t("code.table")), h("b", {}, code)),
       // Leaving: a bot takes over your seat and the game goes on without you.
@@ -999,6 +1029,15 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (!raised) ui.card = null;
     const cardKey = raised ? ui.card : null;
     if (raised && cardKey === lastCard) raised.classList.add("steady");
+    // Photo mode: just the island, no chits, signs, panels or text; a shutter and a way out
+    // float over it (they're not in the picture, which is taken from the 3D view alone).
+    if (ui.photo && w3) {
+      w3.setPhotoMode(true);
+      root.replaceChildren(h("div", { class: "game photo-mode" }, stage, photoBar(w3)));
+      lastSheet = lastCard = null;
+      return;
+    }
+    if (w3) w3.setPhotoMode(false);
     root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud, raised));
     if (sheetKey !== null && sheetKey === lastSheet) { const b = root.querySelector(".sheet-body"); if (b) b.scrollTop = scrolls[0]; }
     if (cardKey !== null && cardKey === lastCard) { const c = root.querySelector(".card-big"); if (c) c.scrollTop = scrolls[1]; }
@@ -1048,7 +1087,10 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       else if (e.t === "discover") setTimeout(() => audio.card(4), 200); // a bright note: land ho
       else if (e.t === "robber" || e.t === "pirate") audio.reiver();
       else if (e.t === "longships") audio.longships();
-      else if (e.t === "attack") audio.attack();
+      else if (e.t === "attack") {
+        audio.attack(); // Tempest strikes...
+        if (e.defense >= e.strength) setTimeout(() => audio.tempestBeaten(), 1600); // ...and if the wards drive her off, the pipes
+      }
       else if (e.t === "win") audio.win();
       else if ((e.t === "playDev" || e.t === "playProgress") && !played) { played = true; audio.playCard(); }
       else if ((e.t === "trade" || e.t === "bankTrade") && !traded) { traded = true; audio.trade(); }

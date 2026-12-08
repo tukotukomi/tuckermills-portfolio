@@ -459,6 +459,22 @@ export function createAudio() {
       lfo.stop(t + 2.7);
       thump(t + 0.15, d, { vol: 0.25, from: 70, to: 35, dur: 0.9 }); // a low, cold thud as she arrives
     },
+    // Tempest beaten off: a snare roll and a short battle phrase on the pipes, pitched low.
+    // (This was the Reiver's call, before Gloom; now it's the islanders' cheer of victory.)
+    tempestBeaten() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      duck(2.2);
+      for (let i = 0; i < 14; i++) burst(t + i * 0.04 * (1 - i / 30), d, { vol: 0.07 + i * 0.006, dur: 0.05, freq: 1800, q: 0.7 });
+      const c = makeChanter(d, 0.13), dr = makeDrones(d, 0.05);
+      dr.level(1, t, 0.05);
+      // An octave below the chanter's own range, so it doesn't shrill.
+      [[69, 0.5], [67, 0.72], [64, 0.86], [69, 1.0], [57, 1.25]].forEach(([m, k]) => (k === 0.5 ? c.note(m, t + k) : c.grace(m, t + k, -12)));
+      c.level(1, t + 0.48, 0.02);
+      c.stop(t + 1.9);
+      dr.stop(t + 1.9);
+      thump(t + 0.5, d, { vol: 0.4 });
+    },
     // Tempest draws one step nearer: thunder rolling in the distance. (Still called
     // longships(): the longships were the raiders before Tempest.)
     longships() {

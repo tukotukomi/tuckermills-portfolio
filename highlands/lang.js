@@ -160,6 +160,7 @@ const STRINGS = {
     "sound": "Sound", "sound.song": "Song", "song.pipes": "Pipe air", "song.drums": "War drums", "sound.music": "Music", "sound.sfx": "Sounds", "sound.volume": "Music volume",
     "menu": "Menu", "close": "Close",
     "players.more": "Show more about each player", "players.less": "Show less about each player",
+    "photo.mode": "Photo mode", "photo.take": "Take a photo", "photo.close": "Leave photo mode",
     "stat.road": "Longest drove road: {n}", "stat.wards": "Charged mana wards: {n}",
     "overLimit": "over {n}: a 7 will cost half of them",
     "code.join": "Join with a code", "code.go": "Join", "code.orType": "Or type this code:", "code.table": "Table code:",

@@ -464,42 +464,63 @@ function shipModel(owner, black = false) {
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.017, 0.014, 0.16, i * 0.095, 0.065, s * 0.135, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
   });
 }
-// The mana wards (the knights): what keeps Tempest off. 1 a Mana Torch (a staff with a
-// flame of mana), 2 a Mana Totem (a carved stone pillar with an orb), 3 a Mana Turret (a
-// little round turret with a great orb floating over it, amethyst at its foot). All on a
-// disc in the owner's colour; charged (active) their mana shines, uncharged it's dull and
-// the disc is grey. WARD_ORB: how high each one's orb is (for its glow at night).
-const WARD_ORB = [0, 0.4, 0.46, 0.58];
+// The mana wards (the knights): what keeps Tempest off. All on a disc in the owner's
+// colour; charged (active) their mana shines, uncharged it's dull and the disc is grey.
+//  1 a Mana Torch: something grown, not made: a gnarled staff of three twisting stems
+//    rooted in the ground, opening at the top like fingers round a flame of mana, a few
+//    mana-blue buds on it.
+//  2 a Mana Totem: a carved stone pillar (a size up from the torch) with a glowing face,
+//    glowing bands and a bright orb in a bowl on top.
+//  3 a Mana Turret: a squat dark-stone tower bristling with spiked crenels and amethyst,
+//    a ring of glowing slits round it like eyes, its great orb held up in stone claws.
+// WARD_ORB: how high each one's orb is; WARD_EYES: the totem's glowing eyes (for the glow).
+const WARD_ORB = [0, 0.42, 0.55, 0.66];
+const WARD_EYES = [[-0.026, 0.33, 0.052], [0.026, 0.33, 0.052]];
 function knightModel(owner, level, active) {
   return model(`knight${owner}${level}${active ? "a" : ""}`, (v) => {
     const col = pc(owner);
     const orb = active ? MANA_POOL : 0x5a6478, orb2 = active ? MANA_DEEP : 0x46505f;
     v.cyl(0.14, 0.15, 0.035, 0, 0.018, 0, active ? col : 0x9a96a8); // base
     if (level === 1) {
-      v.cyl(0.014, 0.018, 0.3, 0, 0.18, 0, 0x6b4a2a); // the staff
-      v.rbox(0.04, 0.03, 0.04, 0, 0.3, 0, col, 0.01); // a band in the owner's colour
-      v.cyl(0.05, 0.022, 0.05, 0, 0.35, 0, WELL_STONE); // the cup
-      v.ball(0.04, 0.05, 0.04, 0, WARD_ORB[1], 0, orb); // the flame
-      v.cone(0.025, 0.06, 0, WARD_ORB[1] + 0.06, 0, orb2);
-    } else if (level === 2) {
-      for (const [y, w, c] of [[0.07, 0.1, WELL_STONE], [0.16, 0.085, shade(WELL_STONE, 0.9)], [0.25, 0.075, WELL_STONE]])
-        v.rbox(w, 0.085, w, 0, y, 0, c, 0.015, 0, 0.4, 0); // carved blocks
-      v.rbox(0.09, 0.025, 0.09, 0, 0.2, 0, col, 0.008, 0, 0.4, 0); // a band in the owner's colour
-      for (const s of [-1, 1]) v.ball(0.012, 0.012, 0.006, s * 0.022, 0.26, 0.04, orb); // a carved face, its eyes lit
-      v.cyl(0.05, 0.035, 0.04, 0, 0.32, 0, WELL_STONE); // the bowl
-      v.ball(0.065, 0.065, 0.065, 0, WARD_ORB[2], 0, orb); // the orb
-    } else {
-      v.cyl(0.11, 0.125, 0.3, 0, 0.17, 0, WELL_STONE); // the turret
-      v.cyl(0.128, 0.128, 0.04, 0, 0.05, 0, TOWER_FOOT); // on a dark footing
-      v.rbox(0.26, 0.035, 0.26, 0, 0.28, 0, col, 0.012); // a band in the owner's colour
-      for (let i = 0; i < 6; i++) { // crenels
-        const a = (i / 6) * Math.PI * 2;
-        v.rbox(0.05, 0.05, 0.04, Math.cos(a) * 0.1, 0.34, Math.sin(a) * 0.1, WELL_STONE, 0.01, 0, -a, 0);
+      const WOOD = 0x5e4026, WOOD_2 = 0x74512f;
+      for (let i = 0; i < 3; i++) { // three stems twisting up round each other
+        const a = (i / 3) * Math.PI * 2;
+        v.cyl(0.011, 0.02, 0.2, Math.cos(a) * 0.022, 0.13, Math.sin(a) * 0.022, i % 2 ? WOOD : WOOD_2, Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18);
+        v.cyl(0.009, 0.012, 0.16, Math.cos(a + 1) * 0.02, 0.3, Math.sin(a + 1) * 0.02, i % 2 ? WOOD_2 : WOOD, -Math.sin(a + 1) * 0.2, 0, Math.cos(a + 1) * 0.2);
+        v.cone(0.012, 0.09, Math.cos(a + 0.5) * 0.05, 0.4, Math.sin(a + 0.5) * 0.05, WOOD, Math.sin(a + 0.5) * 0.7, 0, -Math.cos(a + 0.5) * 0.7); // fingers opening round the flame
+        v.cone(0.014, 0.1, Math.cos(a + 0.3) * 0.06, 0.03, Math.sin(a + 0.3) * 0.06, WOOD, Math.sin(a + 0.3) * 1.25, 0, -Math.cos(a + 0.3) * 1.25); // roots
       }
-      v.rbox(0.03, 0.06, 0.02, 0, 0.17, 0.12, orb, 0.01); // a slit, lit within
-      for (const [x, z, t] of [[0.12, 0.08, 0.3], [-0.1, 0.11, -0.4]]) v.crystal(0.02, 0.09, x, 0.03, z, AME, AME_TIP, t, 0, -t); // amethyst at its foot
-      v.ball(0.085, 0.085, 0.085, 0, WARD_ORB[3], 0, orb); // the great orb, floating
-      v.ball(0.05, 0.012, 0.05, 0, 0.38, 0, orb2); // its light pooled on the roof
+      v.rbox(0.045, 0.025, 0.045, 0, 0.2, 0, col, 0.01, 0, 0.5, 0); // a band of the owner's colour, bound round
+      for (const [x, y, z] of [[0.035, 0.26, 0.01], [-0.03, 0.17, 0.025], [0.01, 0.31, -0.035]]) v.ball(0.014, 0.018, 0.014, x, y, z, orb); // mana buds
+      v.ball(0.042, 0.055, 0.042, 0, WARD_ORB[1], 0, orb); // the flame
+      v.cone(0.026, 0.075, 0, WARD_ORB[1] + 0.07, 0, orb2);
+    } else if (level === 2) {
+      for (const [y, w, c] of [[0.08, 0.125, WELL_STONE], [0.19, 0.105, shade(WELL_STONE, 0.9)], [0.3, 0.095, WELL_STONE]])
+        v.rbox(w, 0.1, w, 0, y, 0, c, 0.018, 0, 0.4, 0); // carved blocks
+      v.rbox(0.112, 0.03, 0.112, 0, 0.24, 0, col, 0.01, 0, 0.4, 0); // a band in the owner's colour
+      for (const y of [0.135, 0.36]) v.rbox(0.13, 0.014, 0.13, 0, y, 0, orb, 0.006, 0, 0.4, 0); // glowing bands
+      for (const [x, y, z] of WARD_EYES) v.ball(0.016, 0.016, 0.008, x, y, z, orb); // a carved face, its eyes lit
+      v.rbox(0.03, 0.01, 0.01, 0, 0.29, 0.054, orb2, 0.004); // and its mouth
+      v.cyl(0.065, 0.045, 0.05, 0, 0.41, 0, WELL_STONE); // the bowl
+      v.ball(0.08, 0.08, 0.08, 0, WARD_ORB[2], 0, orb); // the orb
+    } else {
+      const DARK = TOWER_FOOT, DARK_2 = shade(TOWER_FOOT, 1.3);
+      v.cyl(0.12, 0.14, 0.32, 0, 0.18, 0, DARK_2); // the turret, of dark crag stone
+      v.cyl(0.15, 0.15, 0.05, 0, 0.05, 0, DARK); // its footing
+      v.rbox(0.27, 0.035, 0.27, 0, 0.3, 0, col, 0.012); // a band in the owner's colour
+      for (let i = 0; i < 6; i++) { // spiked crenels, leaning out
+        const a = (i / 6) * Math.PI * 2;
+        v.cone(0.03, 0.14, Math.cos(a) * 0.11, 0.39, Math.sin(a) * 0.11, DARK, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        v.rbox(0.03, 0.05, 0.016, Math.cos(a + 0.5) * 0.128, 0.19, Math.sin(a + 0.5) * 0.128, orb, 0.006, 0, -(a + 0.5) + Math.PI / 2, 0); // a ring of glowing slits
+      }
+      for (let i = 0; i < 4; i++) { // stone claws holding up the orb
+        const a = (i / 4) * Math.PI * 2 + 0.4;
+        v.cone(0.018, 0.16, Math.cos(a) * 0.06, 0.53, Math.sin(a) * 0.06, DARK, -Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5);
+      }
+      for (const [x, z, t, h] of [[0.15, 0.06, 0.35, 0.14], [-0.13, 0.1, -0.45, 0.12], [0.02, -0.16, 0.3, 0.1], [-0.08, -0.12, -0.3, 0.09]])
+        v.crystal(0.025, h, x, 0.03, z, AME, AME_TIP, t, 0, -t); // amethyst bristling at its foot
+      v.ball(0.095, 0.095, 0.095, 0, WARD_ORB[3], 0, orb); // the great orb
+      v.ball(0.06, 0.012, 0.06, 0, 0.4, 0, orb2); // its light pooled on the roof
     }
   });
 }
@@ -1299,7 +1320,7 @@ export function createWorld() {
       attribute float aSeed, aKind, aSize;
       varying float vA, vKind;
       void main() {
-        float fire = step(0.5, aKind) * step(aKind, 1.5); // kinds: 0 a window, 1 a fire, 2 a mana-lit window
+        float fire = step(0.5, aKind) * step(aKind, 1.5); // kinds: 0 a window, 1 a fire, 2 a mana-lit window, 3 a mana ward
         float flick = mix(0.85 + 0.15 * sin(uTime * 2.0 + aSeed * 40.0),
           0.7 + 0.3 * sin(uTime * 13.0 + aSeed * 40.0) * sin(uTime * 7.3 + aSeed * 13.0), fire);
         vec3 p = position;
@@ -1307,7 +1328,7 @@ export function createWorld() {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = aSize * (0.85 + 0.3 * flick) * uScale / -mv.z;
-        vA = flick * mix(uNight, 0.3 + 0.7 * uNight, fire); // braziers burn by day too, faintly
+        vA = aKind > 2.5 ? flick * (0.65 + 0.35 * uNight) : flick * mix(uNight, 0.3 + 0.7 * uNight, fire); // braziers burn by day too, faintly; mana wards (kind 3) shine by day as well
         vKind = aKind;
       }`,
     fragmentShader: `
@@ -1964,8 +1985,15 @@ export function createWorld() {
       const p = cornerToPixel(id);
       gp.push(p.x, TOP + (WARD_ORB[k.level] || 0.4), p.y);
       gs.push(seeded(id)());
-      gk.push(2);
-      gz.push(0.22 + k.level * 0.06);
+      gk.push(3);
+      gz.push([0, 0.32, 0.46, 0.5][k.level] || 0.32); // the totem's the brightest for its size
+      if (k.level === 2) for (const [x, y, z] of WARD_EYES) { // and its eyes glow
+        const c = Math.cos(0.6), sn = Math.sin(0.6); // the wards stand turned by 0.6
+        gp.push(p.x + x * c + z * sn, TOP + y, p.y - x * sn + z * c);
+        gs.push(seeded(id + x)());
+        gk.push(3);
+        gz.push(0.12);
+      }
     }
     if (sp.length) smoke = points(sp, { aSeed: ss }, smokeMat);
     if (gp.length) glows = points(gp, { aSeed: gs, aKind: gk, aSize: gz }, glowMat);
@@ -2789,6 +2817,22 @@ export function createWorld() {
     tempestPass,
     strike,
     poseTempest,
+    // Photo mode: the island alone (no number chits, harbour signs, highlights or ghost).
+    setPhotoMode(on) {
+      on = !!on;
+      if (signs.visible === !on && markers.visible === !on) return;
+      signs.visible = !on;
+      markers.visible = !on;
+      if (ghost) ghost.visible = !on;
+      dirty = true;
+    },
+    // The picture as it is now: a fresh frame, read straight off the canvas, as a PNG blob.
+    capture() {
+      resize();
+      render(performance.now());
+      const url = canvas.toDataURL("image/png"); // at once, before the frame is cleared
+      return fetch(url).then((r) => r.blob());
+    },
     // For tests: what Tempest is doing (null when she's gone), and towers still held up.
     // For tests: draw one frame at a given time (ms), even in a hidden page.
     drawFrame(time) { resize(); render(time); },
