@@ -143,7 +143,7 @@ const SEA_Y = -0.07; // the water: high enough that a birlinn's sail stands well
 // grey crags with amethyst crystals, heather purple. Gold burns are dark burnside slate in a bright
 // gold rim, strewn with shining nuggets.
 const GROUND = {
-  pine: 0x2e8b3e, quarry: 0xc4c8cc, glen: 0xaee35e, rigs: 0x2c6a6e, crags: 0x3d3a48, moor: 0xb27ad2, gold: 0x2f4a56,
+  pine: 0x2e8b3e, quarry: 0xd6dde2, glen: 0xaee35e, rigs: 0x2c6a6e, crags: 0x3d3a48, moor: 0xb27ad2, gold: 0x2f4a56,
 };
 const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
 // Mana wells: pools of glowing blue water in rings of pale standing stone, and a small
@@ -281,10 +281,10 @@ function decorate(vb, h, cx, cz, glow) {
       break;
     }
     case "quarry": { // a limestone formation (gives limestone), after hot-spring terraces and the
-      // Burren: soft stepped tiers of pale stone, each a warm cream body under a white top,
+      // Burren: soft stepped tiers of pale stone, each a cool white body under a whiter top, near marble (a touch of blue so the dawn light warms it to cream, not peach),
       // a smaller formation across the tile, rounded white boulders and tufts of grass. A
       // few big soft shapes, so it reads as one formation at a glance, not a texture.
-      const WARM = 0xd9cdb6, WHITE = 0xf3f4f5, PALE = 0xe9e6de, GRASS = 0x7fae55;
+      const WARM = 0xe3e9ee, WHITE = 0xf6f9fc, PALE = 0xecf0f3, GRASS = 0x7fae55;
       const tier = (x, z, rx, rz, h, base, ay) => {
         vb.mound(rx, rz, h, x, base + h / 2, z, WARM, ay);
         vb.mound(rx * 0.9, rz * 0.9, 0.012, x, base + h + 0.004, z, WHITE, ay); // its white top
@@ -597,7 +597,7 @@ function numberSign(n, dim) {
   }
   return numberTex.get(key);
 }
-const RES_HEX = { timber: "#3f6b3a", limestone: "#d8d3c7", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
+const RES_HEX = { timber: "#3f6b3a", limestone: "#eceeec", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
 function harbourSign(kind) {
   return signTexture((g, w, h) => {
     g.fillStyle = RES_HEX[kind];
