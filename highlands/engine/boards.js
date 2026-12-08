@@ -11,21 +11,21 @@
 
 import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
 
-export const PRODUCES = { pine: "timber", moss: "turf", glen: "wool", rigs: "oats", crags: "stone" };
+export const PRODUCES = { pine: "timber", quarry: "limestone", glen: "wool", rigs: "oats", crags: "stone" };
 export const COMMODITY = { pine: "paper", glen: "tweed", crags: "silver" };
 
 const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
 // The fog's hidden stack, as in the standard fog-islands game (four players): 12 hexes
 // (2 of them open sea) and 10 numbers for the land among them.
-const FOG_STACK = { sea: 2, gold: 2, rigs: 2, moss: 2, crags: 2, glen: 1, pine: 1 };
+const FOG_STACK = { sea: 2, gold: 2, rigs: 2, quarry: 2, crags: 2, glen: 1, pine: 1 };
 const FOG_NUMBERS = [3, 4, 5, 6, 8, 9, 10, 11, 11, 12];
 const FOG_HOME_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 12];
-const STD_HARBORS = ["any", "any", "any", "any", "timber", "turf", "wool", "oats", "stone"];
+const STD_HARBORS = ["any", "any", "any", "any", "timber", "limestone", "wool", "oats", "stone"];
 
 export const SCENARIOS = {
   base: {
     id: "base", sea: false, vp: 10, harbors: 9,
-    home: { pine: 4, glen: 4, rigs: 4, moss: 3, crags: 3, moor: 1 },
+    home: { pine: 4, glen: 4, rigs: 4, quarry: 3, crags: 3, moor: 1 },
     numbers: { H: STD_NUMBERS },
   },
   // Scotland in the east, Ulster's isles over a narrow channel to the west.
@@ -40,8 +40,8 @@ export const SCENARIOS = {
       "S  O  O  O4 S  S  H  H3 H4 S",
       "S  S  S  S  S  S  S  S  S  S",
     ],
-    home: { pine: 4, glen: 4, rigs: 4, moss: 3, crags: 3 },
-    outer: { gold: 2, pine: 1, glen: 2, rigs: 1, moss: 1, crags: 2 },
+    home: { pine: 4, glen: 4, rigs: 4, quarry: 3, crags: 3 },
+    outer: { gold: 2, pine: 1, glen: 2, rigs: 1, quarry: 1, crags: 2 },
     numbers: { H: STD_NUMBERS, O: [3, 4, 5, 6, 8, 9, 10, 11, 12] },
   },
   // The Highland mainland and a scatter of Hebridean isles.
@@ -57,8 +57,8 @@ export const SCENARIOS = {
       "S  S  S  S  O  O4 S  S  H3 H4 S",
       "S  S  S  S  S  S  S  S  S  S  S",
     ],
-    home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
-    outer: { gold: 2, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
+    home: { pine: 4, glen: 4, rigs: 3, quarry: 3, crags: 3 },
+    outer: { gold: 2, pine: 2, glen: 2, rigs: 2, quarry: 2, crags: 2 },
     numbers: { H: STD_NUMBERS.slice(0, 17), O: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 5, 9] },
   },
   // The haar (a cold sea fog) lies between two home islands: sail into it to find out
@@ -79,7 +79,7 @@ export const SCENARIOS = {
       "S  S  H3 H  H  H4 S  S  S",
       "S  S  S  S  S  S  S  S  S",
     ],
-    home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
+    home: { rigs: 3, quarry: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
     numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
   },
@@ -96,7 +96,7 @@ export const SCENARIOS = {
       "S  F3 F  S  S  S  H  H3 H4 S  S",
       "S  S  S  S  S  S  S  S  S  S  S",
     ],
-    home: { rigs: 3, moss: 3, crags: 3, glen: 4, pine: 4 },
+    home: { rigs: 3, quarry: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
     numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
   },
@@ -113,8 +113,8 @@ export const SCENARIOS = {
       "S  S  S  S  S  S  S  H3 H4 H4 S",
       "S  S  S  S  S  S  S  S  S  S  S",
     ],
-    home: { pine: 4, glen: 4, rigs: 3, moss: 3, crags: 3 },
-    outer: { gold: 3, pine: 2, glen: 2, rigs: 2, moss: 2, crags: 2 },
+    home: { pine: 4, glen: 4, rigs: 3, quarry: 3, crags: 3 },
+    outer: { gold: 3, pine: 2, glen: 2, rigs: 2, quarry: 2, crags: 2 },
     numbers: { H: STD_NUMBERS.slice(0, 17), O: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 4, 10, 6] },
   },
 };
@@ -247,7 +247,7 @@ export function generateBoard(sc, rnd, players = 4) {
   const kinds = shuffleWith(rnd, STD_HARBORS.slice()).slice(0, harborCount);
   // Keep all five specific harbours when there are fewer than nine.
   while (kinds.filter((k) => k !== "any").length < Math.min(5, harborCount)) {
-    const missing = ["timber", "turf", "wool", "oats", "stone"].find((k) => !kinds.includes(k));
+    const missing = ["timber", "limestone", "wool", "oats", "stone"].find((k) => !kinds.includes(k));
     kinds[kinds.indexOf("any")] = missing;
   }
   const harbors = [];

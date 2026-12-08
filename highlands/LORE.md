@@ -38,9 +38,9 @@ names below (from the language files).
 | Code | Terrain | Gives | Commodity (towers, knights rules) |
 |---|---|---|---|
 | `pine` | Pinewood (old Caledonian pine forest) | Timber | Paper |
-| `moss` | Turf Moss (peat bog; *moss* is Scots for bog) | Turf | — |
+| `quarry` | Limestone Quarry (a pavement of pale limestone slabs, split by dark cracks with ferns in them, veined like marble, and a stack of cut blocks; was Turf Moss) | Limestone (key `limestone`, was `turf`) | — |
 | `glen` | Glen (sheep pasture) | Wool | Tweed |
-| `rigs` | Mana Wells (glowing blue pools and small carved fountains: the hearth-magic of the land, drawn like water from a holy well; code key stays `oats`) | Mana | — |
+| `rigs` | Mana Spring (a big glowing pond of mana on deep teal grass, like a koi pond with mana for koi: lily pads, glowing blue and purple flowers, stepping stones, a broken ring of mossy limestone, an old carved fountain and a limestone mound with mana welling up; never built ruins. The hearth-magic of the land; code key stays `oats`) | Mana | — |
 | `crags` | Amethyst Crags (grey crags split open on clusters of violet crystal; code key stays `stone`) | Amethyst | Silver |
 | `moor` | Heather Moor (gives nothing; Gloom starts here) | — | — |
 | `gold` | Gold Burn (you choose any resource) | any | — |

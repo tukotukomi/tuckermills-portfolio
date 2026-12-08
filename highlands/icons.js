@@ -9,9 +9,11 @@ export const ICONS = {
   // Timber: three logs, end grain showing
   timber: s(`<rect x="3" y="13" width="15" height="6" rx="3" fill="#a0683a"/><circle cx="18" cy="16" r="3" fill="#e3b97a"/><circle cx="18" cy="16" r="1" fill="none"/>
     <rect x="6" y="7" width="15" height="6" rx="3" fill="#b5773f"/><circle cx="21" cy="10" r="3" fill="#e9c58a"/><circle cx="21" cy="10" r="1" fill="none"/>`),
-  // Turf: a stack of cut peats
-  turf: s(`<rect x="3" y="14" width="8" height="5" rx="1" fill="#5a3a26"/><rect x="12" y="14" width="9" height="5" rx="1" fill="#6b4630"/>
-    <rect x="7" y="8.5" width="9" height="5" rx="1" fill="#7b5b3c"/><path d="M8 8.5c1-2 3-3 4-2.5M13 8.5c.5-1.5 2-2.5 3-2" fill="none" stroke="#6f9a4c"/>`),
+  // Limestone: a chunky rounded rock, pale as chalk, a terrace stepped into it and a fleck
+  // or two of lichen
+  limestone: s(`<path d="M3.2 17.6 4.4 12.2 8 8.6l4.6-1.4 3.6 1.6 2.6-.2 2.2 3.4-.6 5.4-4.6 1.6H7z" fill="#ece9e2"/>
+    <path d="M8 8.6 9.4 13l4.4.8 2.4-5M13.8 13.8l5.4-1.2" fill="none" stroke-width="1"/><path d="M13.8 13.8l5.4-1.2.6 4.2-4.4 1.4z" fill="#d6d1c5" stroke="none"/>
+    <circle cx="6.4" cy="15.4" r=".7" fill="#c9a64a" stroke="none"/><circle cx="16.8" cy="10.6" r=".55" fill="#c9a64a" stroke="none"/>`),
   // Wool: a fleece cloud
   wool: s(`<path d="M6 17c-2.5 0-3.5-3-1.5-4.3-.6-2.4 2-4.2 4-2.7.6-2.6 4.4-3 5.4-.6 2-1.4 4.6.3 4 2.6 2.2.6 2 4.9-.5 5H6z" fill="#fbf7ee"/>
     <path d="M9 14c1 .8 2 .8 3 0M13 13c1 .8 2 .8 3 0" fill="none" stroke-width="1"/>`),
@@ -45,8 +47,9 @@ export const TILE_ICONS = {
   // Timber (pine green): a pile of log ends, rings showing
   timber: tile("#14b63a", `<g fill="${CUT}"><circle cx="8.3" cy="15.6" r="3.4"/><circle cx="15.7" cy="15.6" r="3.4"/><circle cx="12" cy="9.2" r="3.4"/></g>
     <g fill="#14b63a"><circle cx="8.3" cy="15.6" r="1.1"/><circle cx="15.7" cy="15.6" r="1.1"/><circle cx="12" cy="9.2" r="1.1"/></g>`),
-  // Turf (peat brown): cut peats, stacked
-  turf: tile("#a8501a", `<g fill="${CUT}"><rect x="3.8" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="12.6" y="13.6" width="7.6" height="5" rx="1.2"/><rect x="8.2" y="7.4" width="7.6" height="5" rx="1.2"/></g>`),
+  // Limestone (warm stone grey): a rounded rock, a terrace stepped into it
+  limestone: tile("#9a9488", `<path fill="${CUT}" d="M3.6 17.8 4.8 12.6 8.2 9.2l4.4-1.3 3.4 1.5 2.4-.2 2.1 3.2-.6 5.2-4.4 1.5H7.2z"/>
+    <path d="M8.2 9.2 9.5 13.2l4.2.8 2.3-4.6M13.7 14l5.1-1.1" fill="none" stroke="#9a9488" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>`),
   // Wool (glen green): a fleece
   wool: tile("#8fd81e", `<path fill="${CUT}" d="M6.6 17.4c-2.4 0-3.2-2.8-1.3-4-.5-2.2 1.9-3.9 3.7-2.5.6-2.4 4.1-2.8 5-.6 1.9-1.3 4.3.3 3.7 2.4 2 .6 1.9 4.6-.5 4.7z"/>`),
   // Mana (well blue): an orb of water, a wave inside it, a spark beside it

@@ -433,7 +433,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         return again();
       }
       case "merchant": {
-        const ids = view.board.hexes.filter((x) => ["pine", "moss", "glen", "rigs", "crags"].includes(x.t)).map((x) => hexKey(x.q, x.r))
+        const ids = view.board.hexes.filter((x) => ["pine", "quarry", "glen", "rigs", "crags"].includes(x.t)).map((x) => hexKey(x.q, x.r))
           .filter((k) => T.hexVerts.get(k).some((v) => view.pieces.v[v] && view.pieces.v[v].owner === me));
         return setUI({ mode: pick("hex", ids, (hex) => P({ hex }), t("pc.merchant")) });
       }
@@ -1051,6 +1051,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   const ROLL_LAND = 750, ROLL_HOLD = 1500;
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   let rollShow = null;
+  let inkCtx = null; // inkCentre's measuring canvas
+  // (Nothing declared with let or const may go below this return: it would never be set.)
 
   return {
     update(next) {
@@ -1116,7 +1118,6 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   }
   // Nudge text so its ink (not its line box) sits in the middle of its box: the serif's
   // old-style numbers ride high or dip low, so the offset is measured, digit by digit.
-  let inkCtx = null;
   function inkCentre(el) {
     const cs = getComputedStyle(el), size = parseFloat(cs.fontSize);
     inkCtx = inkCtx || document.createElement("canvas").getContext("2d");
@@ -1208,8 +1209,10 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         const from = g && w ? w.hexOnScreen(hexKey(g.q, g.r)) : center();
         for (const [k, n] of Object.entries(e.pick || {})) add(from, target(e.p, k), k, n);
       } else if (e.t === "steal" && e.from != null) {
+        // A theft gets a moment of its own: the card lifts out of the victim's hand (or off
+        // their chip), swells up in the middle of the screen, then flies to the thief.
         const known = e.card && e.card !== "resource" && e.card !== "commodity" ? e.card : null;
-        add(chip(e.from), target(e.p, known), known);
+        flights.push({ from: target(e.from, known), to: target(e.p, known), k: known, via: { x: innerWidth / 2, y: innerHeight * 0.4 } });
       } else if (e.t === "trade") {
         for (const [k, n] of Object.entries(e.give || {})) add(chip(e.p), target(e.with, k), k, n);
         for (const [k, n] of Object.entries(e.get || {})) add(chip(e.with), target(e.p, k), k, n);
@@ -1223,19 +1226,26 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       }
     }
     // After a roll, the harvest waits for the dice to land, so it reads as their result.
-    const after = events.some((e) => e.t === "roll") ? ROLL_LAND : 0;
+    // A theft waits for Gloom to land on her new tile, too.
+    const after = (events.some((e) => e.t === "roll") ? ROLL_LAND : 0) + (events.some((e) => e.t === "robber") ? 700 : 0);
     flights.slice(0, 24).forEach((f, i) => launch(f, after + i * 70, i));
   }
 
-  function launch({ from, to, k }, delay, i = 0) {
+  function launch({ from, to, k, via }, delay, i = 0) {
     const el = document.createElement("div");
-    el.className = "fly-card" + (k ? " c-" + k : " secret");
+    el.className = "fly-card" + (k ? " c-" + k : " secret") + (via ? " stolen" : "");
     if (k && iconFor(k)) el.innerHTML = iconFor(k);
     else el.textContent = "?";
     el.setAttribute("aria-hidden", "true");
     document.body.append(el);
     const dx = to.x - from.x, dy = to.y - from.y, lift = -Math.min(120, 40 + Math.hypot(dx, dy) * 0.25);
-    const anim = el.animate([
+    const at = (p, s, more = {}) => ({ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s})`, ...more });
+    const anim = via ? el.animate([
+      at(from, 0.5, { opacity: 0, easing: "cubic-bezier(.2,.7,.3,1)" }),
+      at(via, 1.9, { opacity: 1, offset: 0.3, easing: "ease-in-out" }),
+      at(via, 1.9, { opacity: 1, offset: 0.55, easing: "cubic-bezier(.5,0,.6,1)" }),
+      at(to, 0.6, { opacity: 0.9 }),
+    ], { duration: 1300, delay, fill: "both" }) : el.animate([
       { transform: `translate(${from.x}px, ${from.y}px) translate(-50%, -50%) scale(0.4)`, opacity: 0 },
       { transform: `translate(${from.x + dx * 0.15}px, ${from.y + dy * 0.15 + lift * 0.4}px) translate(-50%, -50%) scale(1.1)`, opacity: 1, offset: 0.18 },
       { transform: `translate(${from.x + dx * 0.55}px, ${from.y + dy * 0.55 + lift}px) translate(-50%, -50%) scale(1)`, opacity: 1, offset: 0.55 },

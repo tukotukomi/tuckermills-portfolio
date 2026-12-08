@@ -48,9 +48,9 @@ const STRINGS = {
     "newGame": "Back to the table",
 
     // ----- the game table -----
-    "res.timber": "Timber", "res.turf": "Turf", "res.wool": "Wool", "res.oats": "Mana", "res.stone": "Amethyst",
+    "res.timber": "Timber", "res.limestone": "Limestone", "res.wool": "Wool", "res.oats": "Mana", "res.stone": "Amethyst",
     "comm.paper": "Paper", "comm.tweed": "Tweed", "comm.silver": "Silver",
-    "terrain.pine": "Pinewood", "terrain.moss": "Turf Moss", "terrain.glen": "Glen", "terrain.rigs": "Mana Wells",
+    "terrain.pine": "Pinewood", "terrain.quarry": "Limestone Quarry", "terrain.glen": "Glen", "terrain.rigs": "Mana Spring",
     "terrain.crags": "Amethyst Crags", "terrain.moor": "Heather Moor", "terrain.gold": "Gold Burn", "terrain.sea": "Sea", "terrain.fog": "Haar (not yet found)",
     "piece.road": "Drove road", "piece.ship": "Birlinn", "piece.croft": "Croft", "piece.tower": "Tower",
     "piece.wall": "Barmkin", "piece.knight": "Mana Torch",
@@ -91,7 +91,7 @@ const STRINGS = {
     "pcText.cheapImprovement": "Your next improvement this turn costs 1 commodity less.",
     "pcText.freeWall": "Build a barmkin free.",
     "pcText.swapNumbers": "Swap two number tokens (not 2, 12, 6 or 8).",
-    "pcText.oatsBonus": "2 Mana for each Mana Wells next to your crofts and towers.",
+    "pcText.oatsBonus": "2 Mana for each Mana Spring next to your crofts and towers.",
     "pcText.cheapTower": "Turn a croft into a tower for 2 Amethyst and 1 Mana.",
     "pcText.stoneBonus": "2 Amethyst for each Amethyst Crags next to your crofts and towers.",
     "pcText.freeRoads": "Build 2 drove roads or birlinns free.",

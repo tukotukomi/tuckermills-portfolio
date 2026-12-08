@@ -22,10 +22,10 @@ export function setPlayerColors(cols) {
   });
 }
 const TERRAIN = {
-  pine: "#3f6b3a", moss: "#7b5b3c", glen: "#9cc06a", rigs: "#9fa58e", crags: "#373340",
+  pine: "#3f6b3a", quarry: "#d6d1c5", glen: "#9cc06a", rigs: "#2c6a6e", crags: "#373340",
   moor: "#a98bb0", gold: "#d8a821", sea: "#3d5a6c", fog: "#4a4866",
 };
-const RES_COLOR = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#f4efe4" };
+const RES_COLOR = { timber: "#3f6b3a", limestone: "#cfc9bc", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#f4efe4" };
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);
@@ -61,8 +61,9 @@ function glyph(t, x, y) {
     case "pine":
       for (const dx of [-0.32, 0, 0.32]) g.append(el("polygon", { points: `${dx - 0.13},${-0.42} ${dx + 0.13},${-0.42} ${dx},${-0.75}`, fill: dark }));
       break;
-    case "moss":
-      for (const dx of [-0.3, 0.05]) g.append(el("rect", { x: dx, y: -0.62, width: 0.24, height: 0.14, fill: dark, rx: 0.02 }));
+    case "quarry": // limestone terraces: two soft tiers, one above the other
+      g.append(el("ellipse", { cx: 0, cy: -0.5, rx: 0.36, ry: 0.08, fill: dark }));
+      g.append(el("ellipse", { cx: 0.06, cy: -0.64, rx: 0.2, ry: 0.06, fill: dark }));
       break;
     case "glen":
       for (const dx of [-0.25, 0.22]) g.append(el("ellipse", { cx: dx, cy: -0.55, rx: 0.13, ry: 0.09, fill: light }));

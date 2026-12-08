@@ -113,6 +113,9 @@ class VB {
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0.8) this.c.splice((base + i) * 3, 3, _c.r, _c.g, _c.b);
     return this;
   }
+  // A low soft-sided mound, rx by rz across and h high: a ten-sided tier, its sides sloping in
+  // a little (limestone terraces). About forty triangles.
+  mound(rx, rz, h, x, y, z, color, ay = 0) { return this.add(prim("mound", () => new THREE.CylinderGeometry(0.88, 1, 1, 10)), color, x, y, z, 0, ay, 0, rx, h, rz); }
   hex(r, h, x, y, z, color) { return this.add(prim(`hex${r}/${h}`, () => new THREE.CylinderGeometry(r, r, h, 6)), color, x, y, z); }
   roof(w, len, h, x, y, z, color, ry = 0) {
     return this.add(prim(`roof`, () => { const g = new THREE.CylinderGeometry(1 / Math.sqrt(3), 1 / Math.sqrt(3), 1, 3).toNonIndexed(); g.computeVertexNormals(); return g; }),
@@ -136,18 +139,18 @@ function seeded(str) {
 const TOP = 0.3; // height of the land's surface
 const SEA_Y = -0.07; // the water: high enough that a birlinn's sail stands well above the land
 // Each terrain its own clear colour, so you can tell what land gives what at a glance:
-// deep pine green, peat brown, bright glen green, weathered sage stone (mana wells: glowing pools among ruins),
+// deep pine green, pale limestone (soft white terraces on pale stone), bright glen green, deep teal (the mana spring: a glowing pond ringed in mossy limestone),
 // grey crags with amethyst crystals, heather purple. Gold burns are dark burnside slate in a bright
 // gold rim, strewn with shining nuggets.
 const GROUND = {
-  pine: 0x2e8b3e, moss: 0x76482a, glen: 0xaee35e, rigs: 0x9fa58e, crags: 0x3d3a48, moor: 0xb27ad2, gold: 0x2f4a56,
+  pine: 0x2e8b3e, quarry: 0xc4c8cc, glen: 0xaee35e, rigs: 0x2c6a6e, crags: 0x3d3a48, moor: 0xb27ad2, gold: 0x2f4a56,
 };
 const SOIL = 0x8a5a33, ROCK = 0x8f8a9c, SAND = 0xe3cf95, BARK = 0x7a4f2c;
 // Mana wells: pools of glowing blue water in rings of pale standing stone, and a small
 // carved fountain or two. The glow itself is a few soft points (see "mana" below).
 const MANA_POOL = 0x5cc4f0, MANA_DEEP = 0x1e8fd6, // the same blues as the Mana icon
   WELL_STONE = 0xc9cde0;
-const RUIN = 0xd8d2c0, RUIN_2 = 0xbcb5a2, IVY = 0x3f7a42, IVY_2 = 0x6a9a55; // the shrine's old stones, and ivy
+const IVY_2 = 0x6a9a55; // moss, on the mana spring's stones
 // Amethyst crags: dark, polished crag stone split open on clusters of violet crystal, each a six-sided
 // point with flat facets (so the toon light falls differently on every face) and a pale tip.
 // A deeper, cooler violet than the heather moor's soft lilac, and standing up in spikes
@@ -212,57 +215,53 @@ function decorate(vb, h, cx, cz, glow) {
       for (let i = 0; i < 5; i++) vb.cyl(0.015, 0.015, 0.1, cx - 0.6 + i * 0.08, TOP + 0.05, cz + 0.55 - i * 0.05, 0xf4ead8); // a dyke of posts
       break;
     case "rigs": {
-      // The ruins of an old well-shrine: two pools, each in a ring of pale stones, and a
-      // small carved fountain, with the shrine's broken walls, a fallen pillar and old
-      // flagstones between them, overgrown with a little ivy (only a little: no meadow).
-      // Six places round the middle, out toward the edges (between the corners, where the
-      // buildings stand): water and ruin by turns.
-      const s0 = Math.floor(r() * 6), slot = (i) => {
-        const a = ((s0 + i) * Math.PI) / 3, d = 0.52;
+      // A mana spring: one big pond of glowing mana in soft curves (a koi pond, with mana for
+      // koi), lily pads and glowing blue and purple flowers on it, three stepping stones,
+      // and a broken ring of soft limestone round it, mossy, flowers growing through the
+      // gaps: nothing built, so no ruins. At one edge the old carved fountain; across from
+      // it a little limestone mound with mana bubbling up out of it.
+      const PALE = 0xe9e6de, WARM = 0xd9cdb6, PAD = 0x3e8a4c, PURPLE = 0xb57cff, STEM = 0x2f6b3a;
+      const s0 = Math.floor(r() * 6), slot = (i, d) => { // between the corners, where the buildings stand
+        const a = ((s0 + i) * Math.PI) / 3;
         return [cx + Math.cos(a) * d, cz + Math.sin(a) * d, a];
       };
-      const [p1, p2, f] = [slot(0), slot(2), slot(4)];
-      const ivy = (x, y, z, s) => vb.ball(0.06 * s, 0.036 * s, 0.052 * s, x, y, z, r() < 0.5 ? IVY : IVY_2, 0, r() * 3, 0);
-      { // a corner of broken wall, ivy on top
-        const [x, z, a] = slot(1), tx = -Math.sin(a), tz = Math.cos(a), ay = Math.PI / 2 - a;
-        for (let k = 0; k < 4; k++) {
-          const t = -0.16 + k * 0.105, h = [0.21, 0.16, 0.1, 0.05][k] + r() * 0.03;
-          vb.rbox(0.1, h, 0.07, x + tx * t, TOP + h / 2, z + tz * t, k % 2 ? RUIN_2 : RUIN, 0.015, 0, ay, 0);
-          if (k < 3) ivy(x + tx * t, TOP + h + 0.01, z + tz * t, 1);
-          if (k < 2) ivy(x + tx * t + Math.cos(a) * 0.045, TOP + h * 0.55, z + tz * t + Math.sin(a) * 0.045, 0.7); // trailing down its face
+      const turn = r() * Math.PI, ct = Math.cos(turn), st = Math.sin(turn);
+      const at = (u, v) => [cx + u * ct - v * st, cz + u * st + v * ct];
+      // The pond: three overlapping curves, a deep rim under a bright surface.
+      for (const [u, v, rx, rz] of [[0, 0, 0.4, 0.3], [0.24, 0.13, 0.22, 0.19], [-0.23, -0.11, 0.24, 0.18]]) {
+        const [x, z] = at(u, v);
+        vb.ball(rx + 0.035, 0.02, rz + 0.035, x, TOP + 0.004, z, MANA_DEEP, 0, -turn, 0);
+        vb.ball(rx, 0.022, rz, x, TOP + 0.01, z, MANA_POOL, 0, -turn, 0);
+        glow?.push([x, TOP + 0.03, z, (rx + rz) * 2.2, 0]);
+      }
+      // Its broken ring of soft limestone, mossy here and there, with gaps.
+      for (let k = 0; k < 16; k++) {
+        if (r() < 0.3) continue; // a gap
+        const a = (k / 16) * Math.PI * 2 + r() * 0.15, [x, z] = at(Math.cos(a) * 0.55, Math.sin(a) * 0.43);
+        const w = 0.045 + r() * 0.03;
+        vb.ball(w, 0.03 + r() * 0.02, w * 0.85, x, TOP + 0.02, z, r() < 0.5 ? PALE : WARM, 0, r() * 3, 0);
+        if (r() < 0.3) vb.ball(w * 0.7, 0.015, w * 0.6, x, TOP + 0.045, z, IVY_2); // a cap of moss
+      }
+      // Stepping stones across it, lily pads and flowers on the water.
+      for (const t of [-0.17, 0.0, 0.17]) { const [x, z] = at(t, -0.05 + t * 0.3); vb.ball(0.05, 0.018, 0.04, x, TOP + 0.03, z, PALE, 0, r() * 3, 0); }
+      for (const [u, v, flower] of [[0.12, 0.15, PURPLE], [-0.1, 0.13, MANA_POOL], [0.26, 0.05, 0], [-0.27, -0.06, PURPLE]]) {
+        const [x, z] = at(u, v);
+        vb.cyl(0.05, 0.05, 0.008, x, TOP + 0.035, z, PAD);
+        if (flower) {
+          vb.cone(0.024, 0.035, x, TOP + 0.055, z, flower);
+          glow?.push([x, TOP + 0.06, z, 0.16, 0]);
         }
-        vb.rbox(0.08, 0.05, 0.06, x + tx * 0.2 + Math.cos(a) * 0.08, TOP + 0.025, z + tz * 0.2 + Math.sin(a) * 0.08, RUIN_2, 0.012, 0, ay + 0.6, 0); // a fallen block
-        ivy(x - tx * 0.2, TOP + 0.015, z - tz * 0.2, 0.8);
       }
-      { // a fallen pillar in two drums, and the stump it stood on
-        const [x, z, a] = slot(3), tx = -Math.sin(a), tz = Math.cos(a), ay = Math.PI / 2 - a;
-        vb.cyl(0.045, 0.045, 0.16, x + tx * 0.04, TOP + 0.045, z + tz * 0.04, RUIN, 0, ay, Math.PI / 2);
-        vb.cyl(0.045, 0.045, 0.1, x + tx * 0.17, TOP + 0.045, z + tz * 0.17, RUIN_2, 0, ay + 0.15, Math.PI / 2);
-        vb.cyl(0.055, 0.06, 0.1, x - tx * 0.14, TOP + 0.05, z - tz * 0.14, RUIN);
-        vb.rbox(0.13, 0.03, 0.13, x - tx * 0.14, TOP + 0.015, z - tz * 0.14, RUIN_2, 0.01, 0, ay, 0); // its plinth
-        ivy(x - tx * 0.14, TOP + 0.1, z - tz * 0.14, 0.8);
+      // Flowers on the banks, blue and purple, some glowing.
+      for (const [x, z] of spots(10, 0.64, 0.84)) {
+        const c = r() < 0.5 ? PURPLE : MANA_POOL;
+        vb.cyl(0.007, 0.007, 0.08, x, TOP + 0.04, z, STEM);
+        vb.cone(0.032, 0.042, x, TOP + 0.095, z, c);
+        if (r() < 0.5) glow?.push([x, TOP + 0.095, z, 0.16, 0]);
       }
-      { // old flagstones, cracked and tilted, and a standing stone with a carved ring
-        const [x, z, a] = slot(5), tx = -Math.sin(a), tz = Math.cos(a);
-        for (const [u, v] of [[-0.12, 0.02], [0, -0.04], [0.12, 0.03], [0.04, 0.09]]) {
-          vb.rbox(0.1, 0.022, 0.09, x + tx * u + Math.cos(a) * v, TOP + 0.01, z + tz * u + Math.sin(a) * v, r() < 0.5 ? RUIN : RUIN_2, 0.008, r() * 0.08, r() * 0.6, r() * 0.08);
-        }
-        vb.rbox(0.07, 0.22, 0.05, x + Math.cos(a) * 0.12, TOP + 0.11, z + Math.sin(a) * 0.12, RUIN_2, 0.02, 0, Math.PI / 2 - a, 0.06);
-        ivy(x + tx * 0.13, TOP + 0.015, z + tz * 0.13, 0.7);
-      }
-      for (const [x, z] of [p1, p2]) {
-        const big = 0.17 + r() * 0.04;
-        vb.ball(big + 0.03, 0.02, big * 0.8 + 0.03, x, TOP + 0.004, z, MANA_DEEP);
-        vb.ball(big, 0.022, big * 0.8, x, TOP + 0.01, z, MANA_POOL);
-        for (let k = 0; k < 7; k++) {
-          const a = (k / 7) * Math.PI * 2 + r() * 0.4;
-          vb.ball(0.035, 0.03 + r() * 0.02, 0.03, x + Math.cos(a) * (big + 0.04), TOP + 0.02, z + Math.sin(a) * (big * 0.8 + 0.04), WELL_STONE, 0, a, 0);
-        }
-        glow?.push([x, TOP + 0.03, z, big * 2.6, 0]);
-      }
-      {
-        const [x, z] = f;
-        const k = 1.35; // a touch bigger than life, to read from the whole-island view
+      { // the carved fountain, at one edge
+        const [x, z] = slot(0, 0.66);
+        const k = 1.2;
         vb.cyl(0.13 * k, 0.14 * k, 0.07 * k, x, TOP + 0.035 * k, z, WELL_STONE); // the basin
         vb.cyl(0.11 * k, 0.11 * k, 0.02 * k, x, TOP + 0.065 * k, z, MANA_POOL);
         vb.cyl(0.028 * k, 0.04 * k, 0.18 * k, x, TOP + 0.15 * k, z, WELL_STONE); // the shaft, with a knot of carving
@@ -271,17 +270,40 @@ function decorate(vb, h, cx, cz, glow) {
         vb.ball(0.055 * k, 0.035 * k, 0.055 * k, x, TOP + 0.27 * k, z, MANA_POOL); // brimming over
         glow?.push([x, TOP + 0.08 * k, z, 0.5, 0], [x, TOP + 0.29 * k, z, 0.34, 1]);
       }
-      for (const [x, z] of spots(5, 0.3, 0.8)) vb.ball(0.03, 0.012, 0.03, x, TOP + 0.004, z, IVY_2); // a few moss patches
-      break;
-    }
-    case "moss":
-      for (const [x, z] of spots(3, 0.4, 0.65)) vb.ball(0.13, 0.015, 0.09, x, TOP + 0.005, z, 0x5aa2c8); // peaty pools
-      for (const [x, z] of spots(2, 0.45, 0.6)) for (let k = 0; k < 4; k++) vb.rbox(0.09, 0.045, 0.05, x + (k % 2) * 0.1, TOP + 0.03 + Math.floor(k / 2) * 0.045, z, k % 2 ? 0x4a3020 : 0x5a3a26, 0.012); // cut peats
-      for (const [x, z] of spots(9, 0.25, 0.85)) {
-        vb.cyl(0.006, 0.006, 0.08, x, TOP + 0.04, z, 0x6f8a3a);
-        vb.ball(0.02, 0.02, 0.02, x, TOP + 0.09, z, 0xffffff); // bog cotton
+      { // across from it, a little limestone mound with mana welling up out of it
+        const [x, z] = slot(3, 0.64);
+        vb.mound(0.17, 0.14, 0.06, x, TOP + 0.03, z, WARM);
+        vb.mound(0.15, 0.12, 0.012, x, TOP + 0.066, z, PALE);
+        vb.mound(0.09, 0.075, 0.05, x, TOP + 0.095, z, WARM);
+        vb.ball(0.055, 0.016, 0.045, x, TOP + 0.122, z, MANA_POOL);
+        glow?.push([x, TOP + 0.13, z, 0.3, 1]);
       }
       break;
+    }
+    case "quarry": { // a limestone formation (gives limestone), after hot-spring terraces and the
+      // Burren: soft stepped tiers of pale stone, each a warm cream body under a white top,
+      // a smaller formation across the tile, rounded white boulders and tufts of grass. A
+      // few big soft shapes, so it reads as one formation at a glance, not a texture.
+      const WARM = 0xd9cdb6, WHITE = 0xf3f4f5, PALE = 0xe9e6de, GRASS = 0x7fae55;
+      const tier = (x, z, rx, rz, h, base, ay) => {
+        vb.mound(rx, rz, h, x, base + h / 2, z, WARM, ay);
+        vb.mound(rx * 0.9, rz * 0.9, 0.012, x, base + h + 0.004, z, WHITE, ay); // its white top
+        return base + h + 0.01;
+      };
+      const formation = (x, z, k) => {
+        const ay = r() * Math.PI, dx = Math.cos(ay), dz = -Math.sin(ay); // each tier steps back the same way
+        let y = TOP + 0.004;
+        y = tier(x, z, 0.46 * k, 0.36 * k, 0.08, y, ay);
+        y = tier(x + dx * 0.07 * k, z + dz * 0.07 * k, 0.32 * k, 0.25 * k, 0.085, y, ay + 0.3);
+        if (k > 0.8) tier(x + dx * 0.13 * k, z + dz * 0.13 * k, 0.17, 0.14, 0.07, y, ay - 0.2);
+      };
+      const a = r() * Math.PI * 2;
+      formation(cx + Math.cos(a) * 0.24, cz + Math.sin(a) * 0.24, 1);
+      formation(cx + Math.cos(a + Math.PI) * 0.5, cz + Math.sin(a + Math.PI) * 0.5, 0.55);
+      for (const [x, z] of spots(3, 0.5, 0.72)) vb.ball(0.07 + r() * 0.03, 0.05, 0.06, x, TOP + 0.03, z, PALE, 0, r() * 3, 0); // boulders
+      for (const [x, z] of spots(6, 0.3, 0.8)) vb.cone(0.04, 0.05, x, TOP + 0.03, z, GRASS); // grass tufts
+      break;
+    }
     case "crags": {
       // Grey boulders, a few with a little crystal breaking out of them, and two big
       // clusters of amethyst points fanning up out of the rock.
@@ -575,7 +597,7 @@ function numberSign(n, dim) {
   }
   return numberTex.get(key);
 }
-const RES_HEX = { timber: "#3f6b3a", turf: "#7b5b3c", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
+const RES_HEX = { timber: "#3f6b3a", limestone: "#d8d3c7", wool: "#9cc06a", oats: "#1e8fd6", stone: "#8e4fd6", any: "#fff6e6" };
 function harbourSign(kind) {
   return signTexture((g, w, h) => {
     g.fillStyle = RES_HEX[kind];
@@ -585,7 +607,7 @@ function harbourSign(kind) {
     g.roundRect(6, 6, w - 12, h - 12, 22);
     g.fill();
     g.stroke();
-    g.fillStyle = kind === "any" || kind === "wool" ? "#2b1d33" : "#fff6e6";
+    g.fillStyle = kind === "any" || kind === "wool" || kind === "limestone" ? "#2b1d33" : "#fff6e6";
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = "bold 46px Georgia, serif";
@@ -881,7 +903,7 @@ void main() {
     buildHaar(view);
     const vb = new VB(0.55);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    const manaAt = []; // where the mana wells glow
+    const manaAt = []; // where the mana springs glow
     for (const h of view.board.hexes) {
       const c = hexToPixel(h.q, h.r);
       x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.y); z1 = Math.max(z1, c.y);
@@ -1407,7 +1429,7 @@ void main() {
       }`,
     transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
   });
-  // The mana wells' glow: a soft, slowly breathing light over each pool and fountain, and
+  // The mana springs' glow: a soft, slowly breathing light over each pool and fountain, and
   // a few motes of light drifting up out of them. Faint by day, clear at night. One point
   // cloud for the whole island, moved entirely in its shader.
   const manaMat = new THREE.ShaderMaterial({
