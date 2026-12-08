@@ -432,14 +432,14 @@ function onCorner(p, l) {
 // A blackhouse, as on Lewis and in the Hebrides: low, round-cornered dry-stone walls
 // and a rounded thatch (in the clan's colour) held down by ropes weighted with stones,
 // with a stone lum at the gable end. Smoke rises from it (see "life on the island").
-const STONE = 0xa8a294;
+const STONE = 0xc4c9cb; // limestone, a shade darker than the quarry's so the walls keep their shape
 function croftModel(owner) {
   return model("croft" + owner, (v) => {
     const col = pc(owner), ROPE = 0x7a6448, WALL_H = 0.17, TH_R = 0.145, TH_H = 0.1;
     plinth(v, owner, 0.25);
     v.rbox(0.4, WALL_H, 0.26, 0, WALL_H / 2, 0, STONE, 0.07); // dry-stone walls
     const stones = [[-0.13, 0.05], [0.0, 0.11], [0.12, 0.04], [-0.16, 0.12], [0.15, 0.12], [-0.04, 0.03]];
-    for (const [x, y] of stones) v.ball(0.03, 0.02, 0.012, x, y, 0.13, x > 0.05 ? 0xc4bead : 0x8f897c);
+    for (const [x, y] of stones) v.ball(0.03, 0.02, 0.012, x, y, 0.13, x > 0.05 ? 0xe2e6e8 : 0xa2a8ab);
     // The rounded thatch sits on the wall heads, its eaves just past the walls.
     v.cap(TH_R, 0.12, 0, WALL_H, 0, col, 0, 0, Math.PI / 2, TH_H / TH_R, 1, 1);
     v.cyl(0.005, 0.005, 0.36, 0, WALL_H + TH_H, 0, ROPE, 0, 0, Math.PI / 2); // ridge rope
@@ -450,7 +450,7 @@ function croftModel(owner) {
     v.rbox(0.07, 0.11, 0.02, -0.06, 0.055, 0.13, 0x5a3a26, 0.015); // door
     v.rbox(0.05, 0.04, 0.02, 0.09, 0.1, 0.13, 0x2b2233, 0.01); // a small deep window
     v.rbox(0.08, 0.16, 0.09, 0.17, 0.23, 0, STONE, 0.02); // the lum at the gable end
-    v.rbox(0.09, 0.02, 0.1, 0.17, 0.31, 0, 0x8f897c, 0.008);
+    v.rbox(0.09, 0.02, 0.1, 0.17, 0.31, 0, 0xa2a8ab, 0.008);
     v.rbox(0.09, 0.07, 0.07, -0.27, 0.035, -0.06, 0x4a3020, 0.01); // peat stack
   });
 }
@@ -499,7 +499,7 @@ function roadModel(owner) {
   return model("road" + owner, (v) => {
     const col = pc(owner);
     v.rbox(0.66, 0.07, 0.16, 0, 0.035, 0, col, 0.03);
-    v.rbox(0.58, 0.02, 0.06, 0, 0.075, 0, 0xe0c497, 0.01); // the beaten track
+    v.rbox(0.58, 0.02, 0.06, 0, 0.075, 0, 0xeef2f5, 0.01); // the track, paved in white limestone like the quarry's
     for (const x of [-0.24, 0, 0.24]) v.ball(0.025, 0.02, 0.025, x, 0.05, 0.07, 0x9a96a8); // stones along the drove
   });
 }
