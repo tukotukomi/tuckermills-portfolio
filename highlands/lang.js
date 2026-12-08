@@ -23,7 +23,7 @@ const STRINGS = {
     "sit": "Take a seat",
     "rules": "Rules",
     "ruleSea": "Isles & Birlinns (sea rules)",
-    "ruleKnights": "Clans & Tempest (knights rules)",
+    "ruleKnights": "Tempest's Fury (knights rules)",
     "map": "Map",
     "map.base": "The Highlands",
     "map.ulster": "Crossing to Ulster",

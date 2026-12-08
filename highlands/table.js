@@ -1004,7 +1004,6 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const hud = h("div", { class: "hud" },
       h("div", { class: "hud-top" },
         playerStrip(view, s),
-        longshipBar(view), // Tempest's track: up in the top bar, out of the board's way
         h("div", { class: "hud-top-right" },
           fsBtn,
           h("button", { class: "icon-btn", "aria-label": t("menu"), title: t("menu"), onclick: () => setUI({ sheet: ui.sheet === "menu" ? null : "menu", panel: null, leaving: false }) }, "☰"))),
@@ -1020,7 +1019,10 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         sheet && h("section", { class: "sheet" + (sheetKey === lastSheet ? " steady" : ""), role: "dialog", "aria-label": sheetTitle || headline },
           (sheetTitle || closable) && h("header", {}, h("h2", {}, sheetTitle || ""), closable && h("button", { class: "icon-btn", "aria-label": t("cancel"), onclick: closeSheet }, "✕")),
           h("div", { class: "sheet-body" }, sheet)),
-        isPlayer && cardSlot(view, me),
+        // Just above the dock: Tempest's track (in Tempest's Fury) and your progress or lore
+        // cards side by side, the cards tucked under the dock; the track goes up a line if a
+        // narrow screen can't fit both.
+        h("div", { class: "dock-top" }, longshipBar(view), isPlayer && cardSlot(view, me)),
         isPlayer && h("div", { class: "dock clan", style: clanSett(s.seats[me]) }, handTiles(view, pl), dockBtns),
         !isPlayer && role === "player" && view.winner === null && claimBox(s)),
     );
