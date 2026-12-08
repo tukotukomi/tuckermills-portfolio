@@ -756,3 +756,17 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 /* On the home page the full-screen button scrolls away with the title, leaving the top of
    the screen to your character pill. */
 .hero .corner-tools { position: absolute; }
+
+/* ----- the entry pages' backdrop: a sunset on the islands with Tempest overhead (taken
+   in game, in photo mode), under the page's own gradient, now partly see-through so the
+   scene shows. (In a game the board covers it all.) ----- */
+body {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--heather-dark) 78%, transparent), color-mix(in srgb, #3b2d47 74%, transparent) 60%, color-mix(in srgb, var(--loch) 82%, transparent)),
+    url("home-bg.jpg") center 35% / cover no-repeat fixed, #2b2236;
+}
+:root[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse at top, rgba(43, 42, 82, 0.62), rgba(22, 18, 29, 0.84) 70%),
+    url("home-bg.jpg") center 35% / cover no-repeat fixed, #16121d;
+}
