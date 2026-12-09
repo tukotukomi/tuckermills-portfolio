@@ -4,7 +4,7 @@
 // climbing), then plays a ladder up from a croft on the base: a road can't go up a height,
 // a ladder can (and only one level, joined to the builder's own roads), and a ladder
 // carries the road on, counting toward the longest route. The map needs King of the Hill.
-import { createGame, apply, topo, legalSpots, roadOk, ladderOk, shipOk, routeLength, piecesLeft } from "../engine/game.js";
+import { createGame, apply, topo, legalSpots, roadOk, ladderOk, shipOk, routeLength, piecesLeft, vp, SUMMIT_VP } from "../engine/game.js";
 import { SCENARIOS, generateBoard } from "../engine/boards.js";
 import { COST } from "../engine/data.js";
 
@@ -35,6 +35,43 @@ for (const seed of [1, 2, 3, 4, 5]) {
   const bad = (n) => n && (n < 4 || n > 10);
   for (const h of s.board.hexes) if (h.z && bad(h.n)) fail("a " + h.n + " on the volcano");
   if (s.board.fog.numbers.some(bad)) fail("the haar hides a " + s.board.fog.numbers.find(bad));
+}
+// Lava: three flows across alternate sides of the summit. No road crosses one, so no
+// road rings the top; each summit corner keeps one open side, so three crofts still fit.
+{
+  const s = createGame({ players: ["A", "B", "C", "D"], seed: 3, sea: true, koth: true, scenario: "volcano" });
+  const T = topo(s), sum = s.board.hexes.find((h) => h.z === 3), sk = sum.q + "," + sum.r;
+  const sides = T.hexEdges.get(sk), lava = s.board.lava || [];
+  if (lava.length !== 3 || !lava.every((e) => sides.includes(e))) fail("lava isn't three sides of the summit");
+  for (const v of T.hexVerts.get(sk)) if (T.vertices.get(v).edges.filter((e) => lava.includes(e)).length !== 1) fail("a summit corner without exactly one lava side");
+  s.setup = null;
+  s.turn = { n: 9, player: 0, rolled: true, todo: [], dice: null, devPlayed: false, builtShips: [], shipMoved: false };
+  const corners = T.hexVerts.get(sk);
+  s.pieces.v[corners[0]] = { owner: 0, kind: "croft" };
+  for (const e of lava) if (roadOk(s, 0, e)) fail("a road across a lava flow");
+  const open = sides.filter((e) => !lava.includes(e));
+  if (!open.some((e) => roadOk(s, 0, e))) fail("no road along an open side of the summit");
+  // Three crofts on alternate corners: none of them next to another.
+  const alt = [corners[0], corners[2], corners[4]];
+  if (alt.some((v, i) => alt.some((w, j) => i !== j && T.vertices.get(v).adj.includes(w)))) fail("alternate summit corners touch");
+  // Players and the goal: 19 for four, 13 for fewer.
+  if (s.rules.vpGoal !== 19) fail("four players play to " + s.rules.vpGoal);
+  if (createGame({ players: ["A", "B", "C"], seed: 3, sea: true, koth: true, scenario: "volcano" }).rules.vpGoal !== 13) fail("three players don't play to 13");
+}
+// First on the summit: King of the Hill, 4 VP, held for good.
+{
+  const { s } = upFrom(true);
+  const T = topo(s), sum = s.board.hexes.find((h) => h.z === 3);
+  const top = T.hexVerts.get(sum.q + "," + sum.r)[0];
+  const climb = T.vertices.get(top).edges.find((e) => T.edges.get(e).land && T.edges.get(e).climb === 1);
+  s.pieces.e[climb] = { owner: 0, kind: "ladder" }; // (a ladder up from the neck, set by hand)
+  const before = vp(s, 0);
+  const t = apply(s, 0, { type: "build", what: "croft", at: top }).state;
+  if (t.awards.summit !== 0) fail("no King of the Hill for the first on the summit");
+  const isle = (t.players[0].islands.length - s.players[0].islands.length) * t.rules.islandBonus; // (a first croft on the volcano settles its isle too)
+  if (vp(t, 0) !== before + 1 + isle + SUMMIT_VP) fail("the summit isn't worth " + SUMMIT_VP + " (" + (vp(t, 0) - before - 1 - isle) + ")");
+  const t2 = apply(t, 0, { type: "endTurn" }).state;
+  if (t2.awards.summit !== 0) fail("King of the Hill didn't hold");
 }
 // Climbs: one level at most, and the summit's corners are all at the top.
 const s0 = createGame({ players: ["A", "B"], seed: 3, sea: true, koth: true, scenario: "volcano" });

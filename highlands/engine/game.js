@@ -106,6 +106,9 @@ function stealRandom(s, from, to) {
 let EV = [];
 const ev = (e) => EV.push(e);
 
+// The first to build on Volcanic Ruin's summit (King of the Hill).
+export const SUMMIT_VP = 4;
+
 // ---------- creating a game ----------
 export function createGame({ players, seed, sea = false, knights = false, koth = false, scenario, vpGoal } = {}) {
   need(Array.isArray(players) && players.length >= 2 && players.length <= 4, "2 to 4 players");
@@ -124,7 +127,7 @@ export function createGame({ players, seed, sea = false, knights = false, koth =
       knights: !!knights,
       koth: !!koth && !!sc.koth, // King of the Hill: Ladders up the heights (only on maps that have them)
       scenario,
-      vpGoal: vpGoal || sc.vp + (knights ? 3 : 0),
+      vpGoal: vpGoal || ((sc.vpFor && sc.vpFor[players.length]) || sc.vp) + (knights ? 3 : 0), // (some maps ask more of a full table)
       islandBonus: sc.islandBonus || 0,
     },
   };
@@ -152,7 +155,7 @@ export function createGame({ players, seed, sea = false, knights = false, koth =
   s.robberActive = !knights;
   s.metro = knights ? { learning: null, trade: null, clan: null } : null;
   s.merchant = null;
-  s.awards = { road: null, army: null };
+  s.awards = { road: null, army: null, summit: null }; // summit: first to build on the volcano's top (King of the Hill)
   s.routeLens = players.map(() => 0);
   s.pieces = { v: {}, e: {}, k: {}, l: {} }; // l: Ladders up the cliffs (King of the Hill), by corner
   s.nextId = 1;
@@ -203,6 +206,7 @@ export function roadOk(s, p, e, anchor) {
   const E = topo(s).edges.get(e);
   if (!E || !E.land || s.pieces.e[e]) return false;
   if (s.rules.koth && E.climb) return false; // up a height: a Ladder, not a road
+  if (s.board.lava && s.board.lava.includes(e)) return false; // a lava flow: no road across it
   if (anchor) return E.v.includes(anchor);
   return E.v.some((v) => roadFrom(s, p, v));
 }
@@ -328,6 +332,7 @@ export function vp(s, p, { hidden = false } = {}) {
   }
   if (s.awards.road === p) v += 2;
   if (s.awards.army === p) v += 2;
+  if (s.awards.summit === p) v += SUMMIT_VP;
   v += pl.defender + pl.progressVP + pl.islands.length * s.rules.islandBonus;
   if (s.merchant && s.merchant.owner === p) v += 1;
   if (!hidden && Array.isArray(pl.dev)) v += pl.dev.filter((d) => d.k === "vp").length; // views hide other hands
@@ -456,6 +461,11 @@ function discover(s, p, e) {
 function placeCroft(s, p, v, kind) {
   s.pieces.v[v] = { owner: p, kind };
   ev({ t: "build", p, what: kind, at: v });
+  // King of the Hill: the first to build on the volcano's summit holds it for good (4 VP).
+  if (s.rules.koth && !s.setup && s.awards.summit == null && topo(s).vertices.get(v).z === 3) {
+    s.awards.summit = p;
+    ev({ t: "summit", p });
+  }
   if (s.rules.sea && !s.setup) {
     const h = topo(s).vertices.get(v).hexes.map((k) => hexOf(s, k)).find((x) => x.t !== "sea" && x.t !== "fog");
     const pl = s.players[p];
@@ -1360,6 +1370,7 @@ H.playProgress = (s, p, a) => {
 export function openEdge(s, e) {
   const pc = s.pieces.e[e];
   if (!pc || pc.kind === "ladder") return false; // ladders stay (the card trades roads and birlinns)
+  if (pc.kind === "ship" && ladderHolds(s, pc.owner, e)) return false; // and so does a birlinn a Ladder stands on
   const T = topo(s);
   return T.edges.get(e).v.some((v) => {
     const b = s.pieces.v[v], k = s.pieces.k[v];

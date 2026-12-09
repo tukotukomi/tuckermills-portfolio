@@ -20,7 +20,7 @@
 //           winning, and aims Gloom and its thieving at the leader.
 
 import {
-  apply, RuleError, legalSpots, piecesLeft, bankRate, topo, knightReach, freeTowerFor, vp, openEdge,
+  apply, RuleError, legalSpots, piecesLeft, bankRate, topo, knightReach, freeTowerFor, vp, openEdge, SUMMIT_VP,
 } from "./game.js";
 import { RES, COMM, COST, TRACKS } from "./data.js";
 import { hexKey } from "./hex.js";
@@ -94,6 +94,7 @@ function spotValue(s, p, v, L) {
     if (isle) val += L.island * s.rules.islandBonus;
   }
   if (s.rules.koth && V.z) val += V.z * L.height;
+  if (s.rules.koth && V.z === 3 && s.awards.summit == null) val += SUMMIT_VP * (L.smart ? 2 : 1.5); // first to the top: 4 VP
   return val;
 }
 

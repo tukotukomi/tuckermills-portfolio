@@ -1032,6 +1032,30 @@ void main() {
     return { x: P.x + (nx * out) / 2, z: P.y + (nz * out) / 2, lift: (foot + top) / 2, ang: Math.atan2(nz, -nx), tilt: Math.atan2(rise, out), sx: Math.hypot(rise, out) / 0.86 };
   }
 
+  // Lava flows (Volcanic Ruin): from the crater's lip out across the summit, over the side
+  // that has the flow (no road crosses it), down the cliff and a little way out onto the
+  // hex below. A run of flattened blobs in two hot colours; part of the land's one mesh.
+  function lavaFlows(vb, h, lava, lift) {
+    const c = hexToPixel(h.q, h.r), key = hexKey(h.q, h.r), r = seeded(key + "lava");
+    for (const id of lava) {
+      const [ka, kb] = id.split("|");
+      const a = cornerToPixel(ka), b = cornerToPixel(kb);
+      const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+      let dx = mx - c.x, dz = mz - c.y;
+      const d = Math.hypot(dx, dz); dx /= d; dz /= d;
+      const below = cornerHexes(ka).find((x) => x !== key && cornerHexes(kb).includes(x));
+      const low = TOP + (zOf.get(below) || 0) * HSTEP, high = TOP + lift;
+      const blob = (t, y, w, col) => {
+        const wob = Math.sin(t * 9 + r() * 6) * 0.04; // it winds a little
+        vb.ball(w, 0.022, w * 0.8, c.x + dx * t - dz * wob, y, c.y + dz * t + dx * wob, col, 0, -Math.atan2(dz, dx), 0);
+      };
+      for (let t = 0.44; t <= 0.9; t += 0.07) blob(t, high + 0.012, 0.11 - (t - 0.44) * 0.05, t % 0.14 < 0.07 ? LAVA : LAVA_HOT); // across the top
+      for (let y = high - 0.04; y > low; y -= 0.07) // down the cliff
+        vb.ball(0.07, 0.05, 0.035, c.x + dx * 0.9, y, c.y + dz * 0.9, (y * 10) % 2 < 1 ? LAVA : LAVA_HOT);
+      for (let t = 1.0; t <= 1.3; t += 0.08) blob(t, low + 0.012, 0.09 - (t - 1) * 0.12, LAVA); // pooling below
+    }
+  }
+
   // ----- building the island -----
   let builtSig = null, numbersKey = "";
   function buildLand(view, keepView = false) {
@@ -1060,6 +1084,8 @@ void main() {
       const glowsBefore = manaAt.length;
       if (h.z === 3) crater(vb, h, c.x, c.y); // the summit: the volcano's crater
       else decorate(vb, h, c.x, c.y, manaAt);
+      vb.dy = 0;
+      if (h.z === 3 && view.board.lava) lavaFlows(vb, h, view.board.lava, lift);
       for (let k = glowsBefore; k < manaAt.length; k++) manaAt[k][1] += lift;
       vb.dy = 0;
     }

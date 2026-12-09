@@ -109,12 +109,15 @@ export const SCENARIOS = {
   },
   // Two crescent isles, mirror images, curl round an old volcano in the middle of the sea.
   // The volcano rises in steps: a wide base (one level up), a neck of three hexes (two) and
-  // the summit, a gold burn in the crater (three). The outer ring of the base lies in the
+  // the summit, a gold burn in the crater (three). Three lava flows run down from the
+  // crater across alternate sides of the summit: no road crosses them, so none can ring
+  // the top, and three crofts still fit on its alternate corners. The first to build up
+  // there holds the summit (4 VP). A full table of four plays to 19. The outer ring of the base lies in the
   // haar (the only fog on the map): found, it's the base's land, one level up, or now and
   // then open water. With King of the Hill (which this map needs), only Ladders climb from
   // one level to the next. Three hexes of open water part the crescents from the volcano.
   volcano: {
-    id: "volcano", sea: true, vp: 13, islandBonus: 2, harbors: 9, robberOn12: true, koth: true, needsKoth: true, // played only with King of the Hill
+    id: "volcano", sea: true, vp: 13, vpFor: { 4: 19 }, islandBonus: 2, lava: true, harbors: 9, robberOn12: true, koth: true, needsKoth: true, // played only with King of the Hill
     rows: [
       "S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S",
       "S  S  S  S  H3 S  S  S  S  S  S  S  S  H3 S  S  S  S  S",
@@ -309,6 +312,9 @@ export function generateBoard(sc, rnd, players = 4) {
     }
   }
 
+  // Lava flows (Volcanic Ruin): across alternate sides of the summit.
+  const summit = sc.lava && hexes.find((h) => h.z === 3);
+  const lava = summit ? topo.hexEdges.get(hexKey(summit.q, summit.r)).filter((_, i) => i % 2 === 0) : null;
   const moor = hexes.find((h) => h.t === "moor");
   const twelve = sc.robberOn12 && hexes.find((h) => h.home && h.n === 12); // the raider starts on the 12
   const robberAt = moor || twelve;
@@ -318,6 +324,7 @@ export function generateBoard(sc, rnd, players = 4) {
     harbors,
     robber: robberAt ? hexKey(robberAt.q, robberAt.r) : null,
     pirate: null,
+    ...(lava ? { lava } : {}),
     // What the fog hides, dealt now and kept secret (viewFor shows only how much is left).
     fog: sc.fog ? fogStack(sc, count("F"), rnd) : null,
   };

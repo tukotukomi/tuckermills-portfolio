@@ -143,6 +143,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "cityLost": return t("ev.cityLost", { name: n(e.p) });
       case "metro": return t("ev.metro", { name: n(e.p), metro: t("metro." + e.track) });
       case "award": return e.to != null ? t("ev.award", { name: n(e.to), award: t("award." + e.award) }) : null;
+      case "summit": return t("ev.summit", { name: n(e.p) });
       case "island": return t("ev.island", { name: n(e.p) });
       case "discover": return e.terrain === "sea" ? t("ev.discoverSea", { name: n(e.p) })
         : t("ev.discover", { name: n(e.p), terrain: t("terrain." + e.terrain), n: e.n }) + (e.got ? " · +1 " + cardName(e.got) : "");
@@ -617,6 +618,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const awards = (p, i, words) => [
       view.awards.road === i && h("span", { class: "paward", title: t("award.road") }, "🛤", words && " " + t("award.road")),
       view.awards.army === i && h("span", { class: "paward", title: t("award.army") }, "✦", words && " " + t("award.army")),
+      view.awards.summit === i && h("span", { class: "paward", title: t("award.summit") }, "👑", words && " " + t("award.summit")),
       p.defender > 0 && h("span", { class: "paward", title: t("defender") }, "🛡" + (p.defender > 1 ? p.defender : ""), words && " " + t("defender")),
     ];
     // Over the hand limit (7, and 2 more for each barmkin), a 7 costs half your cards: the
@@ -1167,6 +1169,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       if (e.t === "roll") audio.roll(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ROLL_LAND / 1000); // in step with the dice on screen
       else if (e.t === "build" && !built) { built = true; audio.build(); }
       else if (e.t === "discover") setTimeout(() => audio.card(4), 200); // a bright note: land ho
+      else if (e.t === "summit") setTimeout(() => audio.card(5), 200); // the top of the volcano
       else if (e.t === "robber" || e.t === "pirate") audio.reiver();
       else if (e.t === "longships") audio.longships();
       else if (e.t === "attack") {
