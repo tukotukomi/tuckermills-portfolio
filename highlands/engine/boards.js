@@ -135,7 +135,8 @@ export const SCENARIOS = {
     },
     heights: { V: 1, N: 2, T: 3, F: 1 },     // (F: the hidden ring of the base, one up when found)
     fog: { sea: 3, crags: 2, rigs: 2, pine: 1, glen: 2, quarry: 1, gold: 1 }, // 12: three of them open water
-    numbers: { H: BIG_HOME_NUMBERS, V: [3, 9, 11], N: [4, 5, 10], T: [6], F: [2, 3, 4, 5, 8, 9, 10, 11, 12] },
+    // Round the summit, nothing worse than a 4 or a 10 (the base and the haar's ring alike).
+    numbers: { H: BIG_HOME_NUMBERS, V: [4, 9, 10], N: [4, 5, 10], T: [6], F: [4, 5, 5, 6, 8, 9, 9, 10, 10] },
   },
   // Home in the east; a far western shore across the open ocean, rich in gold.
   westerocean: {

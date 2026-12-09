@@ -28,6 +28,14 @@ for (const players of [2, 3, 4]) {
   for (const h of home) if (!set.has(key(2 * mid - (2 * h.q + h.r), h.r))) fail(`${players}p: crescents aren't mirror images`);
 }
 
+// Round the volcano, nothing worse than a 4 or a 10: the base, the neck, and whatever
+// the haar turns up there.
+for (const seed of [1, 2, 3, 4, 5]) {
+  const s = createGame({ players: ["A", "B", "C", "D"], seed, sea: true, koth: true, scenario: "volcano" });
+  const bad = (n) => n && (n < 4 || n > 10);
+  for (const h of s.board.hexes) if (h.z && bad(h.n)) fail("a " + h.n + " on the volcano");
+  if (s.board.fog.numbers.some(bad)) fail("the haar hides a " + s.board.fog.numbers.find(bad));
+}
 // Climbs: one level at most, and the summit's corners are all at the top.
 const s0 = createGame({ players: ["A", "B"], seed: 3, sea: true, koth: true, scenario: "volcano" });
 const T = topo(s0);
