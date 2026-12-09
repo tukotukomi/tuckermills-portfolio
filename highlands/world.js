@@ -1092,6 +1092,27 @@ void main() {
     }
   }
 
+  // Which side of its edge each birlinn floats on (the sea hex it leans into). At a shore
+  // there's only the water side. Out on open water a long winding line would bunch up on
+  // the hexes its edges share, like a centipede, so each birlinn takes the side fewer of
+  // the birlinns already placed at its corners lean into: the sides alternate along a
+  // line. Placed oldest first, so building a new one never moves the old.
+  function shipSides(view) {
+    const out = new Map(), lean = new Map(); // edge -> hex; hex -> [corners of birlinns leaning in]
+    const ships = Object.entries(view.pieces.e).filter(([, e]) => e.kind === "ship")
+      .sort(([a, x], [b, y]) => (x.turn || 0) - (y.turn || 0) || (a < b ? -1 : 1));
+    for (const [id] of ships) {
+      const [ka, kb] = id.split("|");
+      const seas = cornerHexes(ka).filter((x) => seaKeys.has(x) && cornerHexes(kb).includes(x));
+      if (!seas.length) continue;
+      const crowd = (h) => (lean.get(h) || []).filter((v) => v === ka || v === kb).length;
+      const pick = seas.length < 2 ? seas[0] : crowd(seas[1]) < crowd(seas[0]) ? seas[1] : seas[0];
+      out.set(id, pick);
+      lean.set(pick, [...(lean.get(pick) || []), ka, kb]);
+    }
+    return out;
+  }
+
   // ----- building the island -----
   let builtSig = null, numbersKey = "";
   function buildLand(view, keepView = false) {
@@ -2938,6 +2959,7 @@ void main() {
       const p = standAt(id);
       put("v" + id + b.kind + (b.wall ? "w" : "") + (b.metro ? "m" : ""), b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP + vertLift(id), p.y, RY, BIG);
     }
+    const shipSide = shipSides(view);
     for (const [id, e] of Object.entries(view.pieces.e)) {
       const [ka, kb] = id.split("|");
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
@@ -2946,11 +2968,11 @@ void main() {
         const ps = edgePose(id, e.kind === "ladder"); // flat at its height (an older slope Ladder, tilted)
         put("e" + id + e.kind, e.kind === "road" ? roadModel(e.owner) : ladderModel(e.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt);
       } else {
-        // Birlinns float on the sea side of their edge.
-        const seaHex = view.board.hexes.find((h) => h.t === "sea" && hexCorners(h.q, h.r).includes(ka) && hexCorners(h.q, h.r).includes(kb));
+        // Birlinns float on the sea side of their edge (out on open water, the side shipSides picked).
+        const seaHex = shipSide.get(id);
         let sx = mx, sz = mz;
         if (seaHex) {
-          const c = hexToPixel(seaHex.q, seaHex.r);
+          const c = hexToPixel(...seaHex.split(",").map(Number));
           sx += (c.x - mx) * 0.3; // clear of the cliffs, out on the water
           sz += (c.y - mz) * 0.3;
         }
