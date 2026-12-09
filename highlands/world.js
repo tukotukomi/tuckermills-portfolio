@@ -1934,6 +1934,62 @@ void main() {
     stepGloomMove();
     pose(gloomFig, 0);
   }
+  // ----- the Kraken (the pirate) -----
+  // One mesh of its own (made once), so it can move without the pieces being rebuilt.
+  // Sent elsewhere, it sinks under the waves where it is, then rises at its new hex with a
+  // little overshoot and a slosh. At rest it bobs, sways and breathes: a few numbers on one
+  // mesh's transform each frame, nothing rebuilt (the board's calm 15 fps is enough).
+  const KRAKEN_MS = 1400, KRAKEN_DEEP = 0.95;
+  let kraken = null, krakenAt = null, krakenMove = null;
+  function placeKraken(key) {
+    if (key === krakenAt) return;
+    const was = krakenAt;
+    krakenAt = key;
+    if (!key) { if (kraken) kraken.visible = false; krakenMove = null; return; }
+    if (!kraken) {
+      kraken = new THREE.Group();
+      const body = new VB(0.7).merge(krakenModel(), 0, 0, 0, 0.5, 1.5).mesh(pieceMat);
+      kraken.add(body);
+      kraken.userData.body = body;
+      scene.add(kraken);
+    }
+    kraken.visible = true;
+    const c = hexToPixel(...Object.values(splitKey(key)));
+    if (was && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      krakenMove = { fx: kraken.position.x, fz: kraken.position.z, tx: c.x, tz: c.y, t0: performance.now() };
+    } else {
+      krakenMove = null;
+      kraken.position.set(c.x, SEA_Y, c.y);
+    }
+  }
+  function stepKraken(tt) {
+    if (!kraken || !kraken.visible) return;
+    const body = kraken.userData.body;
+    let dive = 0, turn = 0;
+    if (krakenMove) {
+      const m = krakenMove, k = Math.min(1, (performance.now() - m.t0) / KRAKEN_MS);
+      if (k < 0.45) { // down it goes
+        const e = k / 0.45;
+        dive = -KRAKEN_DEEP * e * e;
+        turn = e * 0.6;
+        kraken.position.set(m.fx, SEA_Y, m.fz);
+      } else { // and up again over there, rising a touch too far before settling
+        const e = (k - 0.45) / 0.55;
+        dive = -KRAKEN_DEEP * (1 - e) * (1 - e) + Math.sin(Math.PI * e) * 0.08;
+        turn = (1 - e) * -0.6;
+        kraken.position.set(m.tx, SEA_Y, m.tz);
+      }
+      if (k >= 1) krakenMove = null;
+    }
+    // While it dives, out of the ink pass (the sea isn't in it, so the outline of what's
+    // under the water would show through); back in once it has surfaced.
+    const wantLayer = krakenMove ? GLOW_LAYER : 0;
+    if (body.userData.layer !== wantLayer) { body.layers.set(wantLayer); body.userData.layer = wantLayer; }
+    body.position.y = dive + Math.sin(tt * 1.1) * 0.025; // bobbing in the swell
+    body.rotation.set(0, turn + Math.sin(tt * 0.45) * 0.08, Math.sin(tt * 0.7) * 0.035); // a slow sway
+    body.scale.set(1, 1 + Math.sin(tt * 1.6) * 0.025, 1); // breathing
+  }
+
   // ----- Tempest (the barbarians): a lightning dragon -----
   // She comes when her track fills. If the mana wards are strong enough they blast her
   // away (tempestPass); if not, each player who must lose a tower picks one, and she flies
@@ -2784,10 +2840,7 @@ void main() {
       put("k" + id + k.level, knightModel(k.owner, k.level, k.active), p.x, TOP + vertLift(id), p.y, 0.6);
     }
     placeGloom(view.board.robber); // Gloom is drawn apart, in her mist (see "Gloom")
-    if (view.board.pirate) {
-      const c = hexToPixel(...Object.values(splitKey(view.board.pirate)));
-      vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
-    }
+    placeKraken(view.board.pirate); // the Kraken is drawn apart, so it can dive and idle (see "the Kraken")
     if (view.merchant) {
       const c = hexToPixel(...Object.values(splitKey(view.merchant.hex)));
       vb.merge(chapmanModel(view.merchant.owner), c.x - 0.38, TOP + hexLift(view.merchant.hex), c.y + 0.3, -0.3);
@@ -3066,6 +3119,7 @@ void main() {
     stepFarShip(tt);
     stepSky();
     stepGloom(tt);
+    stepKraken(tt);
     stepTempest(tt);
     stepTempestFar(tt);
     waveFlags(tt);
@@ -3112,7 +3166,7 @@ void main() {
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
     if (flight || flights.length || debris.length || farOnScreen()) dirty = true; // Tempest is about (or in view): full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
-    const busy = dirty || glide || ghost || gloomMove || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
+    const busy = dirty || glide || ghost || gloomMove || krakenMove || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
     resize();
