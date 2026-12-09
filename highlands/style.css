@@ -645,6 +645,31 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 :root[data-theme="dark"] .trade-tab.on { background: var(--panel-2); color: var(--text); }
 .stacks { display: flex; flex-wrap: wrap; gap: 8px; }
 .stack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* the home and lobby cards: left-aligned and full width, all but their titles (the trade
+   tiles' .stack, above, would otherwise centre them) */
+.card.stack { align-items: stretch; gap: 10px; text-align: left; }
+.card.stack h2 { text-align: center; }
+.card.rules > label:not(.check) { margin-bottom: -6px; }
+/* dropdowns with a description under each option (app.js richSelect) */
+.rselect { position: relative; min-width: 0; }
+.rselect-btn { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 10px 12px; border-color: #cbbfae; color: var(--ink); }
+.rselect-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rselect-caret { flex: 0 0 auto; opacity: 0.7; }
+.rselect-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; margin: 0; padding: 4px; list-style: none;
+  max-height: min(60vh, 360px); overflow-y: auto; border-radius: 10px; border: 1px solid #cbbfae; background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
+.rselect-list[hidden] { display: none; }
+.rselect-list li { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--ink); outline: none; }
+.rselect-list li small { color: var(--muted); font-size: 0.82rem; }
+.rselect-list li small.note { font-style: italic; }
+.rselect-list li.on { background: rgba(110, 74, 126, 0.14); }
+.rselect-list li:hover:not(.off), .rselect-list li:focus { background: rgba(110, 74, 126, 0.22); }
+.rselect-list li.off { opacity: 0.5; cursor: default; }
+:root[data-theme="dark"] .rselect-btn { background: #120e18; color: var(--text); border-color: #5a4a6a; }
+:root[data-theme="dark"] .rselect-list { background: #1b1524; border-color: #5a4a6a; }
+:root[data-theme="dark"] .rselect-list li { color: var(--text); }
+:root[data-theme="dark"] .rselect-list li.on { background: rgba(228, 193, 94, 0.14); }
+:root[data-theme="dark"] .rselect-list li:hover:not(.off), :root[data-theme="dark"] .rselect-list li:focus { background: rgba(228, 193, 94, 0.22); }
 .stack .tile { position: relative; width: 64px; height: 72px; padding: 0; display: grid; place-items: center; border-radius: 12px; touch-action: manipulation; }
 .stack .pile { position: relative; width: 44px; height: 44px; }
 .stack .pile .ricon { position: absolute; left: 0; top: 0; width: 44px; height: 44px;
@@ -751,7 +776,7 @@ button:active:not(:disabled) { transform: translateY(1px) scale(0.96); filter: b
 .change-btn .swap-icon { width: 15px; height: 15px; display: inline-block; }
 .change-btn .swap-icon svg { width: 100%; height: 100%; display: block; }
 /* The "you" card: your name, then the Google sign-in line under it. */
-.you-card .name-field { align-items: center; gap: 6px; }
+.you-card .name-field { align-items: stretch; gap: 6px; }
 .you-card .account-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   border-top: 1px solid rgba(214, 178, 84, 0.25); padding-top: 10px; margin-top: 2px; }
 .you-card .account-row .hint { margin: 0; flex: 1 1 200px; text-align: left; }
@@ -782,6 +807,7 @@ body {
   font: 600 1.05rem/1 Georgia, "Iowan Old Style", serif; letter-spacing: 0.03em; color: var(--limewash);
   opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
 .hero-sticky.stuck { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
+html { overflow-x: clip; } /* (50vw counts a desktop scrollbar: clip the few pixels it runs over, keeping the sticky bar sticky) */
 .hero-sticky.stuck .mini-title { opacity: 1; background: #2b1d33; color: #f1e9da; border-bottom: 1px solid rgba(214, 178, 84, 0.35);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
 :root[data-theme="dark"] .hero-sticky.stuck .mini-title { background: var(--panel); color: var(--gold); }

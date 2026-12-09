@@ -473,22 +473,83 @@ function rulesBox(s) {
   const box = (key, label) => h("label", { class: "check" },
     h("input", { type: "checkbox", checked: r[key], disabled: !isHost, onchange: (e) => set({ [key]: e.target.checked }) }), label);
   const maps = r.sea ? ["ulster", "innsegall", "westerocean", "haar", "minch", "volcano"] : ["base"];
-  return h("section", { class: "card stack" },
+  const desc = (key) => (t(key) === key ? null : t(key)); // a description line, where there is one
+  return h("section", { class: "card stack rules" },
     h("h2", {}, t("rules")),
     box("sea", t("ruleSea")),
     box("knights", t("ruleKnights")),
     r.sea && box("koth", t("ruleKoth")), // King of the Hill: opens Volcanic Ruin (greyed out without it)
-    h("label", { for: "map" }, t("map")),
-    h("select", { id: "map", disabled: !isHost || maps.length < 2, onchange: (e) => set({ scenario: e.target.value }) },
-      maps.map((m) => {
-        const locked = SCENARIOS[m] && SCENARIOS[m].needsKoth && !r.koth;
-        return h("option", { value: m, selected: m === r.scenario, disabled: locked }, t("map." + m) + (locked ? " · " + t("needsKoth") : ""));
+    h("label", { id: "map-label" }, t("map")),
+    richSelect({
+      id: "map", labelledBy: "map-label", value: r.scenario, disabled: !isHost || maps.length < 2, onchange: (v) => set({ scenario: v }),
+      options: maps.map((m) => ({
+        value: m, label: t("map." + m), desc: desc("mapDesc." + m),
+        disabled: !!(SCENARIOS[m] && SCENARIOS[m].needsKoth && !r.koth), note: SCENARIOS[m] && SCENARIOS[m].needsKoth && !r.koth ? t("needsKoth") : null,
       })),
-    h("label", { for: "bots" }, t("botLevel")),
-    h("select", { id: "bots", disabled: !isHost, onchange: (e) => set({ bots: e.target.value }) },
-      ["easy", "medium", "hard"].map((l) => h("option", { value: l, selected: l === (r.bots || "easy") }, t("bots." + l)))),
+    }),
+    h("label", { id: "bots-label" }, t("botLevel")),
+    richSelect({
+      id: "bots", labelledBy: "bots-label", value: r.bots || "easy", disabled: !isHost, onchange: (v) => set({ bots: v }),
+      options: ["easy", "medium", "hard"].map((l) => ({ value: l, label: t("bots." + l), desc: t("botsDesc." + l) })),
+    }),
   );
 }
+
+// A dropdown whose options each carry a line of description under their name (a native
+// <select> can't). Plain DOM, nothing running while it's shut: a button showing the
+// choice, and a list that opens under it. Taps, clicks and keys (arrows, Enter, Escape);
+// screen readers hear a listbox. The lobby redraws whenever anyone does anything, so
+// which one is open is kept in richOpen and reopened after a redraw.
+let richOpen = null;
+function richSelect({ id, value, options, disabled, onchange, labelledBy }) {
+  const cur = options.find((o) => o.value === value) || options[0];
+  const wrap = h("div", { class: "rselect" });
+  const btn = h("button", { type: "button", id, class: "rselect-btn", disabled: !!disabled, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-labelledby": labelledBy ? labelledBy + " " + id : null },
+    h("span", { class: "rselect-label" }, cur ? cur.label : ""), h("span", { class: "rselect-caret", "aria-hidden": "true" }, "▾"));
+  const items = options.map((o) => h("li", {
+    role: "option", class: (o.value === value ? "on " : "") + (o.disabled ? "off" : ""), tabindex: o.disabled ? null : "-1",
+    "aria-selected": o.value === value ? "true" : "false", "aria-disabled": o.disabled ? "true" : null,
+    onclick: () => { if (!o.disabled) choose(o); },
+  }, h("span", { class: "rselect-name" }, o.label), o.desc && h("small", {}, o.desc), o.note && h("small", { class: "note" }, o.note)));
+  const list = h("ul", { class: "rselect-list", role: "listbox", "aria-labelledby": labelledBy || null, hidden: true }, items);
+  const open = (focus = true) => {
+    for (const other of document.querySelectorAll(".rselect-list")) if (other !== list) other.hidden = true;
+    list.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    richOpen = id;
+    if (focus) (items[options.indexOf(cur)] && !cur.disabled ? items[options.indexOf(cur)] : items.find((li) => !li.classList.contains("off")))?.focus();
+  };
+  const close = (refocus = true) => {
+    list.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    if (richOpen === id) richOpen = null;
+    if (refocus) btn.focus();
+  };
+  const choose = (o) => { close(); if (o.value !== value) onchange(o.value); };
+  btn.addEventListener("click", () => (list.hidden ? open() : close()));
+  btn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(); } });
+  list.addEventListener("keydown", (e) => {
+    const live = items.filter((li) => !li.classList.contains("off"));
+    const at = live.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      live[(at + (e.key === "ArrowDown" ? 1 : -1) + live.length) % live.length]?.focus();
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      document.activeElement.click();
+    } else if (e.key === "Escape" || e.key === "Tab") close(e.key === "Escape");
+  });
+  wrap.append(btn, list);
+  if (richOpen === id && !disabled) queueMicrotask(() => open(false)); // still open across a redraw
+  return wrap;
+}
+// A tap anywhere else shuts an open dropdown.
+document.addEventListener("pointerdown", (e) => {
+  if (!richOpen || e.target.closest(".rselect")) return;
+  for (const l of document.querySelectorAll(".rselect-list")) l.hidden = true;
+  for (const b of document.querySelectorAll(".rselect-btn")) b.setAttribute("aria-expanded", "false");
+  richOpen = null;
+});
 
 function lobby(s) {
   const isHost = s.you >= 0 && s.you === s.host;
