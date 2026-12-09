@@ -36,9 +36,9 @@ function check(s, where) {
   // King of the Hill: a climb takes a ladder and nothing else; a ladder is on a climb, or
   // up a cliff face over its owner's birlinn (pieces.l).
   const T = topo(s);
-  for (const [e, l] of Object.entries(s.pieces.l || {})) {
-    const pc = s.pieces.e[e];
-    if (!s.rules.koth || !pc || pc.kind !== "ship" || pc.owner !== l.owner) fail("a cliff Ladder without its birlinn " + e);
+  for (const [v, l] of Object.entries(s.pieces.l || {})) { // up the cliff at a corner, by its owner's birlinn
+    const ok = s.rules.koth && T.vertices.get(v).z >= 1 && T.vertices.get(v).edges.some((e) => s.pieces.e[e] && s.pieces.e[e].kind === "ship" && s.pieces.e[e].owner === l.owner);
+    if (!ok) fail("a cliff Ladder without its birlinn " + v);
   }
   s.players.forEach((_, i) => {
     const n = Object.values(s.pieces.e).filter((x) => x.owner === i && x.kind === "ladder").length + Object.values(s.pieces.l || {}).filter((x) => x.owner === i).length;

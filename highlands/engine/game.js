@@ -154,7 +154,7 @@ export function createGame({ players, seed, sea = false, knights = false, koth =
   s.merchant = null;
   s.awards = { road: null, army: null };
   s.routeLens = players.map(() => 0);
-  s.pieces = { v: {}, e: {}, k: {}, l: {} }; // l: Ladders on cliff faces (King of the Hill), by the birlinn's edge
+  s.pieces = { v: {}, e: {}, k: {}, l: {} }; // l: Ladders up the cliffs (King of the Hill), by corner
   s.nextId = 1;
   const n = players.length;
   const first = randInt(s, n);
@@ -180,11 +180,13 @@ export function waitingOn(s) {
 
 // ---------- spot checks (also used by the UI and bots) ----------
 function ownEdgeAt(s, p, v, kind) {
+  const up = s.pieces.l && s.pieces.l[v]; // a Ladder up the cliff at this corner lands you here
+  if (up && up.owner === p && (!kind || kind === "road")) return true;
   return topo(s).vertices.get(v).edges.some((x) => {
     const pc = s.pieces.e[x];
     if (pc && pc.owner === p && (!kind || pc.kind === kind || (kind === "road" && pc.kind === "ladder"))) return true; // a ladder carries a road on
-    const up = s.pieces.l && s.pieces.l[x]; // a Ladder up a cliff face lands you at both its corners
-    return !!(up && up.owner === p && (!kind || kind === "road"));
+    const old = s.pieces.l && s.pieces.l[x]; // (an older Ladder on a cliff face lands you at both its corners)
+    return !!(old && old.owner === p && (!kind || kind === "road"));
   });
 }
 // Can a p road (or ship) chain continue through corner v?
@@ -205,25 +207,32 @@ export function roadOk(s, p, e, anchor) {
   return E.v.some((v) => connects(s, p, v, "road"));
 }
 // King of the Hill: a Ladder goes from one height to the next, joined to your roads
-// (taking that edge), or straight up a cliff face from your birlinn moored under it (no
-// croft needed). A cliff-face Ladder takes no hex side: it stands on the vertical face,
-// above the birlinn's edge (pieces.l), so birlinns still pass along that shore.
-export function ladderOk(s, p, e) {
+// (taking that edge), or straight up the cliff at a corner from your birlinn there (no
+// croft needed). A cliff Ladder belongs to the corner (pieces.l, by corner id): it stands
+// up the hex's vertical corner, from the water to the top, and takes no hex side.
+export function ladderOk(s, p, at) {
   if (!s.rules.koth) return false;
-  if (cliffLadderOk(s, p, e)) return true;
+  if (!String(at).includes("|")) return cliffLadderOk(s, p, at);
+  const e = at;
   const T = topo(s), E = T.edges.get(e);
   if (!E || !E.land || E.climb !== 1 || s.pieces.e[e]) return false;
   return E.v.some((v) => connects(s, p, v, "road"));
 }
-// The face of a raised hex over the water, with your birlinn moored at its foot.
-export function cliffLadderOk(s, p, e) {
-  if (!s.rules.koth || (s.pieces.l && s.pieces.l[e])) return false;
-  const T = topo(s), E = T.edges.get(e);
-  if (!E || !E.land || !E.sea || E.hexes.length < 2) return false;
-  const pc = s.pieces.e[e];
-  if (!pc || pc.owner !== p || pc.kind !== "ship") return false;
-  return E.hexes.some((k) => { const h = T.hexMap.get(k); return h.t !== "sea" && h.t !== "fog" && h.z >= 1; });
+// A raised corner over the water (a shore of the volcano's base), with your birlinn at it.
+export function cliffLadderOk(s, p, v) {
+  if (!s.rules.koth || (s.pieces.l && s.pieces.l[v])) return false;
+  const T = topo(s), V = T.vertices.get(v);
+  if (!V || !V.land || V.z < 1 || !V.hexes.some((k) => T.hexMap.get(k).t === "sea")) return false;
+  const b = s.pieces.v[v];
+  if (b && b.owner !== p) return false;
+  return V.edges.some((x) => { const pc = s.pieces.e[x]; return pc && pc.owner === p && pc.kind === "ship"; });
 }
+// A birlinn of p's at a corner with p's Ladder (or under an older cliff-face Ladder) is held fast.
+const ladderHolds = (s, p, e) => {
+  const L = s.pieces.l || {};
+  if (L[e]) return true;
+  return e.split("|").some((v) => L[v] && L[v].owner === p);
+};
 // King of the Hill: up on a raised hex you stand only by road or Ladder (a birlinn
 // below the cliff isn't enough: it needs a Ladder first).
 const upHigh = (s, v) => s.rules.koth && topo(s).vertices.get(v).z >= 1;
@@ -270,7 +279,7 @@ export function legalSpots(s, p, what) {
   switch (what) {
     case "road": return [...T.edges.keys()].filter((e) => roadOk(s, p, e, setupV));
     case "ship": return [...T.edges.keys()].filter((e) => shipOk(s, p, e, setupV));
-    case "ladder": return s.setup ? [] : [...T.edges.keys()].filter((e) => ladderOk(s, p, e));
+    case "ladder": return s.setup ? [] : [...[...T.edges.keys()].filter((e) => ladderOk(s, p, e)), ...[...T.vertices.keys()].filter((v) => cliffLadderOk(s, p, v))];
     case "croft": return [...T.vertices.keys()].filter((v) => croftOk(s, p, v, !!s.setup));
     case "tower": return Object.keys(s.pieces.v).filter((v) => towerOk(s, p, v));
     case "wall": return Object.keys(s.pieces.v).filter((v) => wallOk(s, p, v));
@@ -772,7 +781,7 @@ H.build = (s, p, { what, at }) => {
       need(left.ladder > 0, "No ladders left");
       need(ladderOk(s, p, at), "A ladder goes up a height, from your road or birlinn");
       pay(s, p, COST.ladder);
-      if (cliffLadderOk(s, p, at)) { // up the cliff from the birlinn: on the face, not the hex side
+      if (!String(at).includes("|")) { // up the cliff from the birlinn, at the corner
         s.pieces.l = s.pieces.l || {};
         s.pieces.l[at] = { owner: p, turn: s.turn ? s.turn.n : 0 };
         return ev({ t: "build", p, what: "ladder", at });
@@ -951,7 +960,7 @@ H.moveShip = (s, p, { from, to }) => {
   const pc = s.pieces.e[from];
   need(pc && pc.owner === p && pc.kind === "ship", "That's not your birlinn");
   need(!s.turn.builtShips.includes(from), "It was built this turn");
-  need(!(s.pieces.l && s.pieces.l[from]), "A Ladder holds it to the cliff");
+  need(!ladderHolds(s, p, from), "A Ladder holds it to the cliff");
   const T = topo(s);
   need(!pirateNext(s, T.edges.get(from)), "The Kraken holds it fast");
   const open = T.edges.get(from).v.some((v) => {

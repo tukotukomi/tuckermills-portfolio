@@ -191,7 +191,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   // piece, and only the button builds it (no accidental placements).
   function placePick(kind, ids, optionsFor, label, free = false) {
     return pick(kind, ids, (id) => {
-      if (world) world.focusSpot((kind === "vertex" ? "v:" : "e:") + id);
+      if (world) world.focusSpot(kind === "mixed" ? id : (kind === "vertex" ? "v:" : "e:") + id); // (mixed: ids carry v: or e:)
       setUI({ place: { id, options: optionsFor(id), free } });
     }, label, { buildPick: true });
   }
@@ -313,13 +313,14 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const pl = view.players[me], left = piecesLeft(view, me);
     const opts = [["road", "edge"], ["croft", "vertex"], ["tower", "vertex"]];
     if (view.rules.sea) opts.splice(1, 0, ["ship", "edge"]);
-    if (view.rules.koth) opts.splice(1, 0, ["ladder", "edge"]); // King of the Hill: up the heights
+    if (view.rules.koth) opts.splice(1, 0, ["ladder", "mixed"]); // King of the Hill: up the heights (edges) and up the cliffs (corners)
     if (view.rules.knights) opts.push(["wall", "vertex"], ["knight", "vertex"]);
     return opts.map(([what, kind]) => {
-      const spots = legalSpots(view, me, what);
+      let spots = legalSpots(view, me, what);
+      if (kind === "mixed") spots = spots.map((x) => (x.includes("|") ? "e:" : "v:") + x); // a Ladder: up a slope (edge) or a cliff (corner)
       const piecesOk = what === "knight" ? Object.values(view.pieces.k).filter((k) => k.owner === me && k.level === 1).length < LIMITS.knightPerLevel : left[what] > 0;
       const ok = canAfford(pl, COST[what]) && spots.length && piecesOk;
-      return h("button", { class: "build", disabled: !ok, onclick: () => setUI({ sheet: null, mode: placePick(kind, spots, (at) => [{ what, at }], t("piece." + what)) }) },
+      return h("button", { class: "build", disabled: !ok, onclick: () => setUI({ sheet: null, mode: placePick(kind, spots, (at) => [{ what, at: kind === "mixed" ? at.slice(2) : at }], t("piece." + what)) }) },
         h("span", {}, t("piece." + what)), chips(COST[what]));
     });
   }
@@ -363,7 +364,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     return Object.keys(view.pieces.e).filter((e) => {
       const pc = view.pieces.e[e];
       if (pc.owner !== me || pc.kind !== "ship" || view.turn.builtShips.includes(e)) return false;
-      if (view.pieces.l && view.pieces.l[e]) return false; // a Ladder holds it to the cliff
+      const L = view.pieces.l || {};
+      if (L[e] || e.split("|").some((v) => L[v] && L[v].owner === me)) return false; // a Ladder holds it to the cliff
       if (view.board.pirate && T.edges.get(e).hexes.includes(view.board.pirate)) return false;
       return T.edges.get(e).v.some((v) => {
         const b = view.pieces.v[v];
@@ -818,7 +820,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       for (const [v, k] of Object.entries(view.pieces.k)) if (k.owner === me) add("v:" + v, { what: "knightMenu", at: v });
     }
     if (left.road > 0 && can(COST.road)) for (const e of legalSpots(view, me, "road")) add("e:" + e, { what: "road", at: e });
-    if (view.rules.koth && left.ladder > 0 && can(COST.ladder)) for (const e of legalSpots(view, me, "ladder")) add("e:" + e, { what: "ladder", at: e });
+    if (view.rules.koth && left.ladder > 0 && can(COST.ladder)) for (const x of legalSpots(view, me, "ladder")) add((x.includes("|") ? "e:" : "v:") + x, { what: "ladder", at: x });
     if (view.rules.sea) {
       if (left.ship > 0 && can(COST.ship)) for (const e of legalSpots(view, me, "ship")) add("e:" + e, { what: "ship", at: e });
       for (const e of movableShips(view, me)) add("e:" + e, { what: "sail", at: e });

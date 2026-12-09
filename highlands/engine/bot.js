@@ -195,11 +195,12 @@ function plan(s, p, L) {
     const score = val - d * L.decay;
     if (!best || score > best.score) best = { v, d, val, score };
   }
-  if (!best) return { net, target: null, onPath: () => false };
+  if (!best) return { net, target: null, onPath: () => false }; // (nowhere to go)
   const dT = search([best.v]);
   let near = Infinity;
   for (const v of net) near = Math.min(near, dT.has(v) ? dT.get(v) : Infinity);
   const onPath = (e) => {
+    if (!e.includes("|")) return false; // (a corner: a Ladder up the cliff, weighed on its own)
     const [a, b] = T.edges.get(e).v;
     return Math.min(dT.has(a) ? dT.get(a) : Infinity, dT.has(b) ? dT.get(b) : Infinity) < near;
   };
@@ -426,17 +427,17 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
   // open land above worth a croft.
   if (s.rules.koth && left.ladder > 0 && has(pl, COST.ladder) && !keepFor(COST.ladder)) {
     const T = topo(s);
-    for (const e of legalSpots(s, p, "ladder")) {
-      if (!s.pieces.e[e]) continue; // (a climb between heights: done above)
-      const best = Math.max(...T.edges.get(e).v.map((v) => {
-        const V = T.vertices.get(v);
-        return !s.pieces.v[v] && !V.adj.some((w) => s.pieces.v[w]) ? spotValue(s, p, v, L) : 0;
-      }));
-      if (best > 0) c.push([L.route + best, { type: "build", what: "ladder", at: e }]);
+    for (const v of legalSpots(s, p, "ladder")) {
+      if (v.includes("|")) continue; // (a climb between heights: done above)
+      const V = T.vertices.get(v); // worth a croft here, or one step inland?
+      const open = (w) => !s.pieces.v[w] && !T.vertices.get(w).adj.some((x) => s.pieces.v[x]);
+      const best = Math.max(open(v) ? spotValue(s, p, v, L) : 0, ...V.adj.filter(open).map((w) => spotValue(s, p, w, L) - 1));
+      if (best > 0) c.push([L.route + best, { type: "build", what: "ladder", at: v }]);
     }
   }
   if (SEA && !s.turn.shipMoved && rnd() < 0.3) {
-    const ships = Object.keys(s.pieces.e).filter((e) => s.pieces.e[e].owner === p && s.pieces.e[e].kind === "ship" && !(s.pieces.l && s.pieces.l[e]));
+    const held = (e) => { const Lm = s.pieces.l || {}; return Lm[e] || e.split("|").some((v) => Lm[v] && Lm[v].owner === p); };
+    const ships = Object.keys(s.pieces.e).filter((e) => s.pieces.e[e].owner === p && s.pieces.e[e].kind === "ship" && !held(e));
     const targets = legalSpots(s, p, "ship");
     const toward = pn ? targets.filter(pn.onPath) : [];
     if (ships.length && targets.length) c.push([toward.length ? 3 : 1, { type: "moveShip", from: pick(rnd, ships), to: pick(rnd, toward.length ? toward : targets) }]);

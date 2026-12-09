@@ -1017,6 +1017,21 @@ void main() {
     return { x: px + (nx * out) / 2, z: pz + (nz * out) / 2, lift: (foot + top) / 2, ang: Math.atan2(nz, -nx), tilt: Math.atan2(rise, out), sx: Math.hypot(rise, out) / 0.86 };
   }
 
+  // A Ladder up the cliff at a corner (King of the Hill, pieces.l by corner id): it runs up
+  // the hex's vertical corner itself, from the water at its foot (by the birlinn) to the
+  // cliff top, its face turned out to sea.
+  function cornerPose(v) {
+    const P = cornerToPixel(v), lift = vertLift(v);
+    const seas = cornerHexes(v).filter((x) => seaKeys.has(x)).map((x) => hexToPixel(...x.split(",").map(Number)));
+    let nx = 0, nz = 1;
+    if (seas.length) {
+      nx = seas.reduce((t, c) => t + c.x, 0) / seas.length - P.x; nz = seas.reduce((t, c) => t + c.y, 0) / seas.length - P.y;
+      const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d;
+    }
+    const out = 0.16, foot = SEA_Y + 0.06 - TOP, top = lift + 0.02, rise = top - foot;
+    return { x: P.x + (nx * out) / 2, z: P.y + (nz * out) / 2, lift: (foot + top) / 2, ang: Math.atan2(nz, -nx), tilt: Math.atan2(rise, out), sx: Math.hypot(rise, out) / 0.86 };
+  }
+
   // ----- building the island -----
   let builtSig = null, numbersKey = "";
   function buildLand(view, keepView = false) {
@@ -2760,8 +2775,8 @@ void main() {
         put("e" + id + "ship", shipModel(e.owner), sx, SEA_Y, sz, ang);
       }
     }
-    for (const [id, l] of Object.entries(view.pieces.l || {})) { // Ladders up the cliff faces, over their birlinns
-      const ps = cliffPose(id);
+    for (const [id, l] of Object.entries(view.pieces.l || {})) { // Ladders up the cliffs: at corners (older ones on faces)
+      const ps = id.includes("|") ? cliffPose(id) : cornerPose(id);
       put("l" + id, ladderModel(l.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt, ps.sx);
     }
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
@@ -3190,8 +3205,7 @@ void main() {
       const c = hexToPixel(...Object.values(splitKey(pv.at)));
       vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
     } else if (pv.what === "ladder") {
-      const onShip = view.pieces.e[pv.at] && view.pieces.e[pv.at].kind === "ship"; // up the cliff from a birlinn
-      const ps = onShip ? cliffPose(pv.at) : edgePose(pv.at);
+      const ps = pv.at.includes("|") ? edgePose(pv.at) : cornerPose(pv.at); // up a slope, or up the cliff at a corner
       vb.add(ladderModel(pv.owner).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt, ps.sx || 1, 1, 1);
     } else if (pv.what === "road" || pv.what === "ship") {
       const [ka, kb] = pv.at.split("|");
