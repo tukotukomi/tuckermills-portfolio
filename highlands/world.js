@@ -3110,13 +3110,13 @@ void main() {
     drag = { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.shiftKey || e.ctrlKey };
     lastPinch = null;
   });
-  // Inverted camera controls (the in-game menu; kept on this device): flip left-right
-  // and/or up-down dragging, the two-finger twist and tilt with them, for whoever finds
-  // the board moving the other way more natural.
+  // Inverted camera controls (the in-game menu; kept on this device), for whoever finds the
+  // board moving the other way more natural: x flips left-right dragging, y up-down
+  // dragging and the two-finger tilt, rot the two-finger twist (turning the board round).
   const INVERT_KEY = "highlands.cameraInvert";
-  let invert = { x: false, y: false };
-  try { invert = { x: false, y: false, ...JSON.parse(localStorage.getItem(INVERT_KEY) || "{}") }; } catch {}
-  const sx = () => (invert.x ? -1 : 1), sy = () => (invert.y ? -1 : 1);
+  let invert = { x: false, y: false, rot: false };
+  try { invert = { x: false, y: false, rot: false, ...JSON.parse(localStorage.getItem(INVERT_KEY) || "{}") }; } catch {}
+  const sx = () => (invert.x ? -1 : 1), sy = () => (invert.y ? -1 : 1), sr = () => (invert.rot ? -1 : 1);
   canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) {
       if (e.pointerType === "mouse") setHover(hitAt(e.clientX, e.clientY));
@@ -3129,7 +3129,7 @@ void main() {
       const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
       if (lastPinch) {
         cam.dist *= lastPinch.d / d;
-        cam.yaw -= (ang - lastPinch.ang) * sx();
+        cam.yaw -= (ang - lastPinch.ang) * sr();
         cam.tilt += (my - lastPinch.my) * 0.006 * sy();
         moveCamera();
       }

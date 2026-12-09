@@ -769,7 +769,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         const inv = world.getInvert();
         return h("div", { class: "row", role: "group", "aria-label": t("camera") },
           h("span", {}, t("camera") + ":"),
-          [["x", "camera.invertX"], ["y", "camera.invertY"]].map(([axis, key]) => h("button", {
+          [["x", "camera.invertX"], ["y", "camera.invertY"], ["rot", "camera.invertRot"]].map(([axis, key]) => h("button", {
             class: "small" + (inv[axis] ? " on" : ""), "aria-pressed": String(!!inv[axis]),
             onclick: () => { world.setInvert({ [axis]: !inv[axis] }); draw(); },
           }, t(key))));
