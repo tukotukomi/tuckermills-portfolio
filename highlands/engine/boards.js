@@ -4,6 +4,8 @@
 // rows of tokens in "odd-r" offset layout (odd rows sit half a hex to the right):
 //   S = sea, H = land on the home island (setup happens here), O = outlying isle,
 //   F = fog (hidden until someone sails or builds up to it), - = no hex.
+// Any other letter is a region of its own, dealt from `regions[letter]` with numbers from
+// `numbers[letter]`, and raised to `heights[letter]` levels (Volcanic Ruin's volcano).
 // A digit after a letter (H3, O4, ...) is the fewest players that hex is there for:
 // maps grow with the table. Two players get the smallest; four, the whole map.
 // Terrain, numbers, harbours and the fog's stack are trimmed evenly to fit.
@@ -20,6 +22,8 @@ const STD_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
 const FOG_STACK = { sea: 2, gold: 2, rigs: 2, quarry: 2, crags: 2, glen: 1, pine: 1 };
 const FOG_NUMBERS = [3, 4, 5, 6, 8, 9, 10, 11, 11, 12];
 const FOG_HOME_NUMBERS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 12];
+// For the bigger home islands (up to 26 hexes): the standard numbers and one more of most.
+const BIG_HOME_NUMBERS = [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12];
 const STD_HARBORS = ["any", "any", "any", "any", "timber", "limestone", "chicken", "oats", "stone"];
 
 export const SCENARIOS = {
@@ -63,25 +67,28 @@ export const SCENARIOS = {
   },
   // The haar (a cold sea fog) lies between two home islands: sail into it to find out
   // what's there. Laid out as the standard fog-islands game; 12 points, no island bonus.
+  // Each home island is three rows deep, so most corners touch three hexes.
   // A row of open sea parts the fog from each home island: it's reached by ship, never by
   // road (a bold player can sail straight into it on their first turn: tests/fog-gap.js).
   haar: {
     id: "haar", sea: true, vp: 12, harbors: 9, robberOn12: true,
     rows: [
-      "S  S  S  S  S  S  S  S  S",
-      "S  H4 H  H  H3 H4 S  S  S",
-      "S  H  H  H  H  S  S  S  S",
-      "S  S  S  S  S  S  S  S  S",
-      "S  S  F  F  F  F  F3 F  S",
-      "S  S  F  F  F  F  F3 F  S",
-      "S  S  S  S  S  S  S  S  S",
-      "S  S  S  H  H  H  H3 S  S",
-      "S  S  H3 H  H  H4 S  S  S",
-      "S  S  S  S  S  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S  S",
+      "S  S  H4 H  H  H3 S  S  S  S",
+      "S  H  H  H  H  H4 S  S  S  S",
+      "S  S  H3 H  H  H  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S  S",
+      "S  S  F  F  F  F  F3 F  S  S",
+      "S  S  F  F  F  F  F3 F  S  S",
+      "S  S  S  S  S  S  S  S  S  S",
+      "S  S  S  H  H  H  H3 S  S  S",
+      "S  S  H  H  H  H  H4 S  S  S",
+      "S  S  S  H3 H  H  H4 S  S  S",
+      "S  S  S  S  S  S  S  S  S  S",
     ],
-    home: { rigs: 3, quarry: 3, crags: 3, glen: 4, pine: 4 },
+    home: { rigs: 5, quarry: 5, crags: 5, glen: 6, pine: 5 },
     fog: FOG_STACK,
-    numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
+    numbers: { H: BIG_HOME_NUMBERS, F: FOG_NUMBERS },
   },
   // The Minch in mist: one home shore in the east, fog over the western isles, open sea
   // between (the fog is reached by ship, never by road: tests/fog-gap.js).
@@ -99,6 +106,36 @@ export const SCENARIOS = {
     home: { rigs: 3, quarry: 3, crags: 3, glen: 4, pine: 4 },
     fog: FOG_STACK,
     numbers: { H: FOG_HOME_NUMBERS, F: FOG_NUMBERS },
+  },
+  // Two crescent isles, mirror images, curl round an old volcano in the middle of the sea.
+  // The volcano rises in steps: a wide base (one level up), a neck of three hexes (two) and
+  // the summit, a gold burn in the crater (three). The outer ring of the base lies in the
+  // haar (the only fog on the map): found, it's the base's land, one level up, or now and
+  // then open water. With King of the Hill (which this map needs), only Ladders climb from
+  // one level to the next. Three hexes of open water part the crescents from the volcano.
+  volcano: {
+    id: "volcano", sea: true, vp: 13, islandBonus: 2, harbors: 9, robberOn12: true, koth: true, needsKoth: true, // played only with King of the Hill
+    rows: [
+      "S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S",
+      "S  S  S  S  H3 S  S  S  S  S  S  S  S  H3 S  S  S  S  S",
+      "S  S  S  H4 H  S  S  S  F  F  F  S  S  S  H  H4 S  S  S",
+      "S  S  H  H  S  S  S  F  V  N  F  S  S  S  H  H  S  S  S",
+      "S  H  H  H  S  S  S  F  N  T  V  F  S  S  S  H  H  H  S",
+      "S  S  H  H  S  S  S  F  V  N  F  S  S  S  H  H  S  S  S",
+      "S  S  S  H4 H  S  S  S  F  F  F  S  S  S  H  H4 S  S  S",
+      "S  S  S  S  H3 S  S  S  S  S  S  S  S  H3 S  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S",
+    ],
+    home: { pine: 6, glen: 6, rigs: 5, quarry: 5, crags: 4 },
+    // Dealt top down, so the base's numbers keep their 6s and 8s off the summit's 6.
+    regions: {
+      T: { gold: 1 },                        // the summit
+      N: { crags: 1, quarry: 1, gold: 1 },   // the neck
+      V: { crags: 1, rigs: 1, pine: 1 },     // the base, where it shows above the haar
+    },
+    heights: { V: 1, N: 2, T: 3, F: 1 },     // (F: the hidden ring of the base, one up when found)
+    fog: { sea: 3, crags: 2, rigs: 2, pine: 1, glen: 2, quarry: 1, gold: 1 }, // 12: three of them open water
+    numbers: { H: BIG_HOME_NUMBERS, V: [3, 9, 11], N: [4, 5, 10], T: [6], F: [2, 3, 4, 5, 8, 9, 10, 11, 12] },
   },
   // Home in the east; a far western shore across the open ocean, rich in gold.
   westerocean: {
@@ -189,19 +226,26 @@ export function generateBoard(sc, rnd, players = 4) {
   const cells = cellsFor(sc, players);
   const count = (tok) => cells.filter((c) => c.tok === tok).length;
   const pools = { H: shuffleWith(rnd, expand(trimPool(sc.home, count("H")))), O: shuffleWith(rnd, expand(trimPool(sc.outer, count("O")))) };
+  const regions = Object.keys(sc.regions || {});
+  for (const k of regions) pools[k] = shuffleWith(rnd, expand(trimPool(sc.regions[k], count(k))));
   const used = { H: 0, O: 0 };
   const hexes = cells.map(({ q, r, tok }) => {
     if (tok === "S") return { q, r, t: "sea" };
-    if (tok === "F") return { q, r, t: "fog" };
+    if (tok === "F") return sc.heights && sc.heights.F ? { q, r, t: "fog", z: sc.heights.F } : { q, r, t: "fog" };
     const pool = pools[tok];
-    return { q, r, t: pool[used[tok]++ % pool.length], home: tok === "H" };
+    used[tok] = used[tok] || 0;
+    const h = { q, r, t: pool[used[tok]++ % pool.length], home: tok === "H" };
+    if (regions.includes(tok)) h.region = tok;
+    if (sc.heights && sc.heights[tok]) h.z = sc.heights[tok]; // raised: Volcanic Ruin's volcano
+    return h;
   });
   const byKey = new Map(hexes.map((h) => [hexKey(h.q, h.r), h]));
   const nbrs = (h) => NEIGHBORS.map(([dq, dr]) => byKey.get(hexKey(h.q + dq, h.r + dr))).filter(Boolean);
 
   // Numbers, region by region, with no two red numbers (6 and 8) side by side.
-  for (const region of ["H", "O"]) {
-    const targets = hexes.filter((h) => h.t !== "sea" && h.t !== "moor" && h.t !== "fog" && (region === "H") === !!h.home);
+  for (const region of ["H", "O", ...regions]) {
+    const inRegion = (h) => (h.region ? h.region === region : region === "H" ? h.home : region === "O" && !h.home);
+    const targets = hexes.filter((h) => h.t !== "sea" && h.t !== "moor" && h.t !== "fog" && inRegion(h));
     if (!targets.length) continue;
     const base = trimNumbers(sc.numbers[region].slice().sort((a, b) => a - b), targets.length);
     for (let tries = 0; tries < 500; tries++) {

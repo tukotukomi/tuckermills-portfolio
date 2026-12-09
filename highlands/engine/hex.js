@@ -73,6 +73,10 @@ export function buildTopology(hexes) {
       return a === v.id ? b : a;
     });
     v.land = v.hexes.some(isLand);
+    // Height (Volcanic Ruin): a corner stands as high as the highest land hex at it.
+    v.z = Math.max(0, ...v.hexes.map((k) => (isLand(k) && hexMap.get(k).z) || 0));
   }
+  // An edge from one height to the next is a climb (with King of the Hill, only a Ladder).
+  for (const e of edges.values()) e.climb = Math.abs(vertices.get(e.v[0]).z - vertices.get(e.v[1]).z);
   return { hexMap, vertices, edges, hexVerts, hexEdges };
 }

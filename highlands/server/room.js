@@ -8,7 +8,7 @@
 // or "board" (a shared screen: sees the table, never a hand).
 
 import { createGame, apply, viewFor, eventsFor, waitingOn, RuleError } from "../engine/game.js";
-import { botStep, respondToOffer, makeRandom } from "../engine/bot.js";
+import { botStep, respondToOffer, makeRandom, BOT_LEVELS } from "../engine/bot.js";
 import { SCENARIOS } from "../engine/boards.js";
 import { AVATAR_IDS, pieceColors } from "../avatar-list.js";
 
@@ -30,7 +30,7 @@ export class RoomCore {
     this.d = data || {
       seats: [], // { pid, name, bot, avatar, ready }
       host: null, // pid
-      rules: { sea: false, knights: false, scenario: "base" },
+      rules: { sea: false, knights: false, koth: false, scenario: "base", bots: "easy" },
       game: null,
       botSeed: Math.floor(Math.random() * 2 ** 31),
       botSteps: 0,
@@ -106,8 +106,12 @@ export class RoomCore {
         const sea = !!r.sea, knights = !!r.knights;
         let scenario = String(r.scenario || (sea ? "ulster" : "base"));
         need(SCENARIOS[scenario] && !!SCENARIOS[scenario].sea === sea, "That map doesn't fit those rules");
-        const changed = JSON.stringify(d.rules) !== JSON.stringify({ sea, knights, scenario });
-        d.rules = { sea, knights, scenario };
+        const koth = !!r.koth && sea; // King of the Hill (sea rules): what opens Volcanic Ruin
+        need(!SCENARIOS[scenario].needsKoth || koth, "That map needs King of the Hill on");
+        const bots = BOT_LEVELS.includes(r.bots) ? r.bots : "easy"; // how hard the bots play
+        const next = { sea, knights, koth, scenario, bots };
+        const changed = JSON.stringify(d.rules) !== JSON.stringify(next);
+        d.rules = next;
         // New rules: everyone looks again before saying they're ready.
         if (changed) for (const st of d.seats) if (!st.bot) st.ready = false;
         return { events: [] };
@@ -232,6 +236,12 @@ export class RoomCore {
     return Math.max(0, OFFER_WAIT_MS - (this.now() - d.offerAt));
   }
 
+  // How hard this table's bots play (the host picks it in the lobby; older tables: easy).
+  botLevel() {
+    const l = this.d.rules && this.d.rules.bots;
+    return BOT_LEVELS.includes(l) ? l : "easy";
+  }
+
   // One bot move. Returns its events, or null if no bot had anything to do (or the bot
   // whose turn it is is giving people time to answer its offer: see botWaitMs).
   botWork() {
@@ -242,7 +252,7 @@ export class RoomCore {
     if (g.offer && !g.pending.length) {
       for (let i = 0; i < d.seats.length; i++) {
         if (!d.seats[i].bot) continue;
-        const a = respondToOffer(g, i, rnd);
+        const a = respondToOffer(g, i, rnd, this.botLevel());
         if (a) {
           const r = apply(g, i, a);
           d.game = r.state;
@@ -257,7 +267,7 @@ export class RoomCore {
       d.botTurn = g.turn.n;
       d.botTurnSteps = 0;
     }
-    const r = botStep(g, who, rnd, d.botTurnSteps++);
+    const r = botStep(g, who, rnd, d.botTurnSteps++, null, this.botLevel());
     if (!r) return null;
     d.game = r.state;
     this.noteOffer(); // a new offer starts its clock now

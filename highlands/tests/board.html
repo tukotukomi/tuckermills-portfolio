@@ -15,7 +15,7 @@
 </head>
 <body>
   <!-- A freshly dealt board with no game around it, for checking how the land looks.
-       ?map=ulster|innsegall|westerocean|base  &seed=7  &pieces (some crofts and towers)
+       ?map=ulster|innsegall|westerocean|haar|minch|volcano|base  &seed=7  &players=2..4  &koth  &pieces (some crofts and towers)
        &turn=N (where the day/night clock stands), &ships (birlinns along the coasts), &gloom=N (Gloom on the Nth land hex). In the console: show(turn), build(). -->
   <div id="w"></div>
   <script type="module">
@@ -23,7 +23,7 @@
     import { createGame, viewFor, topo } from "../engine/game.js";
     const q = new URLSearchParams(location.search);
     const scenario = q.get("map") || "westerocean";
-    const s = createGame({ players: ["A", "B", "C"], seed: Number(q.get("seed") || 7), sea: scenario !== "base", scenario });
+    const s = createGame({ players: ["A", "B", "C", "D"].slice(0, Number(q.get("players") || 3)), seed: Number(q.get("seed") || 7), sea: scenario !== "base", koth: q.has("koth") || scenario === "volcano", scenario });
     const world = createWorld();
     document.getElementById("w").append(world.el);
     // A few buildings on land corners, for looking at them (not a legal position).

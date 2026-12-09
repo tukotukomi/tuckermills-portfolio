@@ -1,6 +1,6 @@
 // Plays many bot games across every ruleset and checks the engine never breaks.
 //   node highlands/tests/fuzz.js [gamesPerConfig]
-import { createGame, apply, waitingOn, viewFor, vp, RuleError } from "../engine/game.js";
+import { createGame, apply, waitingOn, viewFor, vp, RuleError, topo } from "../engine/game.js";
 import { botStep, respondToOffer, makeRandom } from "../engine/bot.js";
 import { RES, COMM, BANK_RES, BANK_COMM, LIMITS } from "../engine/data.js";
 
@@ -15,7 +15,10 @@ const CONFIGS = [
   { name: "sea+knights/minch", sea: true, knights: true, scenario: "minch" },
   { name: "sea+knights/ulster", sea: true, knights: true, scenario: "ulster" },
   { name: "sea+knights/westerocean", sea: true, knights: true, scenario: "westerocean" },
+  { name: "sea+koth/volcano", sea: true, knights: false, koth: true, scenario: "volcano" },
+  { name: "sea+knights+koth/volcano", sea: true, knights: true, koth: true, scenario: "volcano" },
 ];
+export const LADDERS = { built: 0 };
 
 function check(s, where) {
   const fail = (m) => {
@@ -30,9 +33,16 @@ function check(s, where) {
     if (tot !== (s.rules.knights ? BANK_COMM : 0)) fail(`${k} total ${tot}`);
   }
   for (const p of s.players) for (const n of [...Object.values(p.res), ...Object.values(p.comm)]) if (n < 0) fail("negative cards");
+  // King of the Hill: a climb takes a ladder and nothing else; a ladder is always on a climb.
+  const T = topo(s);
+  for (const [e, pc] of Object.entries(s.pieces.e)) {
+    const climb = T.edges.get(e).climb;
+    if (pc.kind === "ladder" && (!s.rules.koth || climb !== 1)) fail("ladder off a climb " + e);
+    if (pc.kind === "road" && s.rules.koth && climb) fail("road up a climb " + e);
+  }
   s.players.forEach((_, i) => {
     const cnt = (kind) => [...Object.values(s.pieces.v), ...Object.values(s.pieces.e)].filter((x) => x.owner === i && x.kind === kind).length;
-    for (const kind of ["road", "ship", "croft", "tower"]) if (cnt(kind) > LIMITS[kind]) fail(`too many ${kind}`);
+    for (const kind of ["road", "ship", "croft", "tower", "ladder"]) if (cnt(kind) > LIMITS[kind]) fail(`too many ${kind}`);
     for (const lvl of [1, 2, 3]) {
       const n = Object.values(s.pieces.k).filter((k) => k.owner === i && k.level === lvl).length;
       if (n > LIMITS.knightPerLevel) fail(`too many level ${lvl} knights`);
@@ -62,6 +72,8 @@ for (const cfg of CONFIGS) {
     const n = 2 + (g % 3);
     const seed = 1000 + g * 7919 + cfg.name.length;
     const rnd = makeRandom(seed ^ 0x5bd1e995);
+    const levels = ["easy", "medium", "hard"];
+    const levelOf = (i) => levels[(g + i) % 3]; // every table mixes the bot levels
     let s = createGame({ players: Array.from({ length: n }, (_, i) => ({ name: "Bot " + (i + 1) })), seed, ...cfg });
     const log = [];
     let turnSteps = 0, lastTurn = 0, steps = 0;
@@ -70,7 +82,7 @@ for (const cfg of CONFIGS) {
         steps++;
         if (s.offer && !s.pending.length) {
           for (let q = 0; q < n; q++) {
-            const a = respondToOffer(s, q, rnd);
+            const a = respondToOffer(s, q, rnd, levelOf(q));
             if (a) {
               s = apply(s, q, a).state;
               log.push([q, a]);
@@ -81,7 +93,7 @@ for (const cfg of CONFIGS) {
         const r = botStep(s, who, rnd, turnSteps, (a, msg) => {
           const key = `${cfg.name} ${a.type}${a.what ? ":" + a.what : ""}${a.card ? ":" + a.card : ""} -> ${msg}`;
           rejects[key] = (rejects[key] || 0) + 1;
-        });
+        }, levelOf(who));
         if (!r) {
           stat.stuck++;
           console.log(`STUCK ${cfg.name} seed ${seed}`, JSON.stringify(s.pending[0] || s.setup || s.turn).slice(0, 300));

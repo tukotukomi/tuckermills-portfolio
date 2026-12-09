@@ -12,7 +12,7 @@
 
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { hexKey, hexCorners, hexToPixel, cornerToPixel, NEIGHBORS } from "./engine/hex.js";
+import { hexKey, hexCorners, cornerHexes, hexToPixel, cornerToPixel, NEIGHBORS } from "./engine/hex.js";
 import { PLAYER_COLORS } from "./board.js";
 import { t } from "./lang.js";
 
@@ -48,10 +48,10 @@ const FOCUS_Y = 0.1; // where a tapped spot is centred on screen (see focusSpot)
 const _m4 = new THREE.Matrix4(), _nm = new THREE.Matrix3();
 
 class VB {
-  constructor(d = 0.6) { this.p = []; this.n = []; this.c = []; this.i = []; this.d = d; }
+  constructor(d = 0.6) { this.p = []; this.n = []; this.c = []; this.i = []; this.d = d; this.dy = 0; } // dy: everything added goes up by this (a raised hex)
   seg(n, min = 5) { return Math.max(min, Math.round(n * this.d)); }
   add(g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-    _m4.compose(_w.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _sc.set(sx, sy, sz));
+    _m4.compose(_w.set(x, y + this.dy, z), _q.setFromEuler(_e.set(rx, ry, rz)), _sc.set(sx, sy, sz));
     _nm.getNormalMatrix(_m4);
     const pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, base = this.p.length / 3;
     const fn = typeof color === "function";
@@ -159,6 +159,9 @@ const CRAG = 0x373440, CRAG_2 = 0x413e4a, CRAG_SIDE = 0x35323c; // dark crag sto
 const CRAG_HI = 0xe8e4f4, CRAG_HI2 = 0x8f86a8; // its sheen
 const AME = 0x8d3fe0, AME_DEEP = 0x6326b8, AME_TIP = 0xe6d0ff;
 const SEA = 0x4fb4dc;
+// Volcanic Ruin: the volcano's raised hexes stand on dark basalt, a paler band at each level.
+const BASALT = 0x3b3236, BASALT_BAND = 0x5a4c50;
+const LAVA = 0xff5a1f, LAVA_HOT = 0xffb23a, LAVA_CORE = 0xfff0a0;
 const GOLD_RIM = 0xd4a63e, NUGGET = 0xffc928, NUGGET_HI = 0xffe98a;
 
 function conifer(vb, x, z, tiers, base, top, h, green, trunkH) {
@@ -424,9 +427,9 @@ const CROFT_SMOKE = [0.17, 0.34, 0];
 const CROFT_LIGHTS = [[0.09, 0.1, 0.15, 0, 0.3], [-0.06, 0.06, 0.15, 0, 0.22]]; // x, y, z, kind (0 window, 1 fire), size
 const TOWER_LIGHTS = [[0, 0.2, 0.15, 2, 0.24], [0, 0.4, 0.15, 2, 0.24], [0.15, 0.25, 0, 2, 0.24], [0.15, 0.45, 0, 2, 0.24], [0.17, 0.22, 0.13, 1, 0.42]];
 const FLAG_AT = [0, 0.94, 0];
-function onCorner(p, l) {
+function onCorner(p, l, lift = 0) {
   const c = Math.cos(RY), s = Math.sin(RY);
-  return [p.x + (c * l[0] + s * l[2]) * BIG, TOP + l[1] * BIG, p.y + (-s * l[0] + c * l[2]) * BIG];
+  return [p.x + (c * l[0] + s * l[2]) * BIG, TOP + lift + l[1] * BIG, p.y + (-s * l[0] + c * l[2]) * BIG];
 }
 
 // A blackhouse, as on Lewis and in the Hebrides: low, round-cornered dry-stone walls
@@ -502,6 +505,30 @@ function roadModel(owner) {
     v.rbox(0.58, 0.02, 0.06, 0, 0.075, 0, 0xeef2f5, 0.01); // the track, paved in white limestone like the quarry's
     for (const x of [-0.24, 0, 0.24]) v.ball(0.025, 0.02, 0.025, x, 0.05, 0.07, 0x9a96a8); // stones along the drove
   });
+}
+// A Ladder (King of the Hill): two wooden rails with rungs in the owner's colour, laid up a
+// slope from one height to the next (tilted into place where it's drawn).
+function ladderModel(owner) {
+  return model("ladder" + owner, (v) => {
+    const col = pc(owner), WOOD = 0x9c6b3c;
+    for (const s of [-1, 1]) v.rbox(0.86, 0.05, 0.045, 0, 0.06, s * 0.085, WOOD, 0.02); // the rails
+    for (let i = -3; i <= 3; i++) v.cyl(0.022, 0.022, 0.2, i * 0.115, 0.07, 0, col, Math.PI / 2, 0, 0); // the rungs
+    for (const s of [-1, 1]) v.ball(0.035, 0.03, 0.035, 0.43, 0.08, s * 0.085, shade(WOOD, 0.8)); // pegs at the top
+  });
+}
+// The volcano's summit (a gold burn): a crater of dark basalt with molten gold and lava in it,
+// nuggets cooling on the rim. Kept inside the face, clear of the corners.
+function crater(vb, h, cx, cz) {
+  const r = seeded(h.q + "," + h.r + "crater");
+  vb.mound(0.66, 0.66, 0.16, cx, TOP + 0.08, cz, BASALT);           // the rim
+  vb.mound(0.5, 0.5, 0.05, cx, TOP + 0.15, cz, BASALT_BAND);         // its lip
+  vb.mound(0.42, 0.42, 0.03, cx, TOP + 0.17, cz, LAVA);              // the lava
+  vb.mound(0.28, 0.28, 0.02, cx, TOP + 0.185, cz, LAVA_HOT);
+  vb.ball(0.12, 0.02, 0.12, cx + 0.05, TOP + 0.2, cz - 0.04, LAVA_CORE); // the hot heart of it
+  for (let i = 0; i < 7; i++) { // gold cooling on the rim
+    const a = (i / 7) * Math.PI * 2 + r() * 0.4, d = 0.6 + r() * 0.05;
+    vb.ball(0.07, 0.05, 0.06, cx + Math.cos(a) * d, TOP + 0.05, cz + Math.sin(a) * d, i % 2 ? NUGGET : NUGGET_HI, 0, r() * 3, 0);
+  }
 }
 function shipModel(owner, black = false) {
   return model("ship" + owner + (black ? "b" : ""), (v) => {
@@ -952,6 +979,24 @@ void main() {
     placeCamera();
   }
 
+  // ----- heights (Volcanic Ruin's volcano) -----
+  // A raised hex stands HSTEP higher for each level; a corner stands as high as the highest
+  // land hex at it (as in the rules), and an edge runs from one corner's height to the other's.
+  const HSTEP = 0.42;
+  let zOf = new Map();
+  const hexLift = (key) => (zOf.get(key) || 0) * HSTEP;
+  const vertLift = (id) => Math.max(0, ...cornerHexes(id).map((k) => zOf.get(k) || 0)) * HSTEP;
+  function setHeights(view) {
+    zOf = new Map(view.board.hexes.filter((h) => h.z && h.t !== "sea" && h.t !== "fog").map((h) => [hexKey(h.q, h.r), h.z]));
+  }
+  // An edge's middle, its turn and its tilt (up toward its second corner).
+  function edgePose(id) {
+    const [ka, kb] = id.split("|");
+    const a = cornerToPixel(ka), b = cornerToPixel(kb), la = vertLift(ka), lb = vertLift(kb);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    return { x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, lift: (la + lb) / 2, ang: -Math.atan2(b.y - a.y, b.x - a.x), tilt: Math.atan2(lb - la, len) };
+  }
+
   // ----- building the island -----
   let builtSig = null, numbersKey = "";
   function buildLand(view, keepView = false) {
@@ -967,13 +1012,21 @@ void main() {
       if (h.t === "fog") continue; // open water under the haar (the fog is drawn by buildHaar)
       if (h.t === "sea") continue;
       vb.hex(1.1, 0.16, c.x, SEA_Y + 0.08, c.y, SAND); // beach, seen only along the coast
-      vb.hex(1.0, TOP - SEA_Y, c.x, SEA_Y + (TOP - SEA_Y) / 2 - 0.03, c.y, h.t === "crags" ? CRAG_SIDE : SOIL);
+      const lift = (h.z || 0) * HSTEP, top = TOP + lift;
+      // A raised hex (the volcano) stands on a column of dark basalt, banded at each level.
+      vb.hex(1.0, top - SEA_Y, c.x, SEA_Y + (top - SEA_Y) / 2 - 0.03, c.y, lift ? BASALT : h.t === "crags" ? CRAG_SIDE : SOIL);
+      for (let k = 1; k <= (h.z || 0); k++) vb.hex(1.005, 0.035, c.x, TOP + (k - 1) * HSTEP + 0.06, c.y, BASALT_BAND);
       // A darker bevelled rim round a slightly raised face: every hex clearly outlined.
       // Gold burns get a gold rim instead (the same width as every other).
       const gold = h.t === "gold";
+      vb.dy = lift;
       vb.hex(1.0, 0.06, c.x, TOP - 0.03, c.y, gold ? GOLD_RIM : shade(GROUND[h.t], 0.6));
       vb.hex(0.9, 0.06, c.x, TOP - 0.024, c.y, GROUND[h.t]);
-      decorate(vb, h, c.x, c.y, manaAt);
+      const glowsBefore = manaAt.length;
+      if (h.z === 3) crater(vb, h, c.x, c.y); // the summit: the volcano's crater
+      else decorate(vb, h, c.x, c.y, manaAt);
+      for (let k = glowsBefore; k < manaAt.length; k++) manaAt[k][1] += lift;
+      vb.dy = 0;
     }
     buildMana(manaAt);
     // Harbours: a wooden jetty out from the coast, and a sign.
@@ -1069,7 +1122,7 @@ void main() {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberSign(h.n, robbed), depthWrite: false, depthTest: false, fog: false, alphaTest: 0.02, transparent: true }));
       sp.renderOrder = 20;
       sp.userData.base = 0.36;
-      sp.position.set(c.x, TOP + 0.3, c.y);
+      sp.position.set(c.x, TOP + 0.3 + hexLift(hexKey(h.q, h.r)), c.y);
       sp.userData.number = true;
       sp.layers.set(GLOW_LAYER);
       signs.add(sp);
@@ -1755,13 +1808,13 @@ void main() {
     if (!key) return;
     const c = hexToPixel(...Object.values(splitKey(key)));
     if (was && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gloomMove = { fx: gloom.position.x, fz: gloom.position.z, tx: c.x, tz: c.y, t0: performance.now(), chased };
+      gloomMove = { fx: gloom.position.x, fz: gloom.position.z, tx: c.x, tz: c.y, fl: hexLift(was), tl: hexLift(key), t0: performance.now(), chased };
       if (chased) {
         clericLight = clericLight || makeClericLight();
-        clericLight.g.position.set(gloom.position.x, 0, gloom.position.z);
+        clericLight.g.position.set(gloom.position.x, hexLift(was), gloom.position.z);
         clericLight.g.visible = true;
       }
-    } else gloom.position.set(c.x, 0, c.y);
+    } else gloom.position.set(c.x, hexLift(key), c.y);
   }
   const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); // in and out
   const span01 = (k, a, b) => Math.min(1, Math.max(0, (k - a) / (b - a)));
@@ -1772,7 +1825,7 @@ void main() {
     const k = Math.min(1, (performance.now() - m.t0) / GLOOM_MOVE_MS);
     const e = ease(k);
     const y = Math.sin(Math.PI * e) * 0.8; // up and over
-    gloom.position.set(m.fx + (m.tx - m.fx) * e, y, m.fz + (m.tz - m.fz) * e);
+    gloom.position.set(m.fx + (m.tx - m.fx) * e, y + m.fl + (m.tl - m.fl) * e, m.fz + (m.tz - m.fz) * e); // (from one tile's height to the other's)
     gloomTint.position.y = TOP + 0.012 - y; // the tint stays on the ground...
     gloomTint.material.opacity = 0.55 * Math.min(1, Math.max(0, 1 - k / 0.15, (k - 0.7) / 0.3)); // ...gone while she flies
     if (k >= 1) gloomMove = null;
@@ -1788,7 +1841,7 @@ void main() {
     const shake = (1 - flee) * cower * 0.04;
     const s = 1 - 0.55 * cower + 0.55 * land;
     const y = Math.sin(Math.PI * flee) * 1.4 + cower * 0.12 * (1 - flee) + TOP * (1 - s); // (shrunk about the tile top, not the sea floor)
-    gloom.position.set(m.fx + (m.tx - m.fx) * flee + Math.sin(t * 0.09) * shake, y,
+    gloom.position.set(m.fx + (m.tx - m.fx) * flee + Math.sin(t * 0.09) * shake, y + m.fl + (m.tl - m.fl) * flee,
       m.fz + (m.tz - m.fz) * flee + Math.cos(t * 0.11) * shake);
     gloom.scale.setScalar(s);
     gloomTint.position.y = (TOP + 0.012 - y) / s; // her shadow-tint burns off under the light, and comes back where she lands
@@ -1830,7 +1883,7 @@ void main() {
       scene.add(gloomGhost);
     }
     const c = hexToPixel(...Object.values(splitKey(key)));
-    gloomGhost.position.set(c.x, 0, c.y);
+    gloomGhost.position.set(c.x, hexLift(key), c.y);
     gloomGhost.visible = true;
   }
   function stepGloom(tt) {
@@ -2249,13 +2302,13 @@ void main() {
       kind: "pass", from, to, hover, look: mid,
       c1: from.clone().lerp(hover, 0.4).setY(4.5), c2: hover.clone().add(new THREE.Vector3(0, 0.8, 0)),
       c3: hover.clone().add(new THREE.Vector3(0, driven ? 2.5 : 0.6, 0)), c4: to.clone().lerp(hover, 0.4),
-      wards: driven ? wardSpots.map((v) => { const p = cornerToPixel(v.at); return new THREE.Vector3(p.x, TOP + (WARD_ORB[v.level] || 0.4), p.y); }) : [],
+      wards: driven ? wardSpots.map((v) => { const p = cornerToPixel(v.at); return new THREE.Vector3(p.x, TOP + vertLift(v.at) + (WARD_ORB[v.level] || 0.4), p.y); }) : [],
     });
   }
   // She breaks the tower at corner v (owner's), already turned to a croft in the view.
   function strike(v, owner) {
     const p = cornerToPixel(v);
-    const target = new THREE.Vector3(p.x, TOP, p.y);
+    const target = new THREE.Vector3(p.x, TOP + vertLift(v), p.y);
     if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     held.set(v, owner);
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
@@ -2289,16 +2342,16 @@ void main() {
     flagAt = [];
     const sp = [], ss = [], gp = [], gs = [], gk = [], gz = [], fc = [];
     for (const [id, b] of Object.entries(view.pieces.v)) {
-      const p = cornerToPixel(id), r = seeded(id);
+      const p = cornerToPixel(id), r = seeded(id), lift = vertLift(id);
       if (b.kind === "tower") {
-        flagAt.push({ at: onCorner(p, FLAG_AT), seed: r() * 6 });
+        flagAt.push({ at: onCorner(p, FLAG_AT, lift), seed: r() * 6 });
         fc.push(b.metro ? "#ffd23f" : pc(b.owner));
       } else {
-        const at = onCorner(p, CROFT_SMOKE), s0 = r();
+        const at = onCorner(p, CROFT_SMOKE, lift), s0 = r();
         for (let i = 0; i < 4; i++) { sp.push(...at); ss.push(i / 4 + s0 * 0.25); }
       }
       for (const l of b.kind === "tower" ? TOWER_LIGHTS : CROFT_LIGHTS) {
-        gp.push(...onCorner(p, l));
+        gp.push(...onCorner(p, l, lift));
         gs.push(r());
         gk.push(l[3]);
         gz.push(l[4] * BIG);
@@ -2307,13 +2360,14 @@ void main() {
     for (const [id, k] of Object.entries(view.pieces.k || {})) { // charged mana wards glow
       if (!k.active) continue;
       const p = cornerToPixel(id);
-      gp.push(p.x, TOP + (WARD_ORB[k.level] || 0.4), p.y);
+      const kl = vertLift(id);
+      gp.push(p.x, TOP + kl + (WARD_ORB[k.level] || 0.4), p.y);
       gs.push(seeded(id)());
       gk.push(3);
       gz.push([0, 0.32, 0.46, 0.5][k.level] || 0.32); // the totem's the brightest for its size
       if (k.level === 2) for (const [x, y, z] of WARD_EYES) { // and its eyes glow
         const c = Math.cos(0.6), sn = Math.sin(0.6); // the wards stand turned by 0.6
-        gp.push(p.x + x * c + z * sn, TOP + y, p.y - x * sn + z * c);
+        gp.push(p.x + x * c + z * sn, TOP + kl + y, p.y - x * sn + z * c);
         gs.push(seeded(id + x)());
         gk.push(3);
         gz.push(0.12);
@@ -2648,11 +2702,11 @@ void main() {
     const vb = new VB(0.7);
     // Each piece goes into the one merged mesh, unless it has just been built: then it
     // gets its own mesh for a moment, to pop up, and joins the rest afterwards.
-    const put = (key, m, x, y, z, ry, s = 1) => {
+    const put = (key, m, x, y, z, ry, s = 1, tilt = 0) => {
       seen.add(key);
       if (knownPieces && !knownPieces.has(key) && !live.has(key)) live.set(key, now);
-      if (!live.has(key)) return vb.merge(m, x, y, z, ry, s);
-      const one = new VB(0.7).merge(m, 0, 0, 0, ry, s);
+      if (!live.has(key)) return vb.add(m.geometry(), null, x, y, z, 0, ry, tilt, s, s, s);
+      const one = new VB(0.7).add(m.geometry(), null, 0, 0, 0, 0, ry, tilt, s, s, s);
       const mesh = one.mesh(pieceMat);
       mesh.position.set(x, y, z);
       popGroup.add(mesh);
@@ -2660,19 +2714,21 @@ void main() {
     };
     for (const [id, owner] of held) { // a tower Tempest is about to strike: still standing
       const p = cornerToPixel(id);
-      vb.merge(towerModel(owner, false, false), p.x, TOP, p.y, RY, BIG);
+      vb.merge(towerModel(owner, false, false), p.x, TOP + vertLift(id), p.y, RY, BIG);
     }
     for (const [id, b] of Object.entries(view.pieces.v)) {
       if (held.has(id)) continue;
       const p = cornerToPixel(id);
-      put("v" + id + b.kind + (b.wall ? "w" : "") + (b.metro ? "m" : ""), b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP, p.y, RY, BIG);
+      put("v" + id + b.kind + (b.wall ? "w" : "") + (b.metro ? "m" : ""), b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP + vertLift(id), p.y, RY, BIG);
     }
     for (const [id, e] of Object.entries(view.pieces.e)) {
       const [ka, kb] = id.split("|");
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
       const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ang = -Math.atan2(b.y - a.y, b.x - a.x);
-      if (e.kind === "road") put("e" + id + "road", roadModel(e.owner), mx, TOP, mz, ang);
-      else {
+      if (e.kind === "road" || e.kind === "ladder") {
+        const ps = edgePose(id); // up a slope (Volcanic Ruin), tilted from one height to the other
+        put("e" + id + e.kind, e.kind === "road" ? roadModel(e.owner) : ladderModel(e.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt);
+      } else {
         // Birlinns float on the sea side of their edge.
         const seaHex = view.board.hexes.find((h) => h.t === "sea" && hexCorners(h.q, h.r).includes(ka) && hexCorners(h.q, h.r).includes(kb));
         let sx = mx, sz = mz;
@@ -2686,7 +2742,7 @@ void main() {
     }
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
       const p = cornerToPixel(id);
-      put("k" + id + k.level, knightModel(k.owner, k.level, k.active), p.x, TOP, p.y, 0.6);
+      put("k" + id + k.level, knightModel(k.owner, k.level, k.active), p.x, TOP + vertLift(id), p.y, 0.6);
     }
     placeGloom(view.board.robber); // Gloom is drawn apart, in her mist (see "Gloom")
     if (view.board.pirate) {
@@ -2695,7 +2751,7 @@ void main() {
     }
     if (view.merchant) {
       const c = hexToPixel(...Object.values(splitKey(view.merchant.hex)));
-      vb.merge(chapmanModel(view.merchant.owner), c.x - 0.38, TOP, c.y + 0.3, -0.3);
+      vb.merge(chapmanModel(view.merchant.owner), c.x - 0.38, TOP + hexLift(view.merchant.hex), c.y + 0.3, -0.3);
     }
     if (vb.p.length) {
       const solid = vb.mesh(pieceMat);
@@ -2723,7 +2779,7 @@ void main() {
   function surfaceY(view, ids) {
     // A corner or edge entirely on the sea sits at sea level.
     const onLand = ids.some((c) => view.board.hexes.some((h) => h.t !== "sea" && hexCorners(h.q, h.r).includes(c)));
-    return onLand ? TOP : SEA_Y;
+    return onLand ? TOP + ids.reduce((a, c) => a + vertLift(c), 0) / ids.length : SEA_Y;
   }
   function buildMarkers(view, sel) {
     for (const g of [markers, picks]) for (const c of [...g.children]) g.remove(c);
@@ -2759,7 +2815,7 @@ void main() {
       } else {
         const { q, r } = splitKey(id), c = hexToPixel(q, r);
         const h = view.board.hexes.find((x) => x.q === q && x.r === r);
-        const y = (h && h.t === "sea" ? SEA_Y : TOP) + 0.04;
+        const y = (h && h.t === "sea" ? SEA_Y : TOP + hexLift(id)) + 0.04;
         mark = new THREE.Mesh(prim("mhex", () => new THREE.TorusGeometry(0.82, 0.05, 6, 6)), markMat());
         mark.rotation.set(-Math.PI / 2, 0, Math.PI / 6); // corners to match the pointy-top hexes
         mark.position.set(c.x, y, c.y);
@@ -2945,7 +3001,7 @@ void main() {
     // middle sits a little above the screen's own, at FOCUS_Y (in -1..1, up is +).
     // For a corner, aim at the middle of the building that stands (or will stand) there.
     if (glide) { cam.x = glide.tx; cam.z = glide.tz; glide = null; placeCamera(); }
-    const y = TOP + (fullId[0] === "v" ? 0.25 : 0.04);
+    const y = TOP + (fullId[0] === "v" ? 0.25 + vertLift(fullId.slice(2)) : 0.04 + edgePose(fullId.slice(2)).lift);
     camera.updateMatrixWorld();
     _ray.setFromCamera(_aim.set(0, FOCUS_Y), camera);
     _plane.set(_up, -y);
@@ -3109,17 +3165,21 @@ void main() {
     if (pv.what === "pirate") { // the Kraken, where she's about to be sent
       const c = hexToPixel(...Object.values(splitKey(pv.at)));
       vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
+    } else if (pv.what === "ladder") {
+      const ps = edgePose(pv.at);
+      vb.add(ladderModel(pv.owner).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt);
     } else if (pv.what === "road" || pv.what === "ship") {
       const [ka, kb] = pv.at.split("|");
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
       const ang = -Math.atan2(b.y - a.y, b.x - a.x);
-      vb.merge(pv.what === "road" ? roadModel(pv.owner) : shipModel(pv.owner), (a.x + b.x) / 2, pv.what === "road" ? TOP : SEA_Y, (a.y + b.y) / 2, ang);
+      if (pv.what === "road") { const ps = edgePose(pv.at); vb.add(roadModel(pv.owner).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt); }
+      else vb.merge(shipModel(pv.owner), (a.x + b.x) / 2, SEA_Y, (a.y + b.y) / 2, ang);
     } else {
       const p = cornerToPixel(pv.at);
       const m = pv.what === "croft" ? croftModel(pv.owner)
         : pv.what === "tower" || pv.what === "wall" ? towerModel(pv.owner, pv.what === "wall" || pv.wall, pv.metro)
         : knightModel(pv.owner, pv.level || 1, false);
-      vb.merge(m, p.x, TOP, p.y, pv.what === "knight" ? 0.6 : 0.3, pv.what === "knight" ? 1 : BIG);
+      vb.merge(m, p.x, TOP + vertLift(pv.at), p.y, pv.what === "knight" ? 0.6 : 0.3, pv.what === "knight" ? 1 : BIG);
     }
     ghost = vb.mesh(ghostMat, false);
     ghost.layers.set(GLOW_LAYER);
@@ -3128,6 +3188,7 @@ void main() {
 
   function publicUpdate(view, sel, preview) {
     lastView = view;
+    setHeights(view);
     buildGhost(view, preview || null);
     if (builtSig !== view.board.sig) {
       // The same game with a hex newly found in the fog keeps the camera where it is.
@@ -3195,7 +3256,7 @@ void main() {
     hexOnScreen(key) {
       const [q, r] = key.split(",").map(Number), c = hexToPixel(q, r);
       camera.updateMatrixWorld();
-      _v.set(c.x, TOP + 0.3, c.y).project(camera);
+      _v.set(c.x, TOP + 0.3 + hexLift(key), c.y).project(camera);
       const rect = canvas.getBoundingClientRect();
       return { x: rect.left + ((_v.x + 1) / 2) * rect.width, y: rect.top + ((1 - _v.y) / 2) * rect.height, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 };
     },
@@ -3203,11 +3264,9 @@ void main() {
     // put the ✓ and ✕ by the one you've marked.
     spotOnScreen(kind, id) {
       let x, z, y = TOP + 0.3;
-      if (kind === "hex") { const [q, r] = id.split(",").map(Number); ({ x, y: z } = hexToPixel(q, r)); }
-      else if (kind === "edge") {
-        const [a, b] = id.split("|").map((k) => cornerToPixel(k));
-        x = (a.x + b.x) / 2; z = (a.y + b.y) / 2;
-      } else ({ x, y: z } = cornerToPixel(id));
+      if (kind === "hex") { const [q, r] = id.split(",").map(Number); ({ x, y: z } = hexToPixel(q, r)); y += hexLift(id); }
+      else if (kind === "edge") { const ps = edgePose(id); x = ps.x; z = ps.z; y += ps.lift; }
+      else { ({ x, y: z } = cornerToPixel(id)); y += vertLift(id); }
       camera.updateMatrixWorld();
       _v.set(x, y, z).project(camera);
       const rect = canvas.getBoundingClientRect();

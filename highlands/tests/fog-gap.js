@@ -21,7 +21,7 @@ for (const sc of Object.values(SCENARIOS).filter((s) => s.fog)) {
     for (const f of fog) for (const h of home) min = Math.min(min, dist(f, h));
     const land = b.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").length;
     const names = ["A", "B", "C", "D"].slice(0, players);
-    const s = createGame({ players: names, seed: 1, sea: true, scenario: sc.id });
+    const s = createGame({ players: names, seed: 1, sea: true, koth: !!sc.needsKoth, scenario: sc.id });
     const p = s.setup.order[s.setup.i];
     let shipFinds = 0;
     for (const v of legalSpots(s, p, "croft")) {

@@ -12,7 +12,7 @@
 //
 // viewFor(state, player) gives what one player may see (other hands are counts only).
 
-import { buildTopology, hexKey } from "./hex.js";
+import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
 import { generateBoard, PRODUCES, COMMODITY, SCENARIOS } from "./boards.js";
 import {
   RES, COMM, COST, LIMITS, BANK_RES, BANK_COMM, TRACKS, DEV_DECK, PROGRESS, PROGRESS_VP,
@@ -107,13 +107,14 @@ let EV = [];
 const ev = (e) => EV.push(e);
 
 // ---------- creating a game ----------
-export function createGame({ players, seed, sea = false, knights = false, scenario, vpGoal } = {}) {
+export function createGame({ players, seed, sea = false, knights = false, koth = false, scenario, vpGoal } = {}) {
   need(Array.isArray(players) && players.length >= 2 && players.length <= 4, "2 to 4 players");
   seed = (seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   scenario = scenario || (sea ? "ulster" : "base");
   const sc = SCENARIOS[scenario];
   need(sc, "Unknown map");
   need(!!sc.sea === !!sea, "That map needs the sea rules on");
+  need(!sc.needsKoth || koth, "That map needs King of the Hill on");
   const s = {
     v: 1,
     seed,
@@ -121,6 +122,7 @@ export function createGame({ players, seed, sea = false, knights = false, scenar
     rules: {
       sea: !!sea,
       knights: !!knights,
+      koth: !!koth && !!sc.koth, // King of the Hill: Ladders up the heights (only on maps that have them)
       scenario,
       vpGoal: vpGoal || sc.vp + (knights ? 3 : 0),
       islandBonus: sc.islandBonus || 0,
@@ -180,7 +182,7 @@ export function waitingOn(s) {
 function ownEdgeAt(s, p, v, kind) {
   return topo(s).vertices.get(v).edges.some((x) => {
     const pc = s.pieces.e[x];
-    return pc && pc.owner === p && (!kind || pc.kind === kind);
+    return pc && pc.owner === p && (!kind || pc.kind === kind || (kind === "road" && pc.kind === "ladder")); // a ladder carries a road on
   });
 }
 // Can a p road (or ship) chain continue through corner v?
@@ -196,13 +198,24 @@ const pirateNext = (s, E) => s.board.pirate && E.hexes.includes(s.board.pirate);
 export function roadOk(s, p, e, anchor) {
   const E = topo(s).edges.get(e);
   if (!E || !E.land || s.pieces.e[e]) return false;
+  if (s.rules.koth && E.climb) return false; // up a height: a Ladder, not a road
   if (anchor) return E.v.includes(anchor);
+  return E.v.some((v) => connects(s, p, v, "road"));
+}
+// King of the Hill: a Ladder goes from one height to the next, joined to your roads.
+export function ladderOk(s, p, e) {
+  if (!s.rules.koth) return false;
+  const E = topo(s).edges.get(e);
+  if (!E || !E.land || E.climb !== 1 || s.pieces.e[e]) return false;
   return E.v.some((v) => connects(s, p, v, "road"));
 }
 export function shipOk(s, p, e, anchor) {
   if (!s.rules.sea) return false;
   const E = topo(s).edges.get(e);
   if (!E || !E.sea || s.pieces.e[e] || pirateNext(s, E)) return false;
+  // King of the Hill: the volcano's neck and summit are cliffs over the water (no landing
+  // there by birlinn: up from the base by Ladder only).
+  if (s.rules.koth && E.v.some((v) => topo(s).vertices.get(v).z >= 2)) return false;
   if (anchor) return E.v.includes(anchor);
   return E.v.some((v) => connects(s, p, v, "ship"));
 }
@@ -239,6 +252,7 @@ export function legalSpots(s, p, what) {
   switch (what) {
     case "road": return [...T.edges.keys()].filter((e) => roadOk(s, p, e, setupV));
     case "ship": return [...T.edges.keys()].filter((e) => shipOk(s, p, e, setupV));
+    case "ladder": return s.setup ? [] : [...T.edges.keys()].filter((e) => ladderOk(s, p, e));
     case "croft": return [...T.vertices.keys()].filter((v) => croftOk(s, p, v, !!s.setup));
     case "tower": return Object.keys(s.pieces.v).filter((v) => towerOk(s, p, v));
     case "wall": return Object.keys(s.pieces.v).filter((v) => wallOk(s, p, v));
@@ -263,6 +277,7 @@ export function piecesLeft(s, p) {
     croft: LIMITS.croft - count(s, p, "croft"),
     tower: LIMITS.tower - count(s, p, "tower"),
     wall: s.rules.knights ? LIMITS.wall - walls(s, p) : 0,
+    ladder: s.rules.koth ? LIMITS.ladder - count(s, p, "ladder") : 0,
   };
 }
 
@@ -284,6 +299,7 @@ export function vp(s, p, { hidden = false } = {}) {
 }
 
 // ---------- longest route ----------
+const landKind = (k) => (k === "ladder" ? "road" : k); // ladders are part of a road (and its length)
 export function routeLength(s, p) {
   const T = topo(s);
   const own = Object.entries(s.pieces.e).filter(([, x]) => x.owner === p);
@@ -308,18 +324,19 @@ export function routeLength(s, p) {
       if (used.has(e)) continue;
       const pc = mine.get(e);
       if (!pc) continue;
-      if (pc.kind !== kind && !myBuilding(v)) continue; // road <-> ship only at your own building
+      const k = landKind(pc.kind);
+      if (k !== kind && !myBuilding(v)) continue; // road <-> ship only at your own building
       used.add(e);
       const [a, b] = T.edges.get(e).v;
-      dfs(a === v ? b : a, pc.kind, len + 1);
+      dfs(a === v ? b : a, k, len + 1);
       used.delete(e);
     }
   };
   for (const [e, pc] of own) {
     const [a, b] = T.edges.get(e).v;
     used.add(e);
-    dfs(b, pc.kind, 1);
-    dfs(a, pc.kind, 1);
+    dfs(b, landKind(pc.kind), 1);
+    dfs(a, landKind(pc.kind), 1);
     used.delete(e);
   }
   return best;
@@ -383,9 +400,14 @@ function discover(s, p, e) {
     if (!keys.has(k)) continue;
     h.t = fog.terrain.shift() || "sea";
     let got = null;
-    if (h.t !== "sea") {
+    if (h.t === "sea") delete h.z; // open water lies at sea level, even round the volcano
+    else {
       h.n = fog.numbers.shift();
-      h.island = "fog" + k;
+      // Land found against land already known is part of that island (Volcanic Ruin's
+      // base, round its volcano); otherwise an island of its own.
+      const by = NEIGHBORS.map(([dq, dr]) => s.board.hexes.find((o) => o.q === h.q + dq && o.r === h.r + dr))
+        .find((o) => o && o.t !== "sea" && o.t !== "fog" && o.island !== undefined && o !== h);
+      h.island = by ? by.island : "fog" + k;
       if (h.t === "gold") gold++;
       else if (PRODUCES[h.t] && grant(s, p, PRODUCES[h.t], 1)) got = PRODUCES[h.t];
     }
@@ -634,7 +656,7 @@ export function knightReach(s, owner, start) {
     const u = queue.shift();
     for (const e of T.vertices.get(u).edges) {
       const pc = s.pieces.e[e];
-      if (!pc || pc.owner !== owner || pc.kind !== "road") continue;
+      if (!pc || pc.owner !== owner || landKind(pc.kind) !== "road") continue;
       const [a, b] = T.edges.get(e).v;
       const w = a === u ? b : a;
       if (seen.has(w)) continue;
@@ -727,6 +749,12 @@ H.build = (s, p, { what, at }) => {
       need(roadOk(s, p, at), "Can't build a road there");
       pay(s, p, COST.road);
       return placeEdge(s, p, at, "road");
+    case "ladder":
+      need(s.rules.koth, "No ladders in this game");
+      need(left.ladder > 0, "No ladders left");
+      need(ladderOk(s, p, at), "A ladder goes up a height, joined to your roads");
+      pay(s, p, COST.ladder);
+      return placeEdge(s, p, at, "ladder");
     case "ship":
       need(s.rules.sea, "No birlinns in this game");
       need(left.ship > 0, "No birlinns left");
@@ -1289,7 +1317,7 @@ H.playProgress = (s, p, a) => {
 // roads/birlinns.
 export function openEdge(s, e) {
   const pc = s.pieces.e[e];
-  if (!pc) return false;
+  if (!pc || pc.kind === "ladder") return false; // ladders stay (the card trades roads and birlinns)
   const T = topo(s);
   return T.edges.get(e).v.some((v) => {
     const b = s.pieces.v[v], k = s.pieces.k[v];

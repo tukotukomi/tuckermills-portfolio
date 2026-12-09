@@ -14,9 +14,10 @@ export const COST = {
   knight: { chicken: 1, stone: 1 },
   promote: { chicken: 1, stone: 1 },
   activate: { oats: 1 },
+  ladder: { timber: 2, chicken: 1, oats: 1 }, // King of the Hill: the only way up a height
 };
 
-export const LIMITS = { road: 15, ship: 15, croft: 5, tower: 4, wall: 3, knightPerLevel: 2 };
+export const LIMITS = { road: 15, ship: 15, croft: 5, tower: 4, wall: 3, knightPerLevel: 2, ladder: 6 };
 export const BANK_RES = 19;
 export const BANK_COMM = 12;
 

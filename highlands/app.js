@@ -7,6 +7,7 @@ import { codeRoom, roomCode, showCode, newCode, readCode } from "./codes.js";
 import { SERVER, TUKO_FIREBASE } from "./config.js";
 import { t } from "./lang.js";
 import { createTable } from "./table.js";
+import { SCENARIOS } from "./engine/boards.js";
 import { createAudio } from "./audio.js";
 import { applyTheme, getTheme, setTheme } from "./theme.js";
 import { AVATARS, avatarById } from "./avatar-list.js";
@@ -464,18 +465,28 @@ function rulesBox(s) {
   const set = (patch) => {
     const next = { ...r, ...patch };
     if (patch.sea !== undefined) next.scenario = next.sea ? "ulster" : "base";
+    if (!next.sea) next.koth = false;
+    // King of the Hill is what opens Volcanic Ruin: turned off there, the map goes back to the first.
+    if (!next.koth && SCENARIOS[next.scenario] && SCENARIOS[next.scenario].needsKoth) next.scenario = "ulster";
     net.send({ t: "setRules", rules: next });
   };
   const box = (key, label) => h("label", { class: "check" },
     h("input", { type: "checkbox", checked: r[key], disabled: !isHost, onchange: (e) => set({ [key]: e.target.checked }) }), label);
-  const maps = r.sea ? ["ulster", "innsegall", "westerocean", "haar", "minch"] : ["base"];
+  const maps = r.sea ? ["ulster", "innsegall", "westerocean", "haar", "minch", "volcano"] : ["base"];
   return h("section", { class: "card stack" },
     h("h2", {}, t("rules")),
     box("sea", t("ruleSea")),
     box("knights", t("ruleKnights")),
+    r.sea && box("koth", t("ruleKoth")), // King of the Hill: opens Volcanic Ruin (greyed out without it)
     h("label", { for: "map" }, t("map")),
     h("select", { id: "map", disabled: !isHost || maps.length < 2, onchange: (e) => set({ scenario: e.target.value }) },
-      maps.map((m) => h("option", { value: m, selected: m === r.scenario }, t("map." + m)))),
+      maps.map((m) => {
+        const locked = SCENARIOS[m] && SCENARIOS[m].needsKoth && !r.koth;
+        return h("option", { value: m, selected: m === r.scenario, disabled: locked }, t("map." + m) + (locked ? " · " + t("needsKoth") : ""));
+      })),
+    h("label", { for: "bots" }, t("botLevel")),
+    h("select", { id: "bots", disabled: !isHost, onchange: (e) => set({ bots: e.target.value }) },
+      ["easy", "medium", "hard"].map((l) => h("option", { value: l, selected: l === (r.bots || "easy") }, t("bots." + l)))),
   );
 }
 

@@ -313,6 +313,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const pl = view.players[me], left = piecesLeft(view, me);
     const opts = [["road", "edge"], ["croft", "vertex"], ["tower", "vertex"]];
     if (view.rules.sea) opts.splice(1, 0, ["ship", "edge"]);
+    if (view.rules.koth) opts.splice(1, 0, ["ladder", "edge"]); // King of the Hill: up the heights
     if (view.rules.knights) opts.push(["wall", "vertex"], ["knight", "vertex"]);
     return opts.map(([what, kind]) => {
       const spots = legalSpots(view, me, what);
@@ -816,6 +817,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       for (const [v, k] of Object.entries(view.pieces.k)) if (k.owner === me) add("v:" + v, { what: "knightMenu", at: v });
     }
     if (left.road > 0 && can(COST.road)) for (const e of legalSpots(view, me, "road")) add("e:" + e, { what: "road", at: e });
+    if (view.rules.koth && left.ladder > 0 && can(COST.ladder)) for (const e of legalSpots(view, me, "ladder")) add("e:" + e, { what: "ladder", at: e });
     if (view.rules.sea) {
       if (left.ship > 0 && can(COST.ship)) for (const e of legalSpots(view, me, "ship")) add("e:" + e, { what: "ship", at: e });
       for (const e of movableShips(view, me)) add("e:" + e, { what: "sail", at: e });
@@ -890,7 +892,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
 
   // "Build here?" — one tap on the island, one more on a button to confirm.
   function confirmSheet(view, me, options, free = false) {
-    const label = { croft: t("piece.croft"), tower: t("confirm.tower"), wall: t("piece.wall"), knight: t("knight.1"), road: t("piece.road"), ship: t("piece.ship") };
+    const label = { croft: t("piece.croft"), tower: t("confirm.tower"), wall: t("piece.wall"), knight: t("knight.1"), road: t("piece.road"), ship: t("piece.ship"), ladder: t("piece.ladder") };
     return h("div", { class: "confirm" }, h("div", { class: "row wrap" }, options.map((o) => {
       if (o.what === "knightMenu") return h("button", { onclick: () => setUI({ confirm: null, knight: o.at }) }, t("knightActions"));
       if (o.what === "sail") return h("button", { onclick: () => sailFrom(view, me, o.at) }, t("moveShip"));
