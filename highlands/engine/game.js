@@ -204,7 +204,16 @@ export function roadOk(s, p, e, anchor) {
   if (!E || !E.land || s.pieces.e[e]) return false;
   if (s.rules.koth && E.climb) return false; // up a height: a Ladder, not a road
   if (anchor) return E.v.includes(anchor);
-  return E.v.some((v) => connects(s, p, v, "road"));
+  return E.v.some((v) => roadFrom(s, p, v));
+}
+// Where p's road may go on from: p's building, or p's road there. A Ladder isn't enough:
+// up a Ladder, a croft first, then the road goes on from it (King of the Hill).
+function roadFrom(s, p, v) {
+  const b = s.pieces.v[v];
+  if (b) return b.owner === p;
+  const k = s.pieces.k[v];
+  if (k && k.owner !== p) return false;
+  return topo(s).vertices.get(v).edges.some((x) => { const pc = s.pieces.e[x]; return pc && pc.owner === p && pc.kind === "road"; });
 }
 // King of the Hill: a Ladder goes from one height to the next, joined to your roads
 // (taking that edge), or straight up the cliff at a corner from your birlinn there (no
@@ -216,7 +225,7 @@ export function ladderOk(s, p, at) {
   const e = at;
   const T = topo(s), E = T.edges.get(e);
   if (!E || !E.land || E.climb !== 1 || s.pieces.e[e]) return false;
-  return E.v.some((v) => connects(s, p, v, "road"));
+  return E.v.some((v) => connects(s, p, v, "road")); // (from a road's end, a croft, or another Ladder)
 }
 // A raised corner over the water (a shore of the volcano's base), with your birlinn at it.
 export function cliffLadderOk(s, p, v) {

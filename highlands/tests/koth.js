@@ -65,10 +65,13 @@ function upFrom(koth) {
   const paid = Object.entries(COST.ladder).every(([k, n]) => t.players[0].res[k] === 9 - n);
   if (!paid) fail("a ladder didn't cost " + JSON.stringify(COST.ladder));
   if (t.pieces.e[climb].kind !== "ladder") fail("no ladder placed");
-  // The road goes on from the top of the ladder.
+  // No road straight off the top of the ladder: a croft there first, then the road goes on.
   const top = topo(t).edges.get(climb).v.find((x) => topo(t).vertices.get(x).z === 2);
   const onward = topo(t).vertices.get(top).edges.find((e) => e !== climb && topo(t).edges.get(e).land && !topo(t).edges.get(e).climb);
-  if (onward && !roadOk(t, 0, onward)) fail("no road on from the top of a ladder");
+  if (onward && roadOk(t, 0, onward)) fail("a road straight off the top of a ladder (no croft between)");
+  t.pieces.v[top] = { owner: 0, kind: "croft" }; // (set by hand: here it'd sit too near the croft below)
+  if (onward && !roadOk(t, 0, onward)) fail("no road on from a croft at the top of a ladder");
+  delete t.pieces.v[top];
   if (routeLength(t, 0) < 1) fail("the ladder isn't part of the route");
 }
 // Volcanic Ruin is played only with King of the Hill.
@@ -112,7 +115,9 @@ try { upFrom(false); fail("Volcanic Ruin without King of the Hill"); } catch {}
   if (!t.pieces.e[faceE] || t.pieces.e[faceE].kind !== "ship") fail("the Ladder took the birlinn's edge");
   if (!legalSpots(t, 0, "croft").includes(a)) fail("no croft at the top of the Ladder");
   const inland = T3.vertices.get(a).edges.find((e) => T3.edges.get(e).land && !T3.edges.get(e).sea);
-  if (inland && !roadOk(t, 0, inland)) fail("no road on from the top of the Ladder");
+  if (inland && roadOk(t, 0, inland)) fail("a road straight off a cliff Ladder (no croft between)");
+  const t2 = apply(t, 0, { type: "build", what: "croft", at: a }).state;
+  if (inland && !roadOk(t2, 0, inland)) fail("no road on from the croft at the top of the Ladder");
   if (!legalSpots(t, 0, "ship").some((e) => e.split("|").includes(a) || e.split("|").includes(b))) fail("the Ladder blocks birlinns along the shore");
   try { apply(t, 0, { type: "moveShip", from: faceE, to: legalSpots(t, 0, "ship")[0] }); fail("a birlinn at a Ladder sailed off"); } catch {}
   if (piecesLeft(t, 0).ladder !== piecesLeft(s, 0).ladder - 1) fail("a cliff Ladder isn't counted against the six");
