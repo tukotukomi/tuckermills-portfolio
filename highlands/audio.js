@@ -426,6 +426,67 @@ export function createAudio() {
     // Gloom drifts in (the robber moves): a cold wind rising and falling, and over it a
     // woman's wordless wail that climbs, then sinks away, with a hollow voice a fifth below.
     // (Still called reiver(): the Reiver was the robber before Gloom.)
+    // The Kraken moving (world.js stepKraken keeps the same beats, 2.2 s): a low rumble as
+    // it rears, two tentacle slaps, a heavy plunge, bubbles under the water, a burst as it
+    // erupts at its new hex with a growl, and two slaps as it settles. All noise and a
+    // couple of oscillators, nothing loaded.
+    kraken() {
+      const d = fx(); if (!d) return;
+      const t = ctx.currentTime;
+      duck(2.6);
+      const splash = (at, { vol = 0.3, from = 1500, to = 320, dur = 0.5, weight = 0.35 } = {}) => {
+        const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        n.buffer = noiseBuf();
+        f.type = "bandpass"; f.Q.value = 0.9;
+        f.frequency.setValueAtTime(from, at);
+        f.frequency.exponentialRampToValueAtTime(to, at + dur);
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(vol, at + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0005, at + dur);
+        n.connect(f).connect(g).connect(d);
+        n.start(at, Math.random() * 0.4);
+        n.stop(at + dur + 0.05);
+        if (weight) thump(at, d, { vol: weight, from: 110, to: 40, dur: dur * 0.8 }); // the body of the water
+      };
+      const slap = (at) => { // a tentacle smacking the surface: sharp, short, wet
+        burst(at, d, { vol: 0.32, dur: 0.07, freq: 2600, q: 1.2 });
+        splash(at + 0.01, { vol: 0.16, from: 1900, to: 600, dur: 0.28, weight: 0.12 });
+      };
+      // The rumble, under it all: a low sawtooth growl through a dark filter.
+      const growl = (at, len, vol) => {
+        const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(52, at);
+        o.frequency.linearRampToValueAtTime(41, at + len);
+        lp.type = "lowpass"; lp.frequency.value = 260;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(vol, at + 0.15);
+        g.gain.exponentialRampToValueAtTime(0.0005, at + len);
+        o.connect(lp).connect(g).connect(d);
+        o.start(at);
+        o.stop(at + len + 0.05);
+      };
+      growl(t, 0.9, 0.12);
+      slap(t + 0.11);
+      slap(t + 0.29);
+      splash(t + 0.6, { vol: 0.42, from: 1300, to: 180, dur: 0.75, weight: 0.55 }); // the plunge
+      for (let i = 0; i < 6; i++) { // bubbles coming up
+        const at = t + 0.85 + i * 0.06 + Math.random() * 0.03, o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(260 + Math.random() * 260, at);
+        o.frequency.exponentialRampToValueAtTime(700 + Math.random() * 400, at + 0.06);
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(0.05, at + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0005, at + 0.07);
+        o.connect(g).connect(d);
+        o.start(at);
+        o.stop(at + 0.08);
+      }
+      splash(t + 1.24, { vol: 0.4, from: 900, to: 2200, dur: 0.6, weight: 0.45 }); // the eruption
+      growl(t + 1.26, 0.8, 0.16);
+      slap(t + 1.67);
+      slap(t + 1.9);
+    },
     reiver() {
       const d = fx(); if (!d) return;
       const t = ctx.currentTime;

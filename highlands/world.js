@@ -546,27 +546,33 @@ function shipModel(owner, black = false) {
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.017, 0.014, 0.16, i * 0.095, 0.065, s * 0.135, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
   });
 }
-// The Kraken (the sea's robber): a rust-red head rising out of the water, gold eyes with
-// slit pupils, tentacles looping up through the waves around it and two reared up and
-// curling at the tips, pale suckers on them. Nothing like a ship, so she reads at a glance.
+// The Kraken (the sea's robber): a dark crimson head rising out of the water under a
+// ridge of spines, big glowing gold eyes with slit pupils under angry brows, a hooked
+// beak with teeth, tentacles looping up through the waves all round, and three reared up,
+// curling over with hooked tips, pale suckers on them. Menacing, never gory.
 function krakenModel() {
   return model("kraken", (v) => {
-    const BODY = 0xb8462f, DARK = 0x8a2f22, PALE = 0xf2c9a4, EYE = 0xffc93a;
-    v.ball(0.2, 0.1, 0.18, 0, 0.02, 0, DARK);                        // her bulk, just breaking the surface
-    v.ball(0.15, 0.26, 0.14, 0, 0.18, -0.03, BODY, -0.25);           // her mantle, rising and leaning back
+    const BODY = 0x9a2a24, DARK = 0x5c1818, DEEP = 0x3c0f12, PALE = 0xe8b49a, EYE = 0xffd23a, BONE = 0xf4ead8;
+    v.ball(0.22, 0.1, 0.2, 0, 0.02, 0, DARK);                          // its bulk, just breaking the surface
+    v.ball(0.16, 0.3, 0.15, 0, 0.21, -0.04, BODY, -0.28);              // the mantle, rising and leaning back
+    for (let i = 0; i < 5; i++) v.cone(0.028, 0.09, 0, 0.27 + i * 0.045, -0.12 - i * 0.025, DEEP, -0.9 - i * 0.1); // a ridge of spines down its back
     for (const s of [-1, 1]) {
-      v.ball(0.045, 0.04, 0.03, s * 0.085, 0.13, 0.1, EYE);          // gold eyes...
-      v.rbox(0.012, 0.05, 0.01, s * 0.085, 0.13, 0.128, 0x1a1016, 0.004); // ...with slit pupils
-      v.ball(0.06, 0.02, 0.03, s * 0.085, 0.175, 0.095, DARK, 0, 0, s * -0.35); // a heavy brow over each
+      v.ball(0.055, 0.05, 0.035, s * 0.09, 0.14, 0.105, EYE);           // big gold eyes...
+      v.rbox(0.014, 0.06, 0.01, s * 0.09, 0.14, 0.14, 0x140a0c, 0.005); // ...with slit pupils
+      v.rbox(0.09, 0.022, 0.04, s * 0.085, 0.195, 0.11, DEEP, 0.01, 0, 0, s * 0.45); // brows drawn down into a glare
     }
-    for (let i = 0; i < 5; i++) { // tentacles looping up through the water all round her
-      const a = 0.5 + (i / 5) * Math.PI * 2, d = 0.34 + (i % 2) * 0.05, r = 0.1 + (i % 3) * 0.025;
-      v.arc(r, 0.032, Math.cos(a) * d, -0.01, -Math.sin(a) * d, i % 2 ? BODY : DARK, 0, a, 0);
+    v.cone(0.045, 0.08, 0, 0.065, 0.16, DEEP, Math.PI / 2 + 0.5);       // a hooked beak...
+    for (const s of [-1, 0, 1]) v.cone(0.012, 0.035, s * 0.025, 0.05, 0.15, BONE, Math.PI); // ...and teeth
+    for (let i = 0; i < 6; i++) { // tentacles looping up through the water all round
+      const a = 0.4 + (i / 6) * Math.PI * 2, d = 0.34 + (i % 2) * 0.06, r = 0.1 + (i % 3) * 0.028;
+      v.arc(r, 0.034, Math.cos(a) * d, -0.01, -Math.sin(a) * d, i % 2 ? BODY : DARK, 0, a, 0);
     }
-    for (const s of [-1, 1]) { // two reared up beside her, curling over at the tips
-      v.cap(0.035, 0.26, s * 0.26, 0.15, 0.08, BODY, 0, 0, s * -0.25);
-      v.arc(0.07, 0.03, s * 0.36, 0.3, 0.08, BODY, 0, 0, s * 0.4);
-      for (let k = 0; k < 3; k++) v.ball(0.016, 0.016, 0.012, s * (0.22 + k * 0.03), 0.07 + k * 0.08, 0.11, PALE);
+    for (const [x, z, h, lean] of [[-0.27, 0.08, 0.3, 0.25], [0.27, 0.08, 0.3, -0.25], [0.04, -0.3, 0.36, 0]]) { // three reared up
+      v.cap(0.038, h, x, 0.05 + h / 2, z, BODY, lean ? 0 : -0.3, 0, lean);
+      const tx = x - Math.sin(lean) * h * 0.9 + (lean ? -Math.sign(lean) * 0.05 : 0), ty = 0.1 + h, tz = z + (lean ? 0 : -0.1);
+      v.arc(0.065, 0.03, tx, ty, tz, BODY, 0, lean ? 0 : Math.PI / 2, lean ? -lean * 1.6 : 0.3); // curling over...
+      v.cone(0.022, 0.07, tx + (lean ? Math.sign(-lean) * 0.07 : 0), ty - 0.02, tz + (lean ? 0 : 0.07), DEEP, lean ? 0 : Math.PI / 2, 0, lean ? Math.sign(lean) * 2.2 : 0); // ...to a hooked tip
+      for (let k = 0; k < 3; k++) v.ball(0.017, 0.017, 0.012, x - Math.sin(lean) * k * 0.08, 0.1 + k * 0.09, z + 0.035, PALE);
     }
   });
 }
@@ -1965,8 +1971,47 @@ void main() {
   // Sent elsewhere, it sinks under the waves where it is, then rises at its new hex with a
   // little overshoot and a slosh. At rest it bobs, sways and breathes: a few numbers on one
   // mesh's transform each frame, nothing rebuilt (the board's calm 15 fps is enough).
-  const KRAKEN_MS = 1400, KRAKEN_DEEP = 0.95;
+  // Sent elsewhere it rears up, slapping the water, plunges under in a burst of spray,
+  // and erupts at its new hex: up out of the sea in a second burst, too high, then down
+  // with a slap and a wallow. (audio.kraken() is timed to the same beats.) A splash is a
+  // white ring spreading on the water and a few drops thrown up and falling: one ring and
+  // one small point cloud each, gone when they land.
+  const KRAKEN_MS = 2200, KRAKEN_DEEP = 1.05;
   let kraken = null, krakenAt = null, krakenMove = null;
+  const splashes = [];
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
+  const dropMat = new THREE.PointsMaterial({ color: 0xf4fbff, size: 0.15, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+  function splash(x, z, big) {
+    const g = new THREE.Group();
+    g.position.set(x, SEA_Y + 0.02, z);
+    const ring = new THREE.Mesh(prim("splashRing", () => new THREE.RingGeometry(0.34, 0.46, 28).rotateX(-Math.PI / 2)), ringMat.clone());
+    const n = big ? 28 : 12, pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, sp = 0.6 + Math.random() * 0.7;
+      vel.push([Math.cos(a) * sp * 0.6, (big ? 2.2 : 1.4) + Math.random() * 1.2, Math.sin(a) * sp * 0.6]);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const drops = new THREE.Points(geo, dropMat.clone());
+    for (const o of [ring, drops]) { o.layers.set(GLOW_LAYER); o.renderOrder = 24; o.frustumCulled = false; }
+    g.add(ring, drops);
+    scene.add(g);
+    splashes.push({ g, ring, drops, vel, big, t0: performance.now() });
+  }
+  function stepSplashes() {
+    const now = performance.now();
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const sp = splashes[i], t = (now - sp.t0) / 1000, life = sp.big ? 1.1 : 0.8;
+      if (t >= life) { scene.remove(sp.g); sp.drops.geometry.dispose(); sp.ring.material.dispose(); sp.drops.material.dispose(); splashes.splice(i, 1); continue; }
+      const k = t / life;
+      sp.ring.scale.setScalar((sp.big ? 0.8 : 0.5) + k * (sp.big ? 2.4 : 1.6));
+      sp.ring.material.opacity = 0.8 * (1 - k);
+      const p = sp.drops.geometry.attributes.position;
+      sp.vel.forEach(([vx, vy, vz], j) => p.setXYZ(j, vx * t, Math.max(-0.05, vy * t - 4.9 * t * t), vz * t));
+      p.needsUpdate = true;
+      sp.drops.material.opacity = 0.9 * (1 - k * k);
+    }
+  }
   function placeKraken(key) {
     if (key === krakenAt) return;
     const was = krakenAt;
@@ -1982,38 +2027,63 @@ void main() {
     kraken.visible = true;
     const c = hexToPixel(...Object.values(splitKey(key)));
     if (was && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      krakenMove = { fx: kraken.position.x, fz: kraken.position.z, tx: c.x, tz: c.y, t0: performance.now() };
+      krakenMove = { fx: kraken.position.x, fz: kraken.position.z, tx: c.x, tz: c.y, t0: performance.now(), fired: new Set() };
     } else {
       krakenMove = null;
       kraken.position.set(c.x, SEA_Y, c.y);
     }
   }
   function stepKraken(tt) {
+    stepSplashes();
     if (!kraken || !kraken.visible) return;
     const body = kraken.userData.body;
-    let dive = 0, turn = 0;
+    let lift = 0, tilt = 0, turn = 0, squash = 1;
     if (krakenMove) {
       const m = krakenMove, k = Math.min(1, (performance.now() - m.t0) / KRAKEN_MS);
-      if (k < 0.45) { // down it goes
-        const e = k / 0.45;
-        dive = -KRAKEN_DEEP * e * e;
-        turn = e * 0.6;
+      const once = (name, at, fn) => { if (k >= at && !m.fired.has(name)) { m.fired.add(name); fn(); } };
+      if (k < 0.2) { // rears up, leaning back, slapping the water
+        const e = k / 0.2;
+        lift = Math.sin(e * Math.PI / 2) * 0.32;
+        tilt = -e * 0.35;
         kraken.position.set(m.fx, SEA_Y, m.fz);
-      } else { // and up again over there, rising a touch too far before settling
-        const e = (k - 0.45) / 0.55;
-        dive = -KRAKEN_DEEP * (1 - e) * (1 - e) + Math.sin(Math.PI * e) * 0.08;
-        turn = (1 - e) * -0.6;
+        once("slap1", 0.05, () => splash(m.fx + 0.3, m.fz + 0.1, false));
+        once("slap2", 0.13, () => splash(m.fx - 0.3, m.fz - 0.05, false));
+      } else if (k < 0.38) { // and plunges under, fast
+        const e = (k - 0.2) / 0.18;
+        lift = 0.32 - (0.32 + KRAKEN_DEEP) * e * e;
+        tilt = -0.35 + e * 0.75;
+        turn = e * 0.8;
+        kraken.position.set(m.fx, SEA_Y, m.fz);
+        once("dive", 0.27, () => splash(m.fx, m.fz, true));
+      } else if (k < 0.55) { // gone under
+        lift = -KRAKEN_DEEP;
         kraken.position.set(m.tx, SEA_Y, m.tz);
+      } else if (k < 0.7) { // erupts at the new hex, too high
+        const e = (k - 0.55) / 0.15;
+        lift = -KRAKEN_DEEP + (KRAKEN_DEEP + 0.4) * Math.sin(e * Math.PI / 2);
+        tilt = (1 - e) * 0.3;
+        turn = (1 - e) * -0.8;
+        squash = 1 + 0.15 * Math.sin(e * Math.PI);
+        kraken.position.set(m.tx, SEA_Y, m.tz);
+        once("rise", 0.57, () => splash(m.tx, m.tz, true));
+      } else { // and down again with a slap and a wallow
+        const e = (k - 0.7) / 0.3;
+        lift = 0.4 * (1 - e) * Math.cos(e * Math.PI * 2.5) * (1 - e);
+        tilt = Math.sin(e * Math.PI * 3) * 0.12 * (1 - e);
+        squash = 1 - 0.1 * Math.sin(Math.min(1, e * 3) * Math.PI) * (1 - e);
+        kraken.position.set(m.tx, SEA_Y, m.tz);
+        once("land", 0.76, () => splash(m.tx + 0.25, m.tz - 0.2, false));
+        once("land2", 0.86, () => splash(m.tx - 0.3, m.tz + 0.15, false));
       }
       if (k >= 1) krakenMove = null;
     }
-    // While it dives, out of the ink pass (the sea isn't in it, so the outline of what's
-    // under the water would show through); back in once it has surfaced.
+    // While it moves, out of the ink pass (the sea isn't in it, so the outline of what's
+    // under the water would show through); back in once it has settled.
     const wantLayer = krakenMove ? GLOW_LAYER : 0;
     if (body.userData.layer !== wantLayer) { body.layers.set(wantLayer); body.userData.layer = wantLayer; }
-    body.position.y = dive + Math.sin(tt * 1.1) * 0.025; // bobbing in the swell
-    body.rotation.set(0, turn + Math.sin(tt * 0.45) * 0.08, Math.sin(tt * 0.7) * 0.035); // a slow sway
-    body.scale.set(1, 1 + Math.sin(tt * 1.6) * 0.025, 1); // breathing
+    body.position.y = lift + Math.sin(tt * 1.1) * 0.025; // bobbing in the swell
+    body.rotation.set(tilt, turn + Math.sin(tt * 0.45) * 0.08, Math.sin(tt * 0.7) * 0.035); // a slow sway
+    body.scale.set(1, squash * (1 + Math.sin(tt * 1.6) * 0.025), 1); // breathing
   }
 
   // ----- Tempest (the barbarians): a lightning dragon -----
@@ -3192,7 +3262,7 @@ void main() {
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
     if (flight || flights.length || debris.length || farOnScreen()) dirty = true; // Tempest is about (or in view): full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
-    const busy = dirty || glide || ghost || gloomMove || krakenMove || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
+    const busy = dirty || glide || ghost || gloomMove || krakenMove || splashes.length || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
     resize();

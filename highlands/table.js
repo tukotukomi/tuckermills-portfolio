@@ -1170,7 +1170,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       else if (e.t === "build" && !built) { built = true; audio.build(); }
       else if (e.t === "discover") setTimeout(() => audio.card(4), 200); // a bright note: land ho
       else if (e.t === "summit") setTimeout(() => audio.card(5), 200); // the top of the volcano
-      else if (e.t === "robber" || e.t === "pirate") audio.reiver();
+      else if (e.t === "robber") audio.reiver();
+      else if (e.t === "pirate") audio.kraken(); // splashes and a growl, in step with the dive on screen
       else if (e.t === "longships") audio.longships();
       else if (e.t === "attack") {
         audio.attack(); // Tempest strikes...
