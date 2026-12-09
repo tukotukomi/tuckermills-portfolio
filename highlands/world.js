@@ -3110,6 +3110,13 @@ void main() {
     drag = { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.shiftKey || e.ctrlKey };
     lastPinch = null;
   });
+  // Inverted camera controls (the in-game menu; kept on this device): flip left-right
+  // and/or up-down dragging, the two-finger twist and tilt with them, for whoever finds
+  // the board moving the other way more natural.
+  const INVERT_KEY = "highlands.cameraInvert";
+  let invert = { x: false, y: false };
+  try { invert = { x: false, y: false, ...JSON.parse(localStorage.getItem(INVERT_KEY) || "{}") }; } catch {}
+  const sx = () => (invert.x ? -1 : 1), sy = () => (invert.y ? -1 : 1);
   canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) {
       if (e.pointerType === "mouse") setHover(hitAt(e.clientX, e.clientY));
@@ -3122,8 +3129,8 @@ void main() {
       const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
       if (lastPinch) {
         cam.dist *= lastPinch.d / d;
-        cam.yaw -= ang - lastPinch.ang;
-        cam.tilt += (my - lastPinch.my) * 0.006;
+        cam.yaw -= (ang - lastPinch.ang) * sx();
+        cam.tilt += (my - lastPinch.my) * 0.006 * sy();
         moveCamera();
       }
       lastPinch = { d, ang, my };
@@ -3131,7 +3138,7 @@ void main() {
       return;
     }
     if (!drag) return;
-    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    const dx = (e.clientX - prev.x) * sx(), dy = (e.clientY - prev.y) * sy();
     drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.moved < 6) return;
     if (drag.turn) {
@@ -3486,6 +3493,12 @@ void main() {
       if (kind === "ship") { shipNext = 0; shipAim = Math.atan2(-Math.cos(cam.yaw), -Math.sin(cam.yaw)); return; } // straight ahead
       if (kind === "whale") nextWhale = 0;
       else nextBirds = 0;
+    },
+    // The inverted controls, as the menu shows them, and setting them (saved on this device).
+    getInvert() { return { ...invert }; },
+    setInvert(next) {
+      invert = { ...invert, ...next };
+      try { localStorage.setItem(INVERT_KEY, JSON.stringify(invert)); } catch {}
     },
     setColors(cols) {
       const next = (cols || []).filter(Boolean);

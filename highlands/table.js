@@ -765,6 +765,15 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           "aria-checked": String((audio.prefs.song || "pipes") === name),
           onclick: () => { audio.setSong(name); draw(); },
         }, t("song." + name)))),
+      world && (() => { // the camera, the other way round, for whoever finds that more natural
+        const inv = world.getInvert();
+        return h("div", { class: "row", role: "group", "aria-label": t("camera") },
+          h("span", {}, t("camera") + ":"),
+          [["x", "camera.invertX"], ["y", "camera.invertY"]].map(([axis, key]) => h("button", {
+            class: "small" + (inv[axis] ? " on" : ""), "aria-pressed": String(!!inv[axis]),
+            onclick: () => { world.setInvert({ [axis]: !inv[axis] }); draw(); },
+          }, t(key))));
+      })(),
       h("div", { class: "row", role: "radiogroup", "aria-label": t("icons") },
         h("span", {}, t("icons") + ":"),
         ICON_STYLES.map((name) => h("button", {

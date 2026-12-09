@@ -164,6 +164,7 @@ const STRINGS = {
     "card.discard": "Discard", "card.fresh": "Bought this turn: you can play it from your next turn.",
     "card.vpNote": "Counts toward your points. It stays hidden until the end.",
     "confirm.title": "Build here?", "sure.title": "Confirm Your Choice", "sure.robber": "Send Gloom here", "sure.pirate": "Send the Kraken here", "confirm.here": "Here", "confirm.tower": "Raise a tower",
+    "camera": "Camera", "camera.invertX": "Invert horizontal", "camera.invertY": "Invert vertical",
     "sound": "Sound", "sound.song": "Song", "song.pipes": "Pipe air", "song.drums": "War drums", "sound.music": "Music", "sound.sfx": "Sounds", "sound.volume": "Music volume",
     "menu": "Menu", "close": "Close",
     "players.more": "Show more about each player", "players.less": "Show less about each player",
