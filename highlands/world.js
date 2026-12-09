@@ -549,7 +549,7 @@ function shipModel(owner, black = false) {
 // The Kraken (the sea's robber): a dark crimson head rising out of the water under a
 // ridge of spines, big glowing gold eyes with slit pupils under angry brows, a hooked
 // beak with teeth, tentacles looping up through the waves all round, and three reared up,
-// curling over with hooked tips, pale suckers on them. Menacing, never gory.
+// curling over at the tips, pale suckers on them. Menacing, never gory.
 function krakenModel() {
   return model("kraken", (v) => {
     const BODY = 0x9a2a24, DARK = 0x5c1818, DEEP = 0x3c0f12, PALE = 0xe8b49a, EYE = 0xffd23a, BONE = 0xf4ead8;
@@ -570,8 +570,7 @@ function krakenModel() {
     for (const [x, z, h, lean] of [[-0.27, 0.08, 0.3, 0.25], [0.27, 0.08, 0.3, -0.25], [0.04, -0.3, 0.36, 0]]) { // three reared up
       v.cap(0.038, h, x, 0.05 + h / 2, z, BODY, lean ? 0 : -0.3, 0, lean);
       const tx = x - Math.sin(lean) * h * 0.9 + (lean ? -Math.sign(lean) * 0.05 : 0), ty = 0.1 + h, tz = z + (lean ? 0 : -0.1);
-      v.arc(0.065, 0.03, tx, ty, tz, BODY, 0, lean ? 0 : Math.PI / 2, lean ? -lean * 1.6 : 0.3); // curling over...
-      v.cone(0.022, 0.07, tx + (lean ? Math.sign(-lean) * 0.07 : 0), ty - 0.02, tz + (lean ? 0 : 0.07), DEEP, lean ? 0 : Math.PI / 2, 0, lean ? Math.sign(lean) * 2.2 : 0); // ...to a hooked tip
+      v.arc(0.065, 0.03, tx, ty, tz, BODY, 0, lean ? 0 : Math.PI / 2, lean ? -lean * 1.6 : 0.3); // curling over at the tip
       for (let k = 0; k < 3; k++) v.ball(0.017, 0.017, 0.012, x - Math.sin(lean) * k * 0.08, 0.1 + k * 0.09, z + 0.035, PALE);
     }
   });
