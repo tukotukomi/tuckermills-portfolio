@@ -1146,10 +1146,17 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const land = () => { dieFace(red, e.red); dieFace(yellow, e.yellow); box.classList.add("landed"); };
     if (calm) land();
     else {
+      // Each face flickers only while its die is in the air. From the moment it touches the
+      // table (rs-tumble's 55%, rs-tumble-2's 58% in style.css) it shows its final face, which
+      // then turns with the die through its last spin and settles with it.
       const rnd = () => 1 + Math.floor(Math.random() * 6);
-      dieFace(red, rnd()); dieFace(yellow, rnd());
-      const spin = setInterval(() => { dieFace(red, rnd()); dieFace(yellow, rnd()); }, 80);
-      setTimeout(() => { clearInterval(spin); if (rollShow === box) land(); }, ROLL_LAND);
+      const spins = [[red, e.red, 0.55], [yellow, e.yellow, 0.58]].map(([el, n, at]) => {
+        dieFace(el, rnd());
+        const spin = setInterval(() => dieFace(el, rnd()), 80);
+        setTimeout(() => { clearInterval(spin); dieFace(el, n); }, ROLL_LAND * at);
+        return spin;
+      });
+      setTimeout(() => { spins.forEach(clearInterval); if (rollShow === box) land(); }, ROLL_LAND);
     }
     setTimeout(() => box.classList.add("out"), ROLL_LAND + ROLL_HOLD);
     setTimeout(() => { box.remove(); if (rollShow === box) rollShow = null; }, ROLL_LAND + ROLL_HOLD + 400);
