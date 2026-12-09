@@ -34,12 +34,19 @@ function check(s, where) {
   }
   for (const p of s.players) for (const n of [...Object.values(p.res), ...Object.values(p.comm)]) if (n < 0) fail("negative cards");
   // King of the Hill: a climb takes a ladder and nothing else; a ladder is on a climb, or
-  // up from the water onto a raised hex.
+  // up a cliff face over its owner's birlinn (pieces.l).
   const T = topo(s);
+  for (const [e, l] of Object.entries(s.pieces.l || {})) {
+    const pc = s.pieces.e[e];
+    if (!s.rules.koth || !pc || pc.kind !== "ship" || pc.owner !== l.owner) fail("a cliff Ladder without its birlinn " + e);
+  }
+  s.players.forEach((_, i) => {
+    const n = Object.values(s.pieces.e).filter((x) => x.owner === i && x.kind === "ladder").length + Object.values(s.pieces.l || {}).filter((x) => x.owner === i).length;
+    if (n > LIMITS.ladder) fail("too many ladders");
+  });
   for (const [e, pc] of Object.entries(s.pieces.e)) {
     const climb = T.edges.get(e).climb;
-    const shore = T.edges.get(e).v.some((v) => T.vertices.get(v).z >= 1 && T.vertices.get(v).hexes.some((k) => T.hexMap.get(k).t === "sea"));
-    if (pc.kind === "ladder" && (!s.rules.koth || climb > 1 || (climb === 0 && !shore))) fail("ladder off a climb or shore " + e);
+    if (pc.kind === "ladder" && (!s.rules.koth || climb !== 1)) fail("ladder off a climb " + e);
     if (pc.kind === "road" && s.rules.koth && climb) fail("road up a climb " + e);
   }
   s.players.forEach((_, i) => {

@@ -4,7 +4,7 @@
 // climbing), then plays a ladder up from a croft on the base: a road can't go up a height,
 // a ladder can (and only one level, joined to the builder's own roads), and a ladder
 // carries the road on, counting toward the longest route. The map needs King of the Hill.
-import { createGame, apply, topo, legalSpots, roadOk, ladderOk, shipOk, routeLength } from "../engine/game.js";
+import { createGame, apply, topo, legalSpots, roadOk, ladderOk, shipOk, routeLength, piecesLeft } from "../engine/game.js";
 import { SCENARIOS, generateBoard } from "../engine/boards.js";
 import { COST } from "../engine/data.js";
 
@@ -85,28 +85,38 @@ try { upFrom(false); fail("Volcanic Ruin without King of the Hill"); } catch {}
   s.turn = { n: 5, player: 0, rolled: true, todo: [], dice: null, devPlayed: false, builtShips: [], shipMoved: false };
   for (const e of high) { const v = e.v[0]; s.pieces.v[v] = { owner: 0, kind: "croft" }; if (shipOk(s, 0, e.id)) fail("a birlinn at the cliffs " + e.id); delete s.pieces.v[v]; }
 }
-// Up from a birlinn: no croft from the boat, a Ladder straight up onto the raised hex,
-// and then a croft at the top of it.
+// Up from a birlinn: no croft from the boat; a Ladder straight up the cliff face from it,
+// taking no hex side (pieces.l), so the birlinn keeps its edge and more birlinns pass
+// along the shore; the birlinn is then held fast; crofts and roads go on from the top.
 {
   const s = createGame({ players: ["A", "B"], seed: 3, sea: true, koth: true, scenario: "volcano" });
   for (const h of s.board.hexes) if (h.t === "fog") { h.t = "pine"; h.n = 5; } // the haar found: base land, one up
   s.board.sig += "#land";
   const T3 = topo(s);
-  const shore = [...T3.vertices.values()].find((v) => v.z === 1 && v.hexes.some((k) => T3.hexMap.get(k).t === "sea") &&
-    v.edges.some((e) => T3.edges.get(e).sea && !T3.edges.get(e).land) && v.edges.some((e) => T3.edges.get(e).land));
-  const seaEdge = shore.edges.find((e) => T3.edges.get(e).sea && !T3.edges.get(e).land);
-  const up = shore.edges.find((e) => T3.edges.get(e).land);
+  const face = (e) => { const E = T3.edges.get(e); return E.land && E.sea && E.hexes.length === 2; };
+  const faceE = [...T3.edges.keys()].find((e) => face(e) && T3.edges.get(e).v.every((v) => T3.vertices.get(v).z === 1));
+  const [a, b] = T3.edges.get(faceE).v;
   s.setup = null;
   s.turn = { n: 5, player: 0, rolled: true, todo: [], dice: null, devPlayed: false, builtShips: [], shipMoved: false };
-  s.pieces.e[seaEdge] = { owner: 0, kind: "ship", turn: 1 };
+  s.pieces.e[faceE] = { owner: 0, kind: "ship", turn: 1 };
   s.players[0].res = { timber: 9, limestone: 9, chicken: 9, oats: 9, stone: 9 };
   for (const k of Object.keys(s.bank.res)) s.bank.res[k] -= 9;
-  if (legalSpots(s, 0, "croft").includes(shore.id)) fail("a croft from a birlinn below the cliff");
-  if (roadOk(s, 0, up)) fail("a road from a birlinn up the cliff");
-  if (!ladderOk(s, 0, up)) fail("no Ladder up from a birlinn");
-  if (ladderOk(s, 1, up)) fail("a Ladder up from someone else's birlinn");
-  const t = apply(s, 0, { type: "build", what: "ladder", at: up }).state;
-  if (!legalSpots(t, 0, "croft").includes(shore.id)) fail("no croft at the top of the Ladder");
+  const crofts = legalSpots(s, 0, "croft");
+  if (crofts.includes(a) || crofts.includes(b)) fail("a croft from a birlinn below the cliff");
+  if (T3.vertices.get(a).edges.some((e) => e !== faceE && T3.edges.get(e).land && roadOk(s, 0, e))) fail("a road from a birlinn up the cliff");
+  if (!ladderOk(s, 0, faceE)) fail("no Ladder up the cliff from a birlinn");
+  if (ladderOk(s, 1, faceE)) fail("a Ladder up from someone else's birlinn");
+  const inland = T3.vertices.get(a).edges.find((e) => e !== faceE && T3.edges.get(e).land && !T3.edges.get(e).sea);
+  if (inland && ladderOk(s, 0, inland)) fail("a Ladder along the level from a birlinn");
+  const t = apply(s, 0, { type: "build", what: "ladder", at: faceE }).state;
+  if (!t.pieces.l || !t.pieces.l[faceE] || t.pieces.l[faceE].owner !== 0) fail("no Ladder on the cliff face");
+  if (!t.pieces.e[faceE] || t.pieces.e[faceE].kind !== "ship") fail("the Ladder took the birlinn's edge");
+  const c2 = legalSpots(t, 0, "croft");
+  if (!c2.includes(a) && !c2.includes(b)) fail("no croft at the top of the Ladder");
+  if (inland && !roadOk(t, 0, inland)) fail("no road on from the top of the Ladder");
+  if (legalSpots(t, 0, "ship").length === 0) fail("the Ladder blocks birlinns along the shore");
+  try { apply(t, 0, { type: "moveShip", from: faceE, to: legalSpots(t, 0, "ship")[0] }); fail("a birlinn under a Ladder sailed off"); } catch {}
+  if (piecesLeft(t, 0).ladder !== piecesLeft(s, 0).ladder - 1) fail("a cliff Ladder isn't counted against the six");
 }
 // King of the Hill only on maps with heights.
 if (createGame({ players: ["A", "B"], seed: 1, sea: true, koth: true, scenario: "haar" }).rules.koth) fail("King of the Hill on a flat map");

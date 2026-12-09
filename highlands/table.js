@@ -363,6 +363,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     return Object.keys(view.pieces.e).filter((e) => {
       const pc = view.pieces.e[e];
       if (pc.owner !== me || pc.kind !== "ship" || view.turn.builtShips.includes(e)) return false;
+      if (view.pieces.l && view.pieces.l[e]) return false; // a Ladder holds it to the cliff
       if (view.board.pirate && T.edges.get(e).hexes.includes(view.board.pirate)) return false;
       return T.edges.get(e).v.some((v) => {
         const b = view.pieces.v[v];

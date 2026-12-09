@@ -422,8 +422,21 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
     if (!L.smart) addAll(wantRoads ? 6 : 2, rest);
     else if (!toward.length) addAll(0.5, rest, 2);
   }
+  // King of the Hill: up the cliff from a birlinn moored under a raised hex, where there's
+  // open land above worth a croft.
+  if (s.rules.koth && left.ladder > 0 && has(pl, COST.ladder) && !keepFor(COST.ladder)) {
+    const T = topo(s);
+    for (const e of legalSpots(s, p, "ladder")) {
+      if (!s.pieces.e[e]) continue; // (a climb between heights: done above)
+      const best = Math.max(...T.edges.get(e).v.map((v) => {
+        const V = T.vertices.get(v);
+        return !s.pieces.v[v] && !V.adj.some((w) => s.pieces.v[w]) ? spotValue(s, p, v, L) : 0;
+      }));
+      if (best > 0) c.push([L.route + best, { type: "build", what: "ladder", at: e }]);
+    }
+  }
   if (SEA && !s.turn.shipMoved && rnd() < 0.3) {
-    const ships = Object.keys(s.pieces.e).filter((e) => s.pieces.e[e].owner === p && s.pieces.e[e].kind === "ship");
+    const ships = Object.keys(s.pieces.e).filter((e) => s.pieces.e[e].owner === p && s.pieces.e[e].kind === "ship" && !(s.pieces.l && s.pieces.l[e]));
     const targets = legalSpots(s, p, "ship");
     const toward = pn ? targets.filter(pn.onPath) : [];
     if (ships.length && targets.length) c.push([toward.length ? 3 : 1, { type: "moveShip", from: pick(rnd, ships), to: pick(rnd, toward.length ? toward : targets) }]);
