@@ -807,6 +807,21 @@ body.modal-open { overflow: hidden; }
 .cp-name { margin: -4px 0 0; text-align: center; font-weight: bold; font-size: 1.1rem; }
 
 /* ---------- the dice, rolled across the middle of the screen (table.js showRoll) ---------- */
+/* ----- the ✓ and ✕ floating by a marked spot (table.js sureButtons) ----- */
+.sure-btns { position: fixed; left: 0; top: 0; z-index: 15; display: flex; gap: 18px; pointer-events: none; }
+.sure-btns .sure-btn {
+  pointer-events: auto; width: 52px; height: 52px; min-width: 0; padding: 0; margin: 0; border-radius: 50%;
+  border: 3px solid #fff; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.35);
+  animation: sure-pop 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.sure-btns .sure-btn svg { width: 28px; height: 28px; }
+.sure-btns .sure-btn.no { background: #d23a32; }
+.sure-btns .sure-btn.yes { background: #2e9e4a; }
+.sure-btns .sure-btn.shown { animation: none; }
+.sure-btns .sure-btn:active { transform: scale(0.92); }
+@keyframes sure-pop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sure-btns .sure-btn { animation: none; } }
 .roll-show {
   position: fixed; left: 50%; top: 40%; z-index: 60; pointer-events: none;
   transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px;

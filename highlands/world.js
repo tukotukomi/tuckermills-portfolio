@@ -3199,6 +3199,20 @@ void main() {
       const rect = canvas.getBoundingClientRect();
       return { x: rect.left + ((_v.x + 1) / 2) * rect.width, y: rect.top + ((1 - _v.y) / 2) * rect.height, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 };
     },
+    // Where a spot of a pick (a hex, corner or edge) is on screen (client pixels), e.g. to
+    // put the ✓ and ✕ by the one you've marked.
+    spotOnScreen(kind, id) {
+      let x, z, y = TOP + 0.3;
+      if (kind === "hex") { const [q, r] = id.split(",").map(Number); ({ x, y: z } = hexToPixel(q, r)); }
+      else if (kind === "edge") {
+        const [a, b] = id.split("|").map((k) => cornerToPixel(k));
+        x = (a.x + b.x) / 2; z = (a.y + b.y) / 2;
+      } else ({ x, y: z } = cornerToPixel(id));
+      camera.updateMatrixWorld();
+      _v.set(x, y, z).project(camera);
+      const rect = canvas.getBoundingClientRect();
+      return { x: rect.left + ((_v.x + 1) / 2) * rect.width, y: rect.top + ((1 - _v.y) / 2) * rect.height, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 };
+    },
     // Where each pickable spot is on the screen (client pixels), for tests and tools.
     targetsOnScreen() {
       camera.updateMatrixWorld();

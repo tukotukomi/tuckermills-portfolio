@@ -899,6 +899,37 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         h("span", {}, name), free ? h("small", { class: "free" }, t("free")) : chips(COST[o.what]));
     })));
   }
+  // The ✓ and ✕ for a marked spot (surePick): two round buttons floating just above it,
+  // kept there as the camera moves (one small loop, only while they're up).
+  function sureButtons(at) {
+    sureAt = at;
+    if (!at) { if (sureEl) { sureEl.remove(); sureEl = null; } return; }
+    if (!sureEl) {
+      const no = h("button", { class: "sure-btn no", type: "button", onclick: () => setUI({ target: null }) });
+      const yes = h("button", { class: "sure-btn yes", type: "button", onclick: () => sureAt && sureAt.sure.onDo(sureAt.id) });
+      const svg = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      no.innerHTML = svg("M7 7l10 10M17 7 7 17");
+      yes.innerHTML = svg("M5.5 12.5l4.2 4.2L18.5 7.5");
+      sureEl = h("div", { class: "sure-btns" }, no, yes);
+      root.append(sureEl); // in the table, so it goes when the table does
+      for (const b of [no, yes]) b.addEventListener("animationend", () => b.classList.add("shown"), { once: true }); // pop in once, not on every redraw
+      const el = sureEl;
+      const follow = () => {
+        if (sureEl !== el || !sureAt || !world || !root.isConnected) return;
+        const p = world.spotOnScreen(sureAt.kind, sureAt.id);
+        // Centred just above the spot, so the see-through piece there stays in view
+        // (below it when the spot is near the top of the screen).
+        const w = el.offsetWidth, ht = el.offsetHeight, above = p.y - ht - 40 > 60;
+        el.style.transform = "translate(" + Math.round(p.x - w / 2) + "px, " + Math.round(above ? p.y - ht - 40 : p.y + 40) + "px)";
+        el.style.visibility = p.visible ? "" : "hidden";
+        requestAnimationFrame(follow);
+      };
+      requestAnimationFrame(follow);
+    }
+    const [no, yes] = sureEl.children;
+    no.setAttribute("aria-label", t("cancel"));
+    yes.setAttribute("aria-label", at.sure.button(at.id)); // e.g. "Send Gloom here", for screen readers
+  }
   function previewOf(view, me, options) {
     const o = options.find((x) => !["knightMenu", "sail"].includes(x.what));
     if (!o) return null;
@@ -957,6 +988,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     setPlayerColors(cols);
     if (w3) w3.setColors(cols);
     if (w3) w3.update(view, boardSel, preview);
+    sureButtons(w3 && target != null ? { kind: mode.kind, id: target, sure } : null);
     const flatSel = boardSel && boardSel.kind === "mixed" ? null : boardSel; // the flat board picks one kind at a time
     const stage = w3 ? h("div", { class: "stage" }, w3.el) : h("div", { class: "stage flat" },
       h("div", { class: "board-scroll" }, h("div", { class: "board-zoom", style: "width:" + ui.zoom * 100 + "%" }, renderBoard(view, { select: flatSel }))));
@@ -967,7 +999,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       sheetKind = "menu";
       sheet = menuSheet(view, s); // the menu opens any time, even while the island waits for a pick
       sheetTitle = t("menu");
-    } else if (target != null) {
+    } else if (target != null && !w3) { // (on the 3D island, the ✓ and ✕ float by the spot instead: sureButtons)
       sheet = h("div", { class: "confirm" }, h("div", { class: "row wrap" },
         h("button", { class: "primary confirm-btn", onclick: () => sure.onDo(target) }, h("span", {}, sure.button(target)))));
       sheetTitle = t("sure.title");
@@ -1065,6 +1097,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     }
     if (w3) w3.setPhotoMode(false);
     root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud, raised));
+    if (sureEl) root.append(sureEl); // the floating ✓ and ✕ ride over the redrawn table
     if (sheetKey !== null && sheetKey === lastSheet) { const b = root.querySelector(".sheet-body"); if (b) b.scrollTop = scrolls[0]; }
     if (cardKey !== null && cardKey === lastCard) { const c = root.querySelector(".card-big"); if (c) c.scrollTop = scrolls[1]; }
     lastSheet = sheetKey;
@@ -1075,6 +1108,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   const ROLL_LAND = 750, ROLL_HOLD = 1500;
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   let rollShow = null;
+  let sureEl = null, sureAt = null; // the floating ✓ and ✕ (sureButtons) and the spot they're for
   let clericNext = false; // a Cleric was just played: Gloom's next move is her being driven off
   let inkCtx = null; // inkCentre's measuring canvas
   // (Nothing declared with let or const may go below this return: it would never be set.)
