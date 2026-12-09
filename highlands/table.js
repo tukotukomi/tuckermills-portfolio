@@ -1051,6 +1051,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   const ROLL_LAND = 750, ROLL_HOLD = 1500;
   const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   let rollShow = null;
+  let clericNext = false; // a Cleric was just played: Gloom's next move is her being driven off
   let inkCtx = null; // inkCentre's measuring canvas
   // (Nothing declared with let or const may go below this return: it would never be set.)
 
@@ -1068,6 +1069,13 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           const wards = prevView ? Object.entries(prevView.pieces.k || {}).filter(([, k]) => k.active).map(([at, k]) => ({ at, level: k.level })) : [];
           world.tempestPass(wards, e.defense >= e.strength);
         } else if (e.t === "cityLost") world.strike(e.at, e.p);
+        // A Cleric (the card, or a ward sent to drive her off) is followed by a move of
+        // Gloom: that move is a rout in the Cleric's light, not her usual sweep.
+        else if ((e.t === "playDev" && e.card === "knight") || e.t === "chase") clericNext = true;
+        else if (e.t === "robber" || e.t === "pirate" || e.t === "turn") {
+          if (e.t === "robber" && clericNext && world.chaseGloom) world.chaseGloom();
+          clericNext = false;
+        }
       }
       for (const e of next.events || []) {
         const line = eventLine(e, next.view);

@@ -1662,30 +1662,114 @@ void main() {
   // the tile's dark tint fading out behind her and in beneath her (gloomMove). Under a
   // second, and only moves what's already there.
   const GLOOM_MOVE_MS = 850;
-  let gloomAt = null, gloomMove = null;
+  let gloomAt = null, gloomMove = null, gloomChased = false;
+  // A Cleric drives her off (chaseGloom, told just before the view that moves her): not her
+  // own sweep but a rout. A shaft of golden light falls on her tile and a ring of it bursts
+  // across the ground; she shrinks and shudders in it, then flees high and small, and only
+  // swells back to herself once she's landed well away. Made on first use: a cone and a disc.
+  const CHASE_MS = 1900;
+  let clericLight = null;
+  function makeClericLight() {
+    const gold = `
+      vec3 gold(float t) { return mix(vec3(1.0, 0.78, 0.38), vec3(1.0, 0.97, 0.82), t); }`;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.8, 3.2, 20, 1, true).translate(0, 1.6, 0),
+      new THREE.ShaderMaterial({
+        uniforms: { uA: { value: 0 }, uTime: lifeTime },
+        vertexShader: `
+          varying vec2 vUv; varying vec3 vN, vV;
+          void main() {
+            vUv = uv; vN = normalize(normalMatrix * normal);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform float uA, uTime; varying vec2 vUv; varying vec3 vN, vV;${gold}
+          void main() {
+            float face = abs(dot(normalize(vN), normalize(vV))); // soft at its edges, as light is
+            float rays = 0.75 + 0.25 * sin(vUv.x * 62.8 + uTime * 3.0) * sin(vUv.x * 25.1 - uTime * 1.7);
+            float a = uA * pow(1.0 - vUv.y, 1.4) * smoothstep(0.0, 0.6, face) * rays;
+            gl_FragColor = vec4(gold(1.0 - vUv.y) * a, 1.0);
+            #include <colorspace_fragment>
+          }`,
+        transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.6, 40).rotateX(-Math.PI / 2),
+      new THREE.ShaderMaterial({
+        uniforms: { uA: { value: 0 }, uRing: { value: 0 } },
+        vertexShader: `varying vec2 vP; void main() { vP = position.xz / 1.6; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          uniform float uA, uRing; varying vec2 vP;${gold}
+          void main() {
+            float d = length(vP);
+            float glow = uA * smoothstep(0.55, 0.0, d);                                    // the light where it falls
+            float ring = (1.0 - uRing) * smoothstep(0.07, 0.0, abs(d - uRing)) * step(0.001, uRing); // and the ring it throws out
+            gl_FragColor = vec4(gold(d) * (glow * 0.8 + ring), 1.0);
+            #include <colorspace_fragment>
+          }`,
+        transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+      }));
+    pool.position.y = TOP + 0.03;
+    const g = new THREE.Group();
+    g.add(shaft, pool);
+    for (const o of [shaft, pool]) { o.layers.set(GLOW_LAYER); o.renderOrder = 24; o.frustumCulled = false; }
+    g.visible = false;
+    scene.add(g);
+    return { g, shaft: shaft.material.uniforms, pool: pool.material.uniforms };
+  }
+  function chaseGloom() { gloomChased = true; }
   function placeGloom(key) {
     if (key === gloomAt) return;
-    const was = gloomAt;
+    const was = gloomAt, chased = gloomChased;
     gloomAt = key;
+    gloomChased = false;
     gloom.visible = !!key;
     gloomMove = null;
+    gloom.scale.setScalar(1);
+    if (clericLight) clericLight.g.visible = false;
     gloomTint.material.opacity = 0.55;
     gloomTint.position.y = TOP + 0.012;
     if (!key) return;
     const c = hexToPixel(...Object.values(splitKey(key)));
-    if (was && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      gloomMove = { fx: gloom.position.x, fz: gloom.position.z, tx: c.x, tz: c.y, t0: performance.now() };
-    else gloom.position.set(c.x, 0, c.y);
+    if (was && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gloomMove = { fx: gloom.position.x, fz: gloom.position.z, tx: c.x, tz: c.y, t0: performance.now(), chased };
+      if (chased) {
+        clericLight = clericLight || makeClericLight();
+        clericLight.g.position.set(gloom.position.x, 0, gloom.position.z);
+        clericLight.g.visible = true;
+      }
+    } else gloom.position.set(c.x, 0, c.y);
   }
+  const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k)); // in and out
+  const span01 = (k, a, b) => Math.min(1, Math.max(0, (k - a) / (b - a)));
   function stepGloomMove() {
     if (!gloomMove) return;
-    const m = gloomMove, k = Math.min(1, (performance.now() - m.t0) / GLOOM_MOVE_MS);
-    const e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); // ease in and out
+    const m = gloomMove;
+    if (m.chased) return stepGloomChase(m);
+    const k = Math.min(1, (performance.now() - m.t0) / GLOOM_MOVE_MS);
+    const e = ease(k);
     const y = Math.sin(Math.PI * e) * 0.8; // up and over
     gloom.position.set(m.fx + (m.tx - m.fx) * e, y, m.fz + (m.tz - m.fz) * e);
     gloomTint.position.y = TOP + 0.012 - y; // the tint stays on the ground...
     gloomTint.material.opacity = 0.55 * Math.min(1, Math.max(0, 1 - k / 0.15, (k - 0.7) / 0.3)); // ...gone while she flies
     if (k >= 1) gloomMove = null;
+  }
+  function stepGloomChase(m) {
+    const t = performance.now() - m.t0, k = Math.min(1, t / CHASE_MS), L = clericLight;
+    // 0 to .32: the light comes down on her, and she cowers in it, shrinking and shaking.
+    // .32 to .75: she flees, high and small. .75 to 1: she lands far off and the light fades.
+    const fall = span01(k, 0, 0.14), cower = span01(k, 0.08, 0.32), flee = ease(span01(k, 0.32, 0.75)), land = span01(k, 0.75, 1);
+    L.shaft.uA.value = 0.95 * fall * (1 - span01(k, 0.5, 0.85));
+    L.pool.uA.value = 0.9 * fall * (1 - span01(k, 0.45, 0.8));
+    L.pool.uRing.value = span01(k, 0.12, 0.5);
+    const shake = (1 - flee) * cower * 0.04;
+    const s = 1 - 0.55 * cower + 0.55 * land;
+    const y = Math.sin(Math.PI * flee) * 1.4 + cower * 0.12 * (1 - flee) + TOP * (1 - s); // (shrunk about the tile top, not the sea floor)
+    gloom.position.set(m.fx + (m.tx - m.fx) * flee + Math.sin(t * 0.09) * shake, y,
+      m.fz + (m.tz - m.fz) * flee + Math.cos(t * 0.11) * shake);
+    gloom.scale.setScalar(s);
+    gloomTint.position.y = (TOP + 0.012 - y) / s; // her shadow-tint burns off under the light, and comes back where she lands
+    gloomTint.material.opacity = 0.55 * Math.max(1 - span01(k, 0.02, 0.2), land);
+    if (k >= 1) { gloomMove = null; gloom.scale.setScalar(1); L.g.visible = false; }
   }
   function stepGloom(tt) {
     if (!gloom.visible) return;
@@ -2995,6 +3079,7 @@ void main() {
     // Tempest: she passes over (driven off by the wards at these corners, or not), and
     // breaks a tower (call strike before the update that shows it gone).
     tempestPass,
+    chaseGloom, // a Cleric drives Gloom off: call before the update that moves her
     strike,
     poseTempest,
     // Photo mode: the island alone (no number chits, harbour signs, highlights, ghost or
