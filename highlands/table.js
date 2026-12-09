@@ -114,10 +114,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     ui.sheet = null;
     ui.confirm = null;
     ui.place = null;
+    ui.target = null;
     send({ t: "act", action });
     draw();
   };
   const setUI = (patch) => {
+    if ("mode" in patch && !("target" in patch)) patch = { ...patch, target: null }; // a new pick starts unmarked
     ui = { ...ui, ...patch };
     draw();
   };
@@ -154,6 +156,16 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   // ---------- board picking ----------
   function pick(kind, ids, onPick, label, extra = {}) {
     return { kind, ids: new Set(ids), onPick, label, ...extra };
+  }
+  // A pick that does something for good (send Gloom, move a ward, take a tower...): like
+  // building, the first tap only marks the spot (with a see-through Gloom or Kraken where
+  // she'd go, via ghost), and the button in the sheet, or a second tap there, does it.
+  function surePick(kind, ids, onDo, label, extra = {}) {
+    return pick(kind, ids, (id) => {
+      if (ui.target === id) return onDo(id);
+      if (world && kind !== "hex") world.focusSpot((kind === "vertex" ? "v:" : "e:") + id);
+      setUI({ target: id });
+    }, label, { ...extra, sure: { onDo, base: extra.picked || null, ghost: extra.ghost || null, button: extra.button || (() => label) } });
   }
 
   // What the rules want from me right now (a board pick and/or panel content).
@@ -200,8 +212,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         const land = view.board.hexes.filter((x) => x.t !== "sea" && x.t !== "fog").map((x) => hexKey(x.q, x.r)).filter((k) => k !== view.board.robber);
         const sea = pd.pirate ? view.board.hexes.filter((x) => x.t === "sea").map((x) => hexKey(x.q, x.r)).filter((k) => k !== view.board.pirate) : [];
         const seaSet = new Set(sea);
-        return { mode: pick("hex", [...land, ...sea], (k) => act({ type: "moveRobber", hex: k, pirate: seaSet.has(k) }),
-          t(pd.pirate ? "p.robberOrPirate" : "p.robber")) };
+        return { mode: surePick("hex", [...land, ...sea], (k) => act({ type: "moveRobber", hex: k, pirate: seaSet.has(k) }),
+          t(pd.pirate ? "p.robberOrPirate" : "p.robber"), {
+            ghost: (k) => ({ what: seaSet.has(k) ? "pirate" : "gloom", at: k }),
+            button: (k) => t(seaSet.has(k) ? "sure.pirate" : "sure.robber"),
+          }) };
       }
       case "steal":
         return { panel: choice(t("p.steal"), pd.from.map((i) => [view.players[i].name, () => act({ type: "steal", victim: i })])) };
@@ -224,7 +239,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       }
       case "cityLoss": {
         const towers = Object.keys(view.pieces.v).filter((v) => view.pieces.v[v].owner === me && view.pieces.v[v].kind === "tower" && !view.pieces.v[v].metro);
-        return { mode: pick("vertex", towers, (v) => act({ type: "loseCity", v }), t("p.cityLoss")) };
+        return { mode: surePick("vertex", towers, (v) => act({ type: "loseCity", v }), t("p.cityLoss")) };
       }
       case "defenderTie":
         return { panel: choice(t("p.defenderTie"), Object.keys(TRACKS).filter((k) => view.progressDecks[k] > 0)
@@ -233,14 +248,14 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "progressDiscard":
         return { panel: choice(t("p.progressDiscard"), pl.progress.map((c) => [t("pc." + c), () => act({ type: "discardProgress", card: c })])) };
       case "metro":
-        return { mode: pick("vertex", freeTowerFor(view, me), (v) => act({ type: "placeMetro", v }), t("p.metro", { name: t("metro." + pd.track) })) };
+        return { mode: surePick("vertex", freeTowerFor(view, me), (v) => act({ type: "placeMetro", v }), t("p.metro", { name: t("metro." + pd.track) })) };
       case "displaced":
-        return { mode: pick("vertex", pd.options, (v) => act({ type: "relocateKnight", v }), t("p.displaced")) };
+        return { mode: surePick("vertex", pd.options, (v) => act({ type: "relocateKnight", v }), t("p.displaced")) };
       case "deserter":
-        return { mode: pick("vertex", Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me), (v) => act({ type: "surrenderKnight", v }), t("p.deserter")) };
+        return { mode: surePick("vertex", Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me), (v) => act({ type: "surrenderKnight", v }), t("p.deserter")) };
       case "deserterPlace":
         return {
-          mode: pick("vertex", legalSpots(view, me, "knight"), (v) => act({ type: "placeDeserter", v }), t("p.deserterPlace", { name: t("knight." + pd.level) })),
+          mode: surePick("vertex", legalSpots(view, me, "knight"), (v) => act({ type: "placeDeserter", v }), t("p.deserterPlace", { name: t("knight." + pd.level) })),
           panel: choice("", [[t("skip"), () => act({ type: "placeDeserter", v: null })]]),
         };
       case "spy": {
@@ -333,8 +348,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     return choice(t("knight." + k.level), [
       [t("activate"), () => act({ type: "activateKnight", v }), k.active || !canAfford(pl, COST.activate)],
       [t("promote"), () => act({ type: "promoteKnight", v }), !promoOk || !canAfford(pl, COST.promote)],
-      [t("move"), () => setUI({ mode: pick("vertex", reach.empty, (to) => act({ type: "moveKnight", from: v, to }), t("move")) }), !ready || !reach.empty.length],
-      [t("displace"), () => setUI({ mode: pick("vertex", weaker, (to) => act({ type: "displaceKnight", from: v, to }), t("displace")) }), !ready || !weaker.length],
+      [t("move"), () => setUI({ mode: surePick("vertex", reach.empty, (to) => act({ type: "moveKnight", from: v, to }), t("move"), { ghost: (to) => ({ what: "knight", at: to, owner: me, level: k.level }) }) }), !ready || !reach.empty.length],
+      [t("displace"), () => setUI({ mode: surePick("vertex", weaker, (to) => act({ type: "displaceKnight", from: v, to }), t("displace")) }), !ready || !weaker.length],
       [t("chase"), () => act({ type: "chaseRobber", v }), !ready || !byRobber],
       [t("cancel"), () => setUI({ knight: null })],
     ]);
@@ -360,7 +375,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const probe = structuredClone(view);
     delete probe.pieces.e[from];
     const targets = [...T.edges.keys()].filter((e) => e !== from && shipOk(probe, me, e));
-    setUI({ confirm: null, mode: pick("edge", targets, (to) => act({ type: "moveShip", from, to }), t("moveShip")) });
+    setUI({ confirm: null, mode: surePick("edge", targets, (to) => act({ type: "moveShip", from, to }), t("moveShip"), { ghost: (to) => ({ what: "ship", at: to, owner: me }) }) });
   }
   function shipMoveMode(view, me) {
     return pick("edge", movableShips(view, me), (from) => sailFrom(view, me, from), t("moveShip"));
@@ -412,12 +427,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
             [1, 2, 3, 4, 5, 6].map((n) => h("button", { class: "small" + (ui.bag[d] === n ? " on" : ""), onclick: () => setUI({ bag: { ...ui.bag, [d]: n } }) }, String(n))))),
           h("button", { class: "primary", disabled: !(ui.bag.red && ui.bag.yellow), onclick: () => P({ red: ui.bag.red, yellow: ui.bag.yellow }) }, t("roll"))) });
       case "freeWall":
-        return setUI({ mode: pick("vertex", legalSpots(view, me, "wall"), (v) => P({ v }), t("pc.freeWall")) });
+        return setUI({ mode: surePick("vertex", legalSpots(view, me, "wall"), (v) => P({ v }), t("pc.freeWall"), { ghost: (v) => ({ what: "wall", at: v, owner: me }) }) });
       case "cheapTower":
-        return setUI({ mode: pick("vertex", legalSpots(view, me, "tower"), (v) => P({ v }), t("pc.cheapTower")) });
+        return setUI({ mode: surePick("vertex", legalSpots(view, me, "tower"), (v) => P({ v }), t("pc.cheapTower"), { ghost: (v) => ({ what: "tower", at: v, owner: me }) }) });
       case "swapNumbers": {
         const ids = view.board.hexes.filter((x) => x.n && ![2, 12, 6, 8].includes(x.n)).map((x) => hexKey(x.q, x.r));
-        const first = (a) => setUI({ mode: pick("hex", ids.filter((k) => k !== a), (b) => P({ a, b }), t("p.pickTwoHexes"), { picked: new Set([a]) }) });
+        const first = (a) => setUI({ mode: surePick("hex", ids.filter((k) => k !== a), (b) => P({ a, b }), t("p.pickTwoHexes"), { picked: new Set([a]) }) });
         return setUI({ mode: pick("hex", ids, first, t("p.pickTwoHexes")) });
       }
       case "freePromotions": {
@@ -435,7 +450,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "merchant": {
         const ids = view.board.hexes.filter((x) => ["pine", "quarry", "glen", "rigs", "crags"].includes(x.t)).map((x) => hexKey(x.q, x.r))
           .filter((k) => T.hexVerts.get(k).some((v) => view.pieces.v[v] && view.pieces.v[v].owner === me));
-        return setUI({ mode: pick("hex", ids, (hex) => P({ hex }), t("pc.merchant")) });
+        return setUI({ mode: surePick("hex", ids, (hex) => P({ hex }), t("pc.merchant")) });
       }
       case "merchantFleet":
         return setUI({ panel: () => choice(t("p.pickKind"), [...RES, ...COMM].map((k) => [ricon(k), () => P({ kind: k })])) });
@@ -449,11 +464,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "spy":
         return playerChoice(others);
       case "removeRoad":
-        return setUI({ mode: pick("edge", Object.keys(view.pieces.e).filter((e) => openEdge(view, e)), (e) => P({ e }), t("pc.removeRoad")) });
+        return setUI({ mode: surePick("edge", Object.keys(view.pieces.e).filter((e) => openEdge(view, e)), (e) => P({ e }), t("pc.removeRoad")) });
       case "intrigue": {
         const ids = Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner !== me &&
           T.vertices.get(v).edges.some((e) => view.pieces.e[e] && view.pieces.e[e].owner === me));
-        return setUI({ mode: pick("vertex", ids, (v) => P({ v }), t("pc.intrigue")) });
+        return setUI({ mode: surePick("vertex", ids, (v) => P({ v }), t("pc.intrigue")) });
       }
       default:
         return P({});
@@ -913,9 +928,13 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     // A spot picked for a new piece waits for the "Build here?" button.
     const placing = mode && mode.buildPick && ui.place && mode.ids.has(ui.place.id) ? ui.place : null;
     if (mode && mode.buildPick) mode.picked = new Set(placing ? [placing.id] : []);
+    // A spot marked for something done for good waits for its button (surePick).
+    const sure = mode && mode.sure ? mode.sure : null;
+    const target = sure && ui.target != null && mode.ids.has(ui.target) ? ui.target : null;
+    if (sure) mode.picked = new Set([...(sure.base || []), ...(target != null ? [target] : [])]);
 
     // On your turn, with nothing else open, any spot where you can build is tappable.
-    let boardSel = mode, preview = placing ? previewOf(view, me, placing.options) : null, confirmOpts = null;
+    let boardSel = mode, preview = placing ? previewOf(view, me, placing.options) : target != null && sure.ghost ? sure.ghost(target) : null, confirmOpts = null;
     if (!mode && myTurn && view.turn.rolled && !ui.sheet && !ui.panel && !ui.knight) {
       const taps = tapOptions(view, me);
       confirmOpts = ui.confirm ? taps.get(ui.confirm) || null : null;
@@ -948,6 +967,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       sheetKind = "menu";
       sheet = menuSheet(view, s); // the menu opens any time, even while the island waits for a pick
       sheetTitle = t("menu");
+    } else if (target != null) {
+      sheet = h("div", { class: "confirm" }, h("div", { class: "row wrap" },
+        h("button", { class: "primary confirm-btn", onclick: () => sure.onDo(target) }, h("span", {}, sure.button(target)))));
+      sheetTitle = t("sure.title");
+      sheetKind = "sure:" + target;
     } else if (placing) {
       sheet = confirmSheet(view, me, placing.options, placing.free);
       sheetTitle = t("confirm.title");
@@ -967,7 +991,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       closable = false;
       sheetKind = "prompt:" + JSON.stringify(view.pending[0] || null);
     }
-    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, place: null, card: null, bag: {}, bag2: {}, bankGive: null, bankLots: 0, bankGet: {}, bankPile: {} });
+    const closeSheet = () => setUI({ sheet: null, panel: null, knight: null, confirm: null, place: null, target: null, card: null, bag: {}, bag2: {}, bankGive: null, bankLots: 0, bankGet: {}, bankPile: {} });
 
     // Offers: yours waiting for replies, or someone's offer to you.
     const offerBits = [];
@@ -1088,7 +1112,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       while (log.length > LOG_MAX) log.shift();
       // A new turn or a new question: drop any half-made choice.
       if (changed) ui = { ...ui, mode: null, panel: null, knight: null, sheet: ui.sheet === "menu" ? "menu" : null, // the menu stays open while others play
-         confirm: null, place: null, card: null, bag: {}, bag2: {} };
+         confirm: null, place: null, target: null, card: null, bag: {}, bag2: {} };
       draw();
       const roll = (next.events || []).find((e) => e.t === "roll");
       if (roll) showRoll(roll, next.view);

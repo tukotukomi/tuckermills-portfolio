@@ -519,6 +519,30 @@ function shipModel(owner, black = false) {
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) v.rbox(0.017, 0.014, 0.16, i * 0.095, 0.065, s * 0.135, 0xc9a77a, 0.005, s * 0.4, 0, 0); // oars
   });
 }
+// The Kraken (the sea's robber): a rust-red head rising out of the water, gold eyes with
+// slit pupils, tentacles looping up through the waves around it and two reared up and
+// curling at the tips, pale suckers on them. Nothing like a ship, so she reads at a glance.
+function krakenModel() {
+  return model("kraken", (v) => {
+    const BODY = 0xb8462f, DARK = 0x8a2f22, PALE = 0xf2c9a4, EYE = 0xffc93a;
+    v.ball(0.2, 0.1, 0.18, 0, 0.02, 0, DARK);                        // her bulk, just breaking the surface
+    v.ball(0.15, 0.26, 0.14, 0, 0.18, -0.03, BODY, -0.25);           // her mantle, rising and leaning back
+    for (const s of [-1, 1]) {
+      v.ball(0.045, 0.04, 0.03, s * 0.085, 0.13, 0.1, EYE);          // gold eyes...
+      v.rbox(0.012, 0.05, 0.01, s * 0.085, 0.13, 0.128, 0x1a1016, 0.004); // ...with slit pupils
+      v.ball(0.06, 0.02, 0.03, s * 0.085, 0.175, 0.095, DARK, 0, 0, s * -0.35); // a heavy brow over each
+    }
+    for (let i = 0; i < 5; i++) { // tentacles looping up through the water all round her
+      const a = 0.5 + (i / 5) * Math.PI * 2, d = 0.34 + (i % 2) * 0.05, r = 0.1 + (i % 3) * 0.025;
+      v.arc(r, 0.032, Math.cos(a) * d, -0.01, -Math.sin(a) * d, i % 2 ? BODY : DARK, 0, a, 0);
+    }
+    for (const s of [-1, 1]) { // two reared up beside her, curling over at the tips
+      v.cap(0.035, 0.26, s * 0.26, 0.15, 0.08, BODY, 0, 0, s * -0.25);
+      v.arc(0.07, 0.03, s * 0.36, 0.3, 0.08, BODY, 0, 0, s * 0.4);
+      for (let k = 0; k < 3; k++) v.ball(0.016, 0.016, 0.012, s * (0.22 + k * 0.03), 0.07 + k * 0.08, 0.11, PALE);
+    }
+  });
+}
 // The mana wards (the knights): what keeps Tempest off. All on a disc in the owner's
 // colour; charged (active) their mana shines, uncharged it's dull and the disc is grey.
 //  1 a Mana Torch: something grown, not made: a gnarled staff of three twisting stems
@@ -1004,7 +1028,7 @@ void main() {
     seaNear.layers.set(GLOW_LAYER);
     surf = buildSurf(view);
     scene.add(sea, seaNear, surf);
-    // Faint hex lines on the sea, so birlinns and the Black Birlinn have places to be.
+    // Faint hex lines on the sea, so birlinns and the Kraken have places to be.
     const pts = [];
     for (const h of view.board.hexes) {
       if (h.t !== "sea") continue;
@@ -1570,7 +1594,7 @@ void main() {
     g.setAttribute("aSeed", new THREE.Float32BufferAttribute(seed, 1));
     g.setAttribute("aSize", new THREE.Float32BufferAttribute(size, 1));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: { uTime: lifeTime, uScale: lifeScale, uNight: glowMat.uniforms.uNight },
+      uniforms: { uTime: lifeTime, uScale: lifeScale, uNight: glowMat.uniforms.uNight, uGhost: { value: 1 } },
       vertexShader: `
         uniform float uTime, uScale;
         attribute float aSeed, aSize;
@@ -1586,10 +1610,10 @@ void main() {
           vMix = fract(aSeed * 3.7);
         }`,
       fragmentShader: `
-        uniform float uNight;
+        uniform float uNight, uGhost;
         varying float vMix;
         void main() {
-          float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)) * 0.6;
+          float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)) * 0.6 * uGhost;
           if (a < 0.01) discard;
           vec3 dark = mix(vec3(0.22, 0.06, 0.3), vec3(0.42, 0.05, 0.14), vMix);
           vec3 lit = mix(vec3(0.45, 0.12, 0.6), vec3(0.75, 0.1, 0.25), vMix); // by night the mist glows faintly, so it still shows
@@ -1624,7 +1648,7 @@ void main() {
     v.ball(0.075, 0.085, 0.07, 0, 0.79, -0.015, ROBE_2); // ...deep in a hood
     for (const s of [-1, 1]) v.ball(0.016, 0.01, 0.008, s * 0.021, 0.785, 0.068, EYE); // red eyes
     const m = new THREE.Mesh(v.geometry(), new THREE.ShaderMaterial({
-      uniforms: { uTime: lifeTime },
+      uniforms: { uTime: lifeTime, uGhost: { value: 1 } }, // uGhost: her see-through double (gloomGhost), not yet sent
       vertexShader: `
         varying vec3 vC, vN, vV;
         varying float vY;
@@ -1637,7 +1661,7 @@ void main() {
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
-        uniform float uTime;
+        uniform float uTime, uGhost;
         varying vec3 vC, vN, vV;
         varying float vY;
         void main() {
@@ -1645,7 +1669,7 @@ void main() {
           float eye = step(0.95, vC.r);
           vec3 col = mix(vC * 1.5 + vec3(0.85, 0.06, 0.16) * rim * 1.3, vec3(1.0, 0.35, 0.45), eye);
           float a = (0.72 + 0.28 * rim) * smoothstep(0.0, 0.16, vY) * (0.85 + 0.15 * sin(uTime * 2.0 + vY * 12.0));
-          gl_FragColor = vec4(col, max(a, eye));
+          gl_FragColor = vec4(col, max(a, eye) * uGhost);
           #include <colorspace_fragment>
         }`,
       vertexColors: true, transparent: true, fog: false,
@@ -1771,14 +1795,56 @@ void main() {
     gloomTint.material.opacity = 0.55 * Math.max(1 - span01(k, 0.02, 0.2), land);
     if (k >= 1) { gloomMove = null; gloom.scale.setScalar(1); L.g.visible = false; }
   }
+  // Where you're about to send her (one tap; the button sends her): a faint double of her
+  // on that tile over a light tint, like the see-through piece where you're about to build.
+  // Shares her shape; made on first use.
+  let gloomGhost = null, gloomGhostAt = null;
+  function showGloomGhost(key) {
+    gloomGhostAt = key;
+    if (!key) { if (gloomGhost) gloomGhost.visible = false; return; }
+    if (!gloomGhost) {
+      const mat = gloomFig.material.clone();
+      mat.uniforms.uTime = lifeTime;
+      mat.uniforms.uGhost = { value: 0.65 };
+      mat.depthWrite = false;
+      const fig = new THREE.Mesh(gloomFig.geometry, mat);
+      fig.frustumCulled = false;
+      fig.renderOrder = 23;
+      fig.layers.set(GLOW_LAYER);
+      fig.scale.setScalar(0.85);
+      const tint = new THREE.Mesh(gloomTint.geometry, gloomTint.material.clone());
+      tint.material.opacity = 0.3;
+      tint.position.y = TOP + 0.012;
+      tint.renderOrder = 20;
+      tint.layers.set(GLOW_LAYER);
+      const mistMat = gloomMist.material.clone(); // her mist too, at half strength: it's what you see her by from afar
+      for (const k of ["uTime", "uScale", "uNight"]) mistMat.uniforms[k] = gloomMist.material.uniforms[k];
+      mistMat.uniforms.uGhost = { value: 0.5 };
+      const mist = new THREE.Points(gloomMist.geometry, mistMat);
+      mist.frustumCulled = false;
+      mist.renderOrder = 22;
+      mist.layers.set(GLOW_LAYER);
+      gloomGhost = new THREE.Group();
+      gloomGhost.add(tint, mist, fig);
+      gloomGhost.userData.fig = fig;
+      scene.add(gloomGhost);
+    }
+    const c = hexToPixel(...Object.values(splitKey(key)));
+    gloomGhost.position.set(c.x, 0, c.y);
+    gloomGhost.visible = true;
+  }
   function stepGloom(tt) {
-    if (!gloom.visible) return;
-    stepGloomMove();
     // On your side of the number sign and off to its right (so it never hides her),
     // facing you, drifting up and down.
     const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
-    gloomFig.position.set(s * 0.3 + c * 0.38, TOP + 0.06 + Math.sin(tt * 1.3) * 0.035, c * 0.3 - s * 0.38);
-    gloomFig.rotation.set(0, cam.yaw + Math.sin(tt * 0.6) * 0.15, Math.sin(tt * 0.9) * 0.04);
+    const pose = (fig, lift) => {
+      fig.position.set(s * 0.3 + c * 0.38, TOP + 0.06 + lift + Math.sin(tt * 1.3) * 0.035, c * 0.3 - s * 0.38);
+      fig.rotation.set(0, cam.yaw + Math.sin(tt * 0.6) * 0.15, Math.sin(tt * 0.9) * 0.04);
+    };
+    if (gloomGhost && gloomGhost.visible) pose(gloomGhost.userData.fig, 0.04 + Math.sin(tt * 3) * 0.02); // bobbing, as a ghost piece does
+    if (!gloom.visible) return;
+    stepGloomMove();
+    pose(gloomFig, 0);
   }
   // ----- Tempest (the barbarians): a lightning dragon -----
   // She comes when her track fills. If the mana wards are strong enough they blast her
@@ -2625,7 +2691,7 @@ void main() {
     placeGloom(view.board.robber); // Gloom is drawn apart, in her mist (see "Gloom")
     if (view.board.pirate) {
       const c = hexToPixel(...Object.values(splitKey(view.board.pirate)));
-      vb.merge(shipModel(-1, true), c.x, SEA_Y, c.y, 0.5, 1.6);
+      vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
     }
     if (view.merchant) {
       const c = hexToPixel(...Object.values(splitKey(view.merchant.hex)));
@@ -2951,7 +3017,7 @@ void main() {
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
     if (flight || flights.length || debris.length || farOnScreen()) dirty = true; // Tempest is about (or in view): full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
-    const busy = dirty || glide || ghost || gloomMove || markers.children.some((m) => !m.userData.subtle) || pointers.size;
+    const busy = dirty || glide || ghost || gloomMove || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
     resize();
@@ -3037,9 +3103,13 @@ void main() {
   const ghostMat = toon({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
   function buildGhost(view, pv) {
     if (ghost) { scene.remove(ghost); ghost.geometry.dispose(); ghost = null; }
-    if (!pv) return;
+    showGloomGhost(pv && pv.what === "gloom" ? pv.at : null);
+    if (!pv || pv.what === "gloom") return;
     const vb = new VB(0.7);
-    if (pv.what === "road" || pv.what === "ship") {
+    if (pv.what === "pirate") { // the Kraken, where she's about to be sent
+      const c = hexToPixel(...Object.values(splitKey(pv.at)));
+      vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
+    } else if (pv.what === "road" || pv.what === "ship") {
       const [ka, kb] = pv.at.split("|");
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
       const ang = -Math.atan2(b.y - a.y, b.x - a.x);
@@ -3090,6 +3160,7 @@ void main() {
       signs.visible = !on;
       markers.visible = !on;
       if (ghost) ghost.visible = !on;
+      if (gloomGhost && gloomGhostAt) gloomGhost.visible = !on;
       // No x-ray: buildings hidden behind hills stay hidden, for a natural picture.
       xrayMat.visible = redrawMat.visible = !on;
       dirty = true;

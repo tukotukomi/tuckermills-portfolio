@@ -202,7 +202,7 @@ export function renderBoard(view, { select = null, highlightHex = null } = {}) {
     figures.append(g);
   }
 
-  // Gloom (in her mist), the Black Birlinn, the Chapman.
+  // Gloom (in her mist), the Kraken, the Chapman.
   if (view.board.robber) {
     const h = T.hexMap.get(view.board.robber), c = hexToPixel(h.q, h.r);
     const g = el("g", { class: "reiver" },
@@ -219,7 +219,14 @@ export function renderBoard(view, { select = null, highlightHex = null } = {}) {
   }
   if (view.board.pirate) {
     const h = T.hexMap.get(view.board.pirate), c = hexToPixel(h.q, h.r);
-    figures.append(shipShape(c.x, c.y + 0.1, "#1a1a1a", "#000", 1.8));
+    // The Kraken: a red head with gold eyes, tentacles curling out either side.
+    const g = el("g", {});
+    for (const sx of [-1, 1]) for (const k of [0, 1])
+      g.append(el("path", { d: `M${c.x + sx * 0.12},${c.y + 0.2 + k * 0.08} q${sx * 0.22},${0.05 - k * 0.12} ${sx * 0.26},${-0.14 - k * 0.04} q${sx * 0.02},-0.07 ${sx * -0.06},-0.06`,
+        fill: "none", stroke: "#b8462f", "stroke-width": 0.07, "stroke-linecap": "round" }));
+    g.append(el("ellipse", { cx: c.x, cy: c.y + 0.08, rx: 0.17, ry: 0.22, fill: "#b8462f", stroke: "#231c1a", "stroke-width": 0.025 }));
+    for (const sx of [-1, 1]) g.append(el("circle", { cx: c.x + sx * 0.065, cy: c.y + 0.12, r: 0.035, fill: "#ffc93a", stroke: "#231c1a", "stroke-width": 0.012 }));
+    figures.append(g);
   }
   if (view.merchant) {
     const h = T.hexMap.get(view.merchant.hex), c = hexToPixel(h.q, h.r);

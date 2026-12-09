@@ -22,7 +22,7 @@ names below (from the language files).
 | **Birlinns** (ships) | The birlinn, a Hebridean oar-and-sail galley descended from the Viking longship, ruled West Highland waters for about four centuries, into the 1600s. The Lords of the Isles kept the largest fleet in the Hebrides, and birlinns carried Highland fighters across to Ireland. |
 | **Mana Torch → Mana Totem → Mana Turret** (knight levels; together, the *mana wards*) | Our own: a staff with a flame of mana, a carved stone pillar with an orb, a little round turret with a great orb floating over it. Charged (activated), they blast Tempest away with beams of mana; they also drive off Gloom. (Before these, the knights were Kern, Redshank and Galloglass, after Irish and Highland soldiers.) |
 | **Tempest** (the barbarians) | Our own: a lightning dragon, female, a storm dragon of black faceted stone with lightning glowing cyan in her chest, her eyes and her open jaws, and bat wings of glowing cyan skin. She draws nearer up the track, circling closer in the far sky; when she comes, if the mana wards aren't strong enough, each losing player picks a tower and she breathes lightning on it and breaks it. She breathes her lightning; she never calls it down from the sky. Menacing, never cute. The knights rules with Tempest are called **Tempest's Fury**. (Before Tempest the barbarians were the Norse longships.) |
-| **The Black Birlinn** (the pirate) | A rogue galley of the Isles. |
+| **The Kraken** (the pirate) | A great red beast of the deep that rises off the Isles and holds the sea lanes. |
 | **Crossing to Ulster** (sea map) | From 1609 the Plantation of Ulster settled Lowland Scots, many of them Presbyterian, in the north of Ireland. Kintyre lies only about 20 km from Antrim. |
 | **Over the Western Ocean** (sea map) | Between the 1680s and 1815 at least 100,000 Ulster Scots sailed for America, landing mostly at Pennsylvania and moving into the Appalachian back country. |
 | **Innse Gall** (sea map) | Gaelic for the Hebrides, "islands of the foreigners", from the Norse years. |
@@ -47,7 +47,7 @@ names below (from the language files).
 | `sea` | Sea | — | — |
 
 ### Pieces
-Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Mana Torch / Mana Totem / Mana Turret (the mana wards, i.e. knights) · Gloom · the Black Birlinn · the Chapman (the merchant: a travelling Scots pedlar)
+Croft (1 VP) · Tower (2 VP) · Barmkin (wall; each one lets you hold 2 more cards when a 7 is rolled) · Drove Road · Birlinn (ship) · Mana Torch / Mana Totem / Mana Turret (the mana wards, i.e. knights) · Gloom · the Kraken · the Chapman (the merchant: a travelling Scots pedlar)
 
 ### Awards
 Longest Drove (longest road/route, 2 VP) · Brightest Light (largest army: most Clerics played, 2 VP) · Shield of the Glens (beating off Tempest, 1 VP each) · Seat of Learning / Merchant Burgh / Clan Seat (the three metropolis awards, +2 VP each)
@@ -55,7 +55,7 @@ Longest Drove (longest road/route, 2 VP) · Brightest Light (largest army: most 
 ### Lore cards (development deck: base and sea rules)
 | Code | Name | Effect |
 |---|---|---|
-| `knight` | Clerics | Drive Gloom off with light: move her (or the Black Birlinn) and take a card; counts toward Brightest Light |
+| `knight` | Clerics | Drive Gloom off with light: move her (or the Kraken) and take a card; counts toward Brightest Light |
 | `vp` | Standing Stones, Broch, Kirk, Ceilidh Hall, Market Cross | 1 VP, kept hidden |
 | `roads` | Drovers' Gathering | Build 2 roads/birlinns free |
 | `plenty` | Good Harvest | Take any 2 resources |
@@ -123,7 +123,7 @@ cards go under their deck.
 - Clerics: hooded, face hidden in shadow; robe and hood patterned all over in blue and white with sun and mana pictures (straight-rayed suns, mana orbs, drops, waves). The hood is blue, never plain white, so they can never be mistaken for the KKK. No writing and no runes: real runes are letters, and several (algiz, sowilo, tiwaz) are used as extremist symbols. Suns keep straight rays, never bent or hooked. They hold their lantern out low before them.
 - Gloom: a hooded woman's shade, see-through, edges lit crimson, red eyes, gown trailing into wisps; in a drifting red-and-purple mist over her whole tile (glowing faintly at night). Not too frightening: ominous, not gory.
 - Tempest: see the table above. Mana wards: pale well-stone and mana blue, a band of the owner's colour; lit when charged, dull grey when not.
-- Birlinns: single square sail, high stem and stern posts, oars; the Black Birlinn has a black sail.
+- Birlinns: single square sail, high stem and stern posts, oars. The Kraken: a rust-red head with gold slit-pupilled eyes, tentacles looping through the waves.
 
 ## Music
 Great Highland bagpipe sound, made in the browser: a chanter on the nine-note pipe scale (low G to high A, Mixolydian with a flat 7th) over drones on A, with gracenotes between notes (the pipes can't stop the air, so gracenotes separate repeated notes). **Original tunes only**, in pipe forms: a slow air for menus, a 6/8 jig and a 2/4 march for play, a lament when the longships win, and a quickstep for the winner.

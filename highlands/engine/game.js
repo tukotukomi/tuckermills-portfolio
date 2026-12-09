@@ -6,7 +6,7 @@
 // shuffles come from a seeded generator kept in the state, so a game replays exactly
 // from its seed and action list.
 //
-// Rulesets: base; `sea` (birlinns, islands, gold burns, the Black Birlinn); `knights`
+// Rulesets: base; `sea` (birlinns, islands, gold burns, the Kraken); `knights`
 // (commodities, improvements, knights, the longships, progress cards). Sea and knights
 // can be combined.
 //
@@ -791,7 +791,7 @@ H.moveRobber = (s, p, { hex, pirate = false }) => {
   const h = hexOf(s, hex);
   need(h, "No such hex");
   if (pirate) {
-    need(pd.pirate, "The Black Birlinn can't move now");
+    need(pd.pirate, "The Kraken can't move now");
     need(h.t === "sea" && hex !== s.board.pirate, "Pick another stretch of sea");
     s.board.pirate = hex;
   } else {
@@ -901,7 +901,7 @@ H.moveShip = (s, p, { from, to }) => {
   need(pc && pc.owner === p && pc.kind === "ship", "That's not your birlinn");
   need(!s.turn.builtShips.includes(from), "It was built this turn");
   const T = topo(s);
-  need(!pirateNext(s, T.edges.get(from)), "The Black Birlinn holds it fast");
+  need(!pirateNext(s, T.edges.get(from)), "The Kraken holds it fast");
   const open = T.edges.get(from).v.some((v) => {
     const b = s.pieces.v[v];
     if (b && b.owner === p) return false;
