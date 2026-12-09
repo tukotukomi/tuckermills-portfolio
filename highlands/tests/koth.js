@@ -73,6 +73,31 @@ for (const seed of [1, 2, 3, 4, 5]) {
   const t2 = apply(t, 0, { type: "endTurn" }).state;
   if (t2.awards.summit !== 0) fail("King of the Hill didn't hold");
 }
+// The summit's gold burn pays double: a croft on it picks 2 when its number comes up.
+// And King of the Hill is only for building on the summit, never the neck below.
+{
+  const { s } = upFrom(true);
+  const T = topo(s), sum = s.board.hexes.find((h) => h.z === 3), sk = sum.q + "," + sum.r;
+  const top = T.hexVerts.get(sk)[0];
+  s.pieces.v[top] = { owner: 0, kind: "croft" };
+  s.board.robber = null;
+  let got = null;
+  for (let r = 1; r < 400 && !got; r++) { // roll until the summit's number comes up
+    const t = structuredClone(s);
+    t.rng = r;
+    t.turn.rolled = false;
+    t.pending = [];
+    const out = apply(t, 0, { type: "roll" }).state;
+    if (out.turn.dice.total === sum.n && !(out.pending[0] && out.pending[0].type === "discard")) got = out.pending.find((p) => p.type === "gold");
+  }
+  if (!got || got.n[0] !== 2) fail("the summit's gold didn't pay double (" + (got ? got.n[0] : "no gold") + ")");
+  const { s: s2 } = upFrom(true);
+  const neck = [...T.vertices.values()].find((v) => v.z === 2 && v.land && !v.adj.some((w) => s2.pieces.v[w]) && v.edges.some((e) => T.edges.get(e).land && T.edges.get(e).climb === 1));
+  const climb = neck.edges.find((e) => T.edges.get(e).land && T.edges.get(e).climb === 1);
+  s2.pieces.e[climb] = { owner: 0, kind: "ladder" };
+  const t2 = apply(s2, 0, { type: "build", what: "croft", at: neck.id }).state;
+  if (t2.awards.summit != null) fail("King of the Hill for a croft on the neck");
+}
 // Climbs: one level at most, and the summit's corners are all at the top.
 const s0 = createGame({ players: ["A", "B"], seed: 3, sea: true, koth: true, scenario: "volcano" });
 const T = topo(s0);

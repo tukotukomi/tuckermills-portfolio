@@ -108,6 +108,8 @@ const ev = (e) => EV.push(e);
 
 // The first to build on Volcanic Ruin's summit (King of the Hill).
 export const SUMMIT_VP = 4;
+// Volcanic Ruin's summit is a double gold burn: twice the picks of any other.
+export const goldTimes = (h) => (h.t === "gold" && h.z === 3 ? 2 : 1);
 
 // ---------- creating a game ----------
 export function createGame({ players, seed, sea = false, knights = false, koth = false, scenario, vpGoal } = {}) {
@@ -584,7 +586,7 @@ function produce(s, total) {
       const b = s.pieces.v[v];
       if (!b) continue;
       const amt = b.kind === "tower" ? 2 : 1;
-      if (h.t === "gold") gold[b.owner] += amt;
+      if (h.t === "gold") gold[b.owner] += amt * goldTimes(h);
       else if (PRODUCES[h.t]) {
         if (K && b.kind === "tower" && COMMODITY[h.t]) {
           add(want[b.owner], PRODUCES[h.t], 1);

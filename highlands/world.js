@@ -996,6 +996,16 @@ void main() {
     zOf = new Map(view.board.hexes.filter((h) => h.z && h.t !== "sea" && h.t !== "fog").map((h) => [hexKey(h.q, h.r), h.z]));
     seaKeys = new Set(view.board.hexes.filter((h) => h.t === "sea").map((h) => hexKey(h.q, h.r)));
   }
+  // Where a building at a corner stands. On the summit (Volcanic Ruin) its corners are
+  // shared with the neck and base below, so a building there is drawn pulled in onto the
+  // summit's top, to stand plainly on the volcano itself.
+  function standAt(id) {
+    const p = cornerToPixel(id);
+    const top = cornerHexes(id).find((k) => zOf.get(k) === 3);
+    if (!top) return p;
+    const c = hexToPixel(...top.split(",").map(Number));
+    return { x: p.x + (c.x - p.x) * 0.24, y: p.y + (c.y - p.y) * 0.24 };
+  }
   // An edge's middle, its turn and its tilt (up toward its second corner).
   function edgePose(id) {
     const [ka, kb] = id.split("|");
@@ -2494,7 +2504,7 @@ void main() {
   }
   // She breaks the tower at corner v (owner's), already turned to a croft in the view.
   function strike(v, owner) {
-    const p = cornerToPixel(v);
+    const p = standAt(v);
     const target = new THREE.Vector3(p.x, TOP + vertLift(v), p.y);
     if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     held.set(v, owner);
@@ -2529,7 +2539,7 @@ void main() {
     flagAt = [];
     const sp = [], ss = [], gp = [], gs = [], gk = [], gz = [], fc = [];
     for (const [id, b] of Object.entries(view.pieces.v)) {
-      const p = cornerToPixel(id), r = seeded(id), lift = vertLift(id);
+      const p = standAt(id), r = seeded(id), lift = vertLift(id);
       if (b.kind === "tower") {
         flagAt.push({ at: onCorner(p, FLAG_AT, lift), seed: r() * 6 });
         fc.push(b.metro ? "#ffd23f" : pc(b.owner));
@@ -2546,7 +2556,7 @@ void main() {
     }
     for (const [id, k] of Object.entries(view.pieces.k || {})) { // charged mana wards glow
       if (!k.active) continue;
-      const p = cornerToPixel(id);
+      const p = standAt(id);
       const kl = vertLift(id);
       gp.push(p.x, TOP + kl + (WARD_ORB[k.level] || 0.4), p.y);
       gs.push(seeded(id)());
@@ -2900,12 +2910,12 @@ void main() {
       pops.push({ key, mesh, y, t0: live.get(key) });
     };
     for (const [id, owner] of held) { // a tower Tempest is about to strike: still standing
-      const p = cornerToPixel(id);
+      const p = standAt(id);
       vb.merge(towerModel(owner, false, false), p.x, TOP + vertLift(id), p.y, RY, BIG);
     }
     for (const [id, b] of Object.entries(view.pieces.v)) {
       if (held.has(id)) continue;
-      const p = cornerToPixel(id);
+      const p = standAt(id);
       put("v" + id + b.kind + (b.wall ? "w" : "") + (b.metro ? "m" : ""), b.kind === "tower" ? towerModel(b.owner, b.wall, b.metro) : croftModel(b.owner), p.x, TOP + vertLift(id), p.y, RY, BIG);
     }
     for (const [id, e] of Object.entries(view.pieces.e)) {
@@ -2932,7 +2942,7 @@ void main() {
       put("l" + id, ladderModel(l.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt, ps.sx);
     }
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
-      const p = cornerToPixel(id);
+      const p = standAt(id);
       put("k" + id + k.level, knightModel(k.owner, k.level, k.active), p.x, TOP + vertLift(id), p.y, 0.6);
     }
     placeGloom(view.board.robber); // Gloom is drawn apart, in her mist (see "Gloom")
@@ -3364,7 +3374,7 @@ void main() {
       if (pv.what === "road") { const ps = edgePose(pv.at); vb.add(roadModel(pv.owner).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt); }
       else vb.merge(shipModel(pv.owner), (a.x + b.x) / 2, SEA_Y, (a.y + b.y) / 2, ang);
     } else {
-      const p = cornerToPixel(pv.at);
+      const p = standAt(pv.at); // (on the summit, drawn on its top)
       const m = pv.what === "croft" ? croftModel(pv.owner)
         : pv.what === "tower" || pv.what === "wall" ? towerModel(pv.owner, pv.what === "wall" || pv.wall, pv.metro)
         : knightModel(pv.owner, pv.level || 1, false);
