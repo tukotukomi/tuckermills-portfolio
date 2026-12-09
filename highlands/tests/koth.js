@@ -85,6 +85,29 @@ try { upFrom(false); fail("Volcanic Ruin without King of the Hill"); } catch {}
   s.turn = { n: 5, player: 0, rolled: true, todo: [], dice: null, devPlayed: false, builtShips: [], shipMoved: false };
   for (const e of high) { const v = e.v[0]; s.pieces.v[v] = { owner: 0, kind: "croft" }; if (shipOk(s, 0, e.id)) fail("a birlinn at the cliffs " + e.id); delete s.pieces.v[v]; }
 }
+// Up from a birlinn: no croft from the boat, a Ladder straight up onto the raised hex,
+// and then a croft at the top of it.
+{
+  const s = createGame({ players: ["A", "B"], seed: 3, sea: true, koth: true, scenario: "volcano" });
+  for (const h of s.board.hexes) if (h.t === "fog") { h.t = "pine"; h.n = 5; } // the haar found: base land, one up
+  s.board.sig += "#land";
+  const T3 = topo(s);
+  const shore = [...T3.vertices.values()].find((v) => v.z === 1 && v.hexes.some((k) => T3.hexMap.get(k).t === "sea") &&
+    v.edges.some((e) => T3.edges.get(e).sea && !T3.edges.get(e).land) && v.edges.some((e) => T3.edges.get(e).land));
+  const seaEdge = shore.edges.find((e) => T3.edges.get(e).sea && !T3.edges.get(e).land);
+  const up = shore.edges.find((e) => T3.edges.get(e).land);
+  s.setup = null;
+  s.turn = { n: 5, player: 0, rolled: true, todo: [], dice: null, devPlayed: false, builtShips: [], shipMoved: false };
+  s.pieces.e[seaEdge] = { owner: 0, kind: "ship", turn: 1 };
+  s.players[0].res = { timber: 9, limestone: 9, chicken: 9, oats: 9, stone: 9 };
+  for (const k of Object.keys(s.bank.res)) s.bank.res[k] -= 9;
+  if (legalSpots(s, 0, "croft").includes(shore.id)) fail("a croft from a birlinn below the cliff");
+  if (roadOk(s, 0, up)) fail("a road from a birlinn up the cliff");
+  if (!ladderOk(s, 0, up)) fail("no Ladder up from a birlinn");
+  if (ladderOk(s, 1, up)) fail("a Ladder up from someone else's birlinn");
+  const t = apply(s, 0, { type: "build", what: "ladder", at: up }).state;
+  if (!legalSpots(t, 0, "croft").includes(shore.id)) fail("no croft at the top of the Ladder");
+}
 // King of the Hill only on maps with heights.
 if (createGame({ players: ["A", "B"], seed: 1, sea: true, koth: true, scenario: "haar" }).rules.koth) fail("King of the Hill on a flat map");
 

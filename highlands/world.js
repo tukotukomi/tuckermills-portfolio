@@ -983,16 +983,32 @@ void main() {
   // A raised hex stands HSTEP higher for each level; a corner stands as high as the highest
   // land hex at it (as in the rules), and an edge runs from one corner's height to the other's.
   const HSTEP = 0.42;
-  let zOf = new Map();
+  let zOf = new Map(), seaKeys = new Set();
   const hexLift = (key) => (zOf.get(key) || 0) * HSTEP;
   const vertLift = (id) => Math.max(0, ...cornerHexes(id).map((k) => zOf.get(k) || 0)) * HSTEP;
   function setHeights(view) {
     zOf = new Map(view.board.hexes.filter((h) => h.z && h.t !== "sea" && h.t !== "fog").map((h) => [hexKey(h.q, h.r), h.z]));
+    seaKeys = new Set(view.board.hexes.filter((h) => h.t === "sea").map((h) => hexKey(h.q, h.r)));
   }
-  // An edge's middle, its turn and its tilt (up toward its second corner).
-  function edgePose(id) {
+  // An edge's middle, its turn and its tilt (up toward its second corner). A Ladder along
+  // the level, up from a birlinn, stands against the cliff instead: from the water, up to
+  // its shore corner.
+  function edgePose(id, ladder = false) {
     const [ka, kb] = id.split("|");
-    const a = cornerToPixel(ka), b = cornerToPixel(kb), la = vertLift(ka), lb = vertLift(kb);
+    const a = cornerToPixel(ka), b = cornerToPixel(kb);
+    const la = vertLift(ka), lb = vertLift(kb);
+    if (ladder && la === lb && la > 0) {
+      const wet = (k) => cornerHexes(k).filter((x) => seaKeys.has(x));
+      const k = wet(ka).length ? ka : wet(kb).length ? kb : null;
+      if (k) {
+        const top = cornerToPixel(k), seas = wet(k).map((x) => hexToPixel(...x.split(",").map(Number)));
+        let dx = seas.reduce((t, c) => t + c.x, 0) / seas.length - top.x, dz = seas.reduce((t, c) => t + c.y, 0) / seas.length - top.y;
+        const d = Math.hypot(dx, dz) || 1;
+        dx = (dx / d) * 0.42; dz = (dz / d) * 0.42; // its foot, out in the water
+        const foot = SEA_Y - TOP + 0.04;
+        return { x: top.x + dx / 2, z: top.y + dz / 2, lift: (la + foot) / 2, ang: -Math.atan2(-dz, -dx), tilt: Math.atan2(la - foot, 0.42) };
+      }
+    }
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     return { x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, lift: (la + lb) / 2, ang: -Math.atan2(b.y - a.y, b.x - a.x), tilt: Math.atan2(lb - la, len) };
   }
@@ -2726,7 +2742,7 @@ void main() {
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
       const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ang = -Math.atan2(b.y - a.y, b.x - a.x);
       if (e.kind === "road" || e.kind === "ladder") {
-        const ps = edgePose(id); // up a slope (Volcanic Ruin), tilted from one height to the other
+        const ps = edgePose(id, e.kind === "ladder"); // up a slope (Volcanic Ruin), tilted from one height to the other
         put("e" + id + e.kind, e.kind === "road" ? roadModel(e.owner) : ladderModel(e.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt);
       } else {
         // Birlinns float on the sea side of their edge.
@@ -3166,7 +3182,7 @@ void main() {
       const c = hexToPixel(...Object.values(splitKey(pv.at)));
       vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
     } else if (pv.what === "ladder") {
-      const ps = edgePose(pv.at);
+      const ps = edgePose(pv.at, true);
       vb.add(ladderModel(pv.owner).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt);
     } else if (pv.what === "road" || pv.what === "ship") {
       const [ka, kb] = pv.at.split("|");

@@ -33,11 +33,13 @@ function check(s, where) {
     if (tot !== (s.rules.knights ? BANK_COMM : 0)) fail(`${k} total ${tot}`);
   }
   for (const p of s.players) for (const n of [...Object.values(p.res), ...Object.values(p.comm)]) if (n < 0) fail("negative cards");
-  // King of the Hill: a climb takes a ladder and nothing else; a ladder is always on a climb.
+  // King of the Hill: a climb takes a ladder and nothing else; a ladder is on a climb, or
+  // up from the water onto a raised hex.
   const T = topo(s);
   for (const [e, pc] of Object.entries(s.pieces.e)) {
     const climb = T.edges.get(e).climb;
-    if (pc.kind === "ladder" && (!s.rules.koth || climb !== 1)) fail("ladder off a climb " + e);
+    const shore = T.edges.get(e).v.some((v) => T.vertices.get(v).z >= 1 && T.vertices.get(v).hexes.some((k) => T.hexMap.get(k).t === "sea"));
+    if (pc.kind === "ladder" && (!s.rules.koth || climb > 1 || (climb === 0 && !shore))) fail("ladder off a climb or shore " + e);
     if (pc.kind === "road" && s.rules.koth && climb) fail("road up a climb " + e);
   }
   s.players.forEach((_, i) => {

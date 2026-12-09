@@ -202,13 +202,22 @@ export function roadOk(s, p, e, anchor) {
   if (anchor) return E.v.includes(anchor);
   return E.v.some((v) => connects(s, p, v, "road"));
 }
-// King of the Hill: a Ladder goes from one height to the next, joined to your roads.
+// King of the Hill: a Ladder goes from one height to the next, joined to your roads, or
+// straight up from a birlinn onto a raised hex (no croft needed): from a raised shore
+// corner where you have a birlinn, along any land edge onto the hex above the water.
 export function ladderOk(s, p, e) {
   if (!s.rules.koth) return false;
-  const E = topo(s).edges.get(e);
-  if (!E || !E.land || E.climb !== 1 || s.pieces.e[e]) return false;
-  return E.v.some((v) => connects(s, p, v, "road"));
+  const T = topo(s), E = T.edges.get(e);
+  if (!E || !E.land || E.climb > 1 || s.pieces.e[e]) return false;
+  if (E.climb === 1 && E.v.some((v) => connects(s, p, v, "road"))) return true;
+  return E.v.some((v) => { // an actual birlinn of yours at the corner (not just your croft)
+    const b = s.pieces.v[v];
+    return T.vertices.get(v).z >= 1 && ownEdgeAt(s, p, v, "ship") && !(b && b.owner !== p);
+  });
 }
+// King of the Hill: up on a raised hex you stand only by road or Ladder (a birlinn
+// below the cliff isn't enough: it needs a Ladder first).
+const upHigh = (s, v) => s.rules.koth && topo(s).vertices.get(v).z >= 1;
 export function shipOk(s, p, e, anchor) {
   if (!s.rules.sea) return false;
   const E = topo(s).edges.get(e);
@@ -230,7 +239,7 @@ export function croftOk(s, p, v, setup) {
   if (!V || !V.land || s.pieces.v[v] || s.pieces.k[v]) return false;
   if (V.adj.some((w) => s.pieces.v[w])) return false;
   if (setup) return !s.rules.sea || onHome(s, v);
-  return ownEdgeAt(s, p, v);
+  return ownEdgeAt(s, p, v, upHigh(s, v) ? "road" : undefined);
 }
 export function towerOk(s, p, v) {
   const b = s.pieces.v[v];
@@ -242,7 +251,7 @@ export function wallOk(s, p, v) {
 }
 export function knightOk(s, p, v) {
   const V = topo(s).vertices.get(v);
-  return s.rules.knights && !!V && V.land && !s.pieces.v[v] && !s.pieces.k[v] && ownEdgeAt(s, p, v);
+  return s.rules.knights && !!V && V.land && !s.pieces.v[v] && !s.pieces.k[v] && ownEdgeAt(s, p, v, upHigh(s, v) ? "road" : undefined);
 }
 
 // All legal spots of one kind for player p (costs ignored).
@@ -752,7 +761,7 @@ H.build = (s, p, { what, at }) => {
     case "ladder":
       need(s.rules.koth, "No ladders in this game");
       need(left.ladder > 0, "No ladders left");
-      need(ladderOk(s, p, at), "A ladder goes up a height, joined to your roads");
+      need(ladderOk(s, p, at), "A ladder goes up a height, from your road or birlinn");
       pay(s, p, COST.ladder);
       return placeEdge(s, p, at, "ladder");
     case "ship":
