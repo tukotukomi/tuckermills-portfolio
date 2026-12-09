@@ -506,14 +506,18 @@ function roadModel(owner) {
     for (const x of [-0.24, 0, 0.24]) v.ball(0.025, 0.02, 0.025, x, 0.05, 0.07, 0x9a96a8); // stones along the drove
   });
 }
-// A Ladder (King of the Hill): two wooden rails with rungs in the owner's colour, laid up a
-// slope from one height to the next (tilted into place where it's drawn).
-function ladderModel(owner) {
-  return model("ladder" + owner, (v) => {
-    const col = pc(owner), WOOD = 0x9c6b3c;
-    for (const s of [-1, 1]) v.rbox(0.86, 0.05, 0.045, 0, 0.06, s * 0.085, WOOD, 0.02); // the rails
-    for (let i = -3; i <= 3; i++) v.cyl(0.022, 0.022, 0.2, i * 0.115, 0.07, 0, col, Math.PI / 2, 0, 0); // the rungs
-    for (const s of [-1, 1]) v.ball(0.035, 0.03, 0.035, 0.43, 0.08, s * 0.085, shade(WOOD, 0.8)); // pegs at the top
+// A Ladder (King of the Hill): two wooden rails with rungs in the owner's colour, made as
+// long as the cliff it climbs (len), its rungs always the same distance apart; laid along
+// x and stood up into place where it's drawn.
+const LADDER = 0.86; // one level of the volcano's height
+function ladderModel(owner, len = LADDER) {
+  len = Math.round(len * 20) / 20;
+  return model("ladder" + owner + "/" + len, (v) => {
+    const col = pc(owner), WOOD = 0x9c6b3c, h = len / 2;
+    for (const s of [-1, 1]) v.rbox(len, 0.05, 0.045, 0, 0.06, s * 0.085, WOOD, 0.02); // the rails
+    const n = Math.max(2, Math.round(len / 0.115));
+    for (let i = 0; i < n; i++) v.cyl(0.022, 0.022, 0.2, -h + 0.06 + ((len - 0.12) * i) / (n - 1), 0.07, 0, col, Math.PI / 2, 0, 0); // the rungs
+    for (const s of [-1, 1]) v.ball(0.035, 0.03, 0.035, h, 0.08, s * 0.085, shade(WOOD, 0.8)); // pegs at the top
   });
 }
 // The volcano's summit (a gold burn): a crater of dark basalt with molten gold and lava in it,
@@ -987,13 +991,14 @@ void main() {
   // ----- heights (Volcanic Ruin's volcano) -----
   // A raised hex stands HSTEP higher for each level; a corner stands as high as the highest
   // land hex at it (as in the rules), and an edge runs from one corner's height to the other's.
-  const HSTEP = 0.42;
-  let zOf = new Map(), seaKeys = new Set();
+  const HSTEP = 0.84; // a Ladder's height (LADDER, nearly upright)
+  let zOf = new Map(), seaKeys = new Set(), landKeys = new Set();
   const hexLift = (key) => (zOf.get(key) || 0) * HSTEP;
   const vertLift = (id) => Math.max(0, ...cornerHexes(id).map((k) => zOf.get(k) || 0)) * HSTEP;
   function setHeights(view) {
     zOf = new Map(view.board.hexes.filter((h) => h.z && h.t !== "sea" && h.t !== "fog").map((h) => [hexKey(h.q, h.r), h.z]));
     seaKeys = new Set(view.board.hexes.filter((h) => h.t === "sea").map((h) => hexKey(h.q, h.r)));
+    landKeys = new Set(view.board.hexes.filter((h) => h.t !== "sea" && h.t !== "fog").map((h) => hexKey(h.q, h.r)));
   }
   // Where a building at a corner stands. On the summit (Volcanic Ruin) its corners are
   // shared with the neck and base below, so a building there is drawn pulled in onto the
@@ -1005,13 +1010,25 @@ void main() {
     const c = hexToPixel(...top.split(",").map(Number));
     return { x: p.x + (c.x - p.x) * 0.24, y: p.y + (c.y - p.y) * 0.24 };
   }
-  // An edge's middle, its turn and its tilt (up toward its second corner).
-  function edgePose(id) {
+  // An edge's middle and its turn. A hex side lies flat, at the height of the higher of its
+  // land hexes; along a cliff's top it's drawn a little in from the edge, on the higher
+  // hex. (An older Ladder on a slope, slope: true, is tilted from one corner's top to the other's.)
+  function edgePose(id, slope = false) {
     const [ka, kb] = id.split("|");
     const a = cornerToPixel(ka), b = cornerToPixel(kb);
-    const la = vertLift(ka), lb = vertLift(kb);
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    return { x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, lift: (la + lb) / 2, ang: -Math.atan2(b.y - a.y, b.x - a.x), tilt: Math.atan2(lb - la, len) };
+    const ang = -Math.atan2(b.y - a.y, b.x - a.x);
+    if (slope) {
+      const la = vertLift(ka), lb = vertLift(kb), len = Math.hypot(b.x - a.x, b.y - a.y);
+      return { x: (a.x + b.x) / 2, z: (a.y + b.y) / 2, lift: (la + lb) / 2, ang, tilt: Math.atan2(lb - la, len) };
+    }
+    const hs = cornerHexes(ka).filter((x) => cornerHexes(kb).includes(x));
+    const zs = hs.map((x) => zOf.get(x) || 0), z = Math.max(0, ...zs);
+    let x = (a.x + b.x) / 2, zz = (a.y + b.y) / 2;
+    if (hs.length === 2 && zs[0] !== zs[1]) { // along a cliff's top: onto the higher hex
+      const c = hexToPixel(...hs[zs[0] > zs[1] ? 0 : 1].split(",").map(Number));
+      x += (c.x - x) * 0.1; zz += (c.y - zz) * 0.1;
+    }
+    return { x, z: zz, lift: z * HSTEP, ang, tilt: 0 };
   }
 
   // A Ladder up a cliff face (King of the Hill, pieces.l): it takes no hex side but stands
@@ -1033,18 +1050,22 @@ void main() {
   }
 
   // A Ladder up the cliff at a corner (King of the Hill, pieces.l by corner id): it runs up
-  // the hex's vertical corner itself, from the water at its foot (by the birlinn) to the
-  // cliff top, its face turned out to sea.
+  // the hex's vertical corner itself, from the ground below (or the water, at a shore) to
+  // the cliff top, its face turned out over the lower ground. len: how long it's made.
   function cornerPose(v) {
     const P = cornerToPixel(v), lift = vertLift(v);
-    const seas = cornerHexes(v).filter((x) => seaKeys.has(x)).map((x) => hexToPixel(...x.split(",").map(Number)));
+    const around = cornerHexes(v), seas = around.filter((x) => seaKeys.has(x));
+    const lands = around.filter((x) => landKeys.has(x));
+    const low = lands.length ? Math.min(...lands.map((x) => zOf.get(x) || 0)) : 0;
+    const below = seas.length ? seas : lands.filter((x) => (zOf.get(x) || 0) === low); // what it stands on
     let nx = 0, nz = 1;
-    if (seas.length) {
-      nx = seas.reduce((t, c) => t + c.x, 0) / seas.length - P.x; nz = seas.reduce((t, c) => t + c.y, 0) / seas.length - P.y;
+    if (below.length) {
+      const cs = below.map((x) => hexToPixel(...x.split(",").map(Number)));
+      nx = cs.reduce((t, c) => t + c.x, 0) / cs.length - P.x; nz = cs.reduce((t, c) => t + c.y, 0) / cs.length - P.y;
       const d = Math.hypot(nx, nz) || 1; nx /= d; nz /= d;
     }
-    const out = 0.16, foot = SEA_Y + 0.06 - TOP, top = lift + 0.02, rise = top - foot;
-    return { x: P.x + (nx * out) / 2, z: P.y + (nz * out) / 2, lift: (foot + top) / 2, ang: Math.atan2(nz, -nx), tilt: Math.atan2(rise, out), sx: Math.hypot(rise, out) / 0.86 };
+    const out = 0.16, foot = seas.length ? SEA_Y + 0.06 - TOP : low * HSTEP + 0.01, top = lift + 0.02, rise = top - foot;
+    return { x: P.x + (nx * out) / 2, z: P.y + (nz * out) / 2, lift: (foot + top) / 2, ang: Math.atan2(nz, -nx), tilt: Math.atan2(rise, out), len: Math.hypot(rise, out) };
   }
 
   // Lava flows (Volcanic Ruin): from the crater's lip out across the summit, over the side
@@ -2922,7 +2943,7 @@ void main() {
       const a = cornerToPixel(ka), b = cornerToPixel(kb);
       const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2, ang = -Math.atan2(b.y - a.y, b.x - a.x);
       if (e.kind === "road" || e.kind === "ladder") {
-        const ps = edgePose(id); // up a slope (Volcanic Ruin), tilted from one height to the other
+        const ps = edgePose(id, e.kind === "ladder"); // flat at its height (an older slope Ladder, tilted)
         put("e" + id + e.kind, e.kind === "road" ? roadModel(e.owner) : ladderModel(e.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt);
       } else {
         // Birlinns float on the sea side of their edge.
@@ -2938,7 +2959,7 @@ void main() {
     }
     for (const [id, l] of Object.entries(view.pieces.l || {})) { // Ladders up the cliffs: at corners (older ones on faces)
       const ps = id.includes("|") ? cliffPose(id) : cornerPose(id);
-      put("l" + id, ladderModel(l.owner), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt, ps.sx);
+      put("l" + id, ladderModel(l.owner, ps.len), ps.x, TOP + ps.lift, ps.z, ps.ang, 1, ps.tilt, ps.sx || 1);
     }
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
       const p = standAt(id);
@@ -2976,7 +2997,8 @@ void main() {
   function surfaceY(view, ids) {
     // A corner or edge entirely on the sea sits at sea level.
     const onLand = ids.some((c) => view.board.hexes.some((h) => h.t !== "sea" && hexCorners(h.q, h.r).includes(c)));
-    return onLand ? TOP + ids.reduce((a, c) => a + vertLift(c), 0) / ids.length : SEA_Y;
+    if (!onLand) return SEA_Y;
+    return TOP + (ids.length === 2 ? edgePose(ids.join("|")).lift : vertLift(ids[0])); // a side at its height; a corner at its top
   }
   function buildMarkers(view, sel) {
     for (const g of [markers, picks]) for (const c of [...g.children]) g.remove(c);
@@ -3364,8 +3386,8 @@ void main() {
       const c = hexToPixel(...Object.values(splitKey(pv.at)));
       vb.merge(krakenModel(), c.x, SEA_Y, c.y, 0.5, 1.5);
     } else if (pv.what === "ladder") {
-      const ps = pv.at.includes("|") ? edgePose(pv.at) : cornerPose(pv.at); // up a slope, or up the cliff at a corner
-      vb.add(ladderModel(pv.owner).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt, ps.sx || 1, 1, 1);
+      const ps = cornerPose(pv.at); // up the cliff at a corner
+      vb.add(ladderModel(pv.owner, ps.len).geometry(), null, ps.x, TOP + ps.lift, ps.z, 0, ps.ang, ps.tilt);
     } else if (pv.what === "road" || pv.what === "ship") {
       const [ka, kb] = pv.at.split("|");
       const a = cornerToPixel(ka), b = cornerToPixel(kb);

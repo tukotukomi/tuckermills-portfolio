@@ -73,10 +73,19 @@ export function buildTopology(hexes) {
       return a === v.id ? b : a;
     });
     v.land = v.hexes.some(isLand);
-    // Height (Volcanic Ruin): a corner stands as high as the highest land hex at it.
-    v.z = Math.max(0, ...v.hexes.map((k) => (isLand(k) && hexMap.get(k).z) || 0));
+    // Height (Volcanic Ruin): a corner stands as high as the highest land hex at it (where
+    // buildings go), and reaches down to the lowest (low): where those differ, the corner is
+    // a cliff, climbed by a Ladder up the corner itself.
+    const zs = v.hexes.filter(isLand).map((k) => hexMap.get(k).z || 0);
+    v.z = Math.max(0, ...zs);
+    v.low = zs.length ? Math.min(...zs) : 0;
   }
-  // An edge from one height to the next is a climb (with King of the Hill, only a Ladder).
-  for (const e of edges.values()) e.climb = Math.abs(vertices.get(e.v[0]).z - vertices.get(e.v[1]).z);
+  // An edge (a hex side) lies flat, at the height of the higher of its land hexes (along a
+  // cliff, its top). climb: how far its two corners' tops differ (the old slope rule; kept
+  // for Ladders built under it).
+  for (const e of edges.values()) {
+    e.level = Math.max(0, ...e.hexes.filter(isLand).map((k) => hexMap.get(k).z || 0));
+    e.climb = Math.abs(vertices.get(e.v[0]).z - vertices.get(e.v[1]).z);
+  }
   return { hexMap, vertices, edges, hexVerts, hexEdges };
 }

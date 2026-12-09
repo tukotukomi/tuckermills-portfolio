@@ -1,9 +1,9 @@
-// King of the Hill on Volcanic Ruin: heights, climbs and Ladders.
+// King of the Hill on Volcanic Ruin: heights, cliffs and Ladders.
 //   node highlands/tests/koth.js
-// Checks the volcano's shape (every climb is one level; the summit is reached only by
-// climbing), then plays a ladder up from a croft on the base: a road can't go up a height,
-// a ladder can (and only one level, joined to the builder's own roads), and a ladder
-// carries the road on, counting toward the longest route. The map needs King of the Hill.
+// Checks the volcano's shape, then the rules of height: every hex side lies flat at the
+// height of its higher hex (so it takes a road), and the only way up a cliff is a Ladder
+// up a corner, from your road below it or your birlinn at a raised shore; up a Ladder, a
+// croft before the road goes on. The map needs King of the Hill.
 import { createGame, apply, topo, legalSpots, roadOk, ladderOk, shipOk, routeLength, piecesLeft, vp, SUMMIT_VP } from "../engine/game.js";
 import { SCENARIOS, generateBoard } from "../engine/boards.js";
 import { COST } from "../engine/data.js";
@@ -63,8 +63,7 @@ for (const seed of [1, 2, 3, 4, 5]) {
   const { s } = upFrom(true);
   const T = topo(s), sum = s.board.hexes.find((h) => h.z === 3);
   const top = T.hexVerts.get(sum.q + "," + sum.r)[0];
-  const climb = T.vertices.get(top).edges.find((e) => T.edges.get(e).land && T.edges.get(e).climb === 1);
-  s.pieces.e[climb] = { owner: 0, kind: "ladder" }; // (a ladder up from the neck, set by hand)
+  s.pieces.l[top] = { owner: 0 }; // (a Ladder up the summit's corner, set by hand)
   const before = vp(s, 0);
   const t = apply(s, 0, { type: "build", what: "croft", at: top }).state;
   if (t.awards.summit !== 0) fail("no King of the Hill for the first on the summit");
@@ -92,57 +91,62 @@ for (const seed of [1, 2, 3, 4, 5]) {
   }
   if (!got || got.n[0] !== 2) fail("the summit's gold didn't pay double (" + (got ? got.n[0] : "no gold") + ")");
   const { s: s2 } = upFrom(true);
-  const neck = [...T.vertices.values()].find((v) => v.z === 2 && v.land && !v.adj.some((w) => s2.pieces.v[w]) && v.edges.some((e) => T.edges.get(e).land && T.edges.get(e).climb === 1));
-  const climb = neck.edges.find((e) => T.edges.get(e).land && T.edges.get(e).climb === 1);
-  s2.pieces.e[climb] = { owner: 0, kind: "ladder" };
+  const neck = [...T.vertices.values()].find((v) => v.z === 2 && v.low === 1 && !v.adj.some((w) => s2.pieces.v[w]));
+  s2.pieces.l[neck.id] = { owner: 0 }; // (a Ladder up the neck's corner, set by hand)
   const t2 = apply(s2, 0, { type: "build", what: "croft", at: neck.id }).state;
   if (t2.awards.summit != null) fail("King of the Hill for a croft on the neck");
 }
-// Climbs: one level at most, and the summit's corners are all at the top.
+// Every hex side lies flat, at its higher hex's height; the summit's corners are at the top.
 const s0 = createGame({ players: ["A", "B"], seed: 3, sea: true, koth: true, scenario: "volcano" });
 const T = topo(s0);
-for (const e of T.edges.values()) if (e.land && e.climb > 1) fail("a climb of " + e.climb + " at " + e.id);
+for (const e of T.edges.values()) {
+  const zs = e.hexes.map((k) => T.hexMap.get(k)).filter((h) => h.t !== "sea" && h.t !== "fog").map((h) => h.z || 0);
+  if (e.level !== Math.max(0, ...zs)) fail("a side not at its higher hex's height " + e.id);
+}
 const summit = s0.board.hexes.find((h) => h.z === 3);
 for (const v of T.hexVerts.get(summit.q + "," + summit.r)) if (T.vertices.get(v).z !== 3) fail("summit corner below the top");
 
-// A croft on the base, its own road, and the way up.
+// Your road on the base, up to the foot of the neck's cliff at a corner.
 function upFrom(koth) {
-  let s = createGame({ players: ["A", "B"], seed: 3, sea: true, koth, scenario: "volcano" });
+  const s = createGame({ players: ["A", "B"], seed: 3, sea: true, koth, scenario: "volcano" });
   const T = topo(s);
-  // A base corner (level 1) with a climb edge out of it, and a level-1 edge beside it.
-  const landClimb = (e) => T.edges.get(e).climb === 1 && T.edges.get(e).land;
-  const v = [...T.vertices.values()].find((x) => x.z === 1 && x.edges.some(landClimb) && x.edges.some((e) => !T.edges.get(e).climb && T.edges.get(e).land));
-  const climb = v.edges.find(landClimb);
-  const flat = v.edges.find((e) => !T.edges.get(e).climb && T.edges.get(e).land);
+  const lv = (e) => T.edges.get(e).level;
+  // A corner where the base meets the neck: a side along the base (level 1) and one along
+  // the neck's rim (level 2).
+  const c = [...T.vertices.values()].find((x) => x.z === 2 && x.low === 1 && x.edges.some((e) => T.edges.get(e).land && lv(e) === 1) && x.edges.some((e) => T.edges.get(e).land && lv(e) === 2));
+  const below = c.edges.find((e) => T.edges.get(e).land && lv(e) === 1);
+  const rim = c.edges.find((e) => T.edges.get(e).land && lv(e) === 2);
   s.setup = null;
   s.turn = { n: 5, player: 0, rolled: true, todo: [], dice: null, devPlayed: false, builtShips: [], shipMoved: false };
-  s.pieces.v[v.id] = { owner: 0, kind: "croft" };
+  s.pieces.l = s.pieces.l || {};
   s.players[0].res = { timber: 9, limestone: 9, chicken: 9, oats: 9, stone: 9 };
   for (const k of Object.keys(s.bank.res)) s.bank.res[k] -= 9;
-  return { s, v: v.id, climb, flat };
+  return { s, c: c.id, below, rim };
 }
 {
-  const { s, climb, flat } = upFrom(true);
-  if (roadOk(s, 0, climb)) fail("a road may go up a height");
-  if (!ladderOk(s, 0, climb)) fail("no ladder up from your own croft");
-  if (!roadOk(s, 0, flat)) fail("no road along the level");
-  if (ladderOk(s, 0, flat)) fail("a ladder on the level");
-  if (ladderOk(s, 1, climb)) fail("a ladder for someone not joined to it");
-  if (!legalSpots(s, 0, "ladder").includes(climb)) fail("legalSpots misses the ladder");
-  let t;
-  try { t = apply(s, 0, { type: "build", what: "road", at: climb }); fail("built a road up a height"); } catch {}
-  t = apply(s, 0, { type: "build", what: "ladder", at: climb }).state;
-  const paid = Object.entries(COST.ladder).every(([k, n]) => t.players[0].res[k] === 9 - n);
-  if (!paid) fail("a ladder didn't cost " + JSON.stringify(COST.ladder));
-  if (t.pieces.e[climb].kind !== "ladder") fail("no ladder placed");
-  // No road straight off the top of the ladder: a croft there first, then the road goes on.
-  const top = topo(t).edges.get(climb).v.find((x) => topo(t).vertices.get(x).z === 2);
-  const onward = topo(t).vertices.get(top).edges.find((e) => e !== climb && topo(t).edges.get(e).land && !topo(t).edges.get(e).climb);
-  if (onward && roadOk(t, 0, onward)) fail("a road straight off the top of a ladder (no croft between)");
-  t.pieces.v[top] = { owner: 0, kind: "croft" }; // (set by hand: here it'd sit too near the croft below)
-  if (onward && !roadOk(t, 0, onward)) fail("no road on from a croft at the top of a ladder");
-  delete t.pieces.v[top];
-  if (routeLength(t, 0) < 1) fail("the ladder isn't part of the route");
+  const { s, c, below, rim } = upFrom(true);
+  const T1 = topo(s);
+  const far = T1.edges.get(below).v.find((x) => x !== c);
+  // The side you circled: flat ground between two base hexes, running to the neck's foot.
+  s.pieces.v[far] = { owner: 0, kind: "croft" };
+  if (!roadOk(s, 0, below)) fail("no road along the flat ground to the neck's foot");
+  const s1 = apply(s, 0, { type: "build", what: "road", at: below }).state;
+  delete s1.pieces.v[far]; // (the croft only gave the road its start)
+  if (roadOk(s1, 0, rim)) fail("a road up the cliff without a Ladder");
+  if (legalSpots(s1, 0, "croft").includes(c)) fail("a croft on the neck from a road below its cliff");
+  if (!ladderOk(s1, 0, c)) fail("no Ladder up the corner from your road below it");
+  if (ladderOk(s1, 1, c)) fail("a Ladder for someone without a road there");
+  if (ladderOk(s1, 0, rim) || ladderOk(s1, 0, below)) fail("a Ladder on a hex side");
+  if (!legalSpots(s1, 0, "ladder").includes(c)) fail("legalSpots misses the corner Ladder");
+  const t = apply(s1, 0, { type: "build", what: "ladder", at: c }).state;
+  const paid = Object.entries(COST.ladder).every(([k, n]) => t.players[0].res[k] === s1.players[0].res[k] - n);
+  if (!paid) fail("a Ladder didn't cost " + JSON.stringify(COST.ladder));
+  if (!t.pieces.l[c]) fail("no Ladder placed");
+  if (roadOk(t, 0, rim)) fail("a road straight off the top of a Ladder (no croft between)");
+  if (!legalSpots(t, 0, "croft").includes(c)) fail("no croft at the top of the Ladder");
+  const t2 = apply(t, 0, { type: "build", what: "croft", at: c }).state;
+  if (!roadOk(t2, 0, rim)) fail("no road on along the neck from the croft at the top");
+  if (routeLength(t2, 0) < 1) fail("no route");
 }
 // Volcanic Ruin is played only with King of the Hill.
 try { upFrom(false); fail("Volcanic Ruin without King of the Hill"); } catch {}

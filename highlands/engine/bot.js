@@ -130,82 +130,112 @@ function leaderOf(s, p) {
 }
 
 // ---------- where to spread to (every level) ----------
-// The best open spot within reach, and which edges lead there. Reach runs along p's own
-// roads and birlinns (free) and the open edges beyond them (a piece each): land edges by
-// road (a climb by Ladder, with King of the Hill), sea edges by birlinn. Other players'
-// buildings and pieces bar the way.
+// The best open spot within reach, and the first thing to build on the way there. Reach
+// runs along p's own roads and birlinns (free) and the open ground beyond them (a piece
+// each): hex sides by road, sea edges by birlinn. With heights (King of the Hill) it
+// knows where it stands: a road goes on only along sides at its own height, birlinns at
+// sea level, and the only way up is at a cliff corner, by a Ladder and then a croft at
+// the top (a road can't go on from a bare Ladder), where a croft may stand. Other
+// players' buildings and pieces bar the way.
+// Returns { target, next, onPath }: next is { e, kind } (a road or birlinn), { ladder: v }
+// or { croft: v } (up a cliff); onPath(e) says whether edge e is that next step.
 function plan(s, p, L) {
-  const T = topo(s), H = hexesOf(s);
-  const net = new Set();
-  for (const [e, pc] of Object.entries(s.pieces.e)) if (pc.owner === p) for (const v of T.edges.get(e).v) net.add(v);
-  for (const [v, b] of Object.entries(s.pieces.v)) if (b.owner === p) net.add(v);
-  if (!net.size) return null;
+  const T = topo(s), H = hexesOf(s), hi = !!s.rules.koth;
+  const lv = (e) => (hi ? T.edges.get(e).level : 0);
+  const top = (v) => (hi ? T.vertices.get(v).z : 0);
+  const lava = new Set(s.board.lava || []);
+  const Ls = s.pieces.l || {};
   const foe = (v) => {
     const b = s.pieces.v[v];
     if (b && b.owner !== p) return true;
     const k = s.pieces.k && s.pieces.k[v];
     return !!(k && k.owner !== p);
   };
-  const cost = (e) => {
-    const pc = s.pieces.e[e];
-    if (pc) return pc.owner === p ? 0 : -1;
-    const E = T.edges.get(e);
-    if (E.land) return s.rules.koth && E.climb > 1 ? -1 : 1;
-    if (s.rules.sea && E.sea && !(s.board.pirate && E.hexes.includes(s.board.pirate))) {
-      if (s.rules.koth && E.v.some((v) => T.vertices.get(v).z >= 2)) return -1; // the volcano's cliffs
-      return L.sea;
-    }
-    return -1;
-  };
-  const search = (starts) => { // cheapest way to each corner, in pieces (Dijkstra; the graph is small)
-    const dist = new Map(), done = new Set(), open = [];
-    for (const v of starts) { dist.set(v, 0); open.push(v); }
-    while (open.length) {
-      let bi = 0;
-      for (let i = 1; i < open.length; i++) if (dist.get(open[i]) < dist.get(open[bi])) bi = i;
-      const u = open.splice(bi, 1)[0], du = dist.get(u);
-      if (done.has(u)) continue;
-      done.add(u);
-      if (du > 14 || (du > 0 && foe(u))) continue;
-      for (const e of T.vertices.get(u).edges) {
-        const c = cost(e);
-        if (c < 0) continue;
-        const [a, b] = T.edges.get(e).v, w = a === u ? b : a, dw = du + c;
-        if (dist.has(w) && dist.get(w) <= dw) continue;
-        dist.set(w, dw);
-        open.push(w);
-      }
-    }
-    return dist;
-  };
-  const open = (v) => {
+  const croftable = (v) => {
     const V = T.vertices.get(v);
     return V.land && !s.pieces.v[v] && !(s.pieces.k && s.pieces.k[v]) && !V.adj.some((w) => s.pieces.v[w]);
   };
+  // Where p stands now: [corner, height].
+  const starts = [];
+  for (const [e, pc] of Object.entries(s.pieces.e)) {
+    if (pc.owner !== p) continue;
+    for (const v of T.edges.get(e).v) starts.push([v, pc.kind === "ship" ? 0 : pc.kind === "ladder" ? top(v) : lv(e)]);
+  }
+  for (const [v, b] of Object.entries(s.pieces.v)) if (b.owner === p) starts.push([v, top(v)]);
+  if (!starts.length) return null;
+  // Cheapest way (in pieces) to each [corner, height]: Dijkstra over a small binary heap.
+  const key = (v, l) => v + "@" + l;
+  const dist = new Map(), prev = new Map(), heap = [];
+  const push = (d, k) => {
+    heap.push([d, k]);
+    for (let i = heap.length - 1; i > 0;) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; }
+  };
+  const pop = () => {
+    const out = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; }
+    }
+    return out;
+  };
+  const reach = (k, d, from, act) => { if (dist.has(k) && dist.get(k) <= d) return; dist.set(k, d); prev.set(k, { from, act }); push(d, k); };
+  for (const [v, l] of starts) reach(key(v, l), 0, null, null);
+  const done = new Set();
+  while (heap.length) {
+    const [du, k] = pop();
+    if (done.has(k) || du > dist.get(k)) continue;
+    done.add(k);
+    const at = k.lastIndexOf("@"), u = k.slice(0, at), l = +k.slice(at + 1);
+    if (du > 16 || (du > 0 && foe(u))) continue;
+    const U = T.vertices.get(u);
+    for (const e of U.edges) {
+      const E = T.edges.get(e), pc = s.pieces.e[e], [a, b] = E.v, w = a === u ? b : a;
+      if (pc) {
+        if (pc.owner !== p) continue;
+        if (pc.kind === "road" && lv(e) === l) reach(key(w, l), du, k, null);
+        else if (pc.kind === "ship" && l === 0) reach(key(w, 0), du, k, null);
+        continue;
+      }
+      if (E.land && !lava.has(e) && lv(e) === l) reach(key(w, l), du + 1, k, { e, kind: "road" });
+      if (s.rules.sea && E.sea && l === 0 && !(s.board.pirate && E.hexes.includes(s.board.pirate)) && !(hi && E.v.some((x) => T.vertices.get(x).z >= 2)))
+        reach(key(w, 0), du + L.sea, k, { e, kind: "ship" });
+    }
+    // Up a cliff here: a Ladder (unless there's one), then a croft at the top (unless there's one).
+    if (hi && l < U.z && U.land && (U.low < U.z || U.hexes.some((x) => H.get(x).t === "sea"))) {
+      const mineB = s.pieces.v[u] && s.pieces.v[u].owner === p, mineL = Ls[u] && Ls[u].owner === p;
+      if (mineB || croftable(u)) reach(key(u, U.z), du + (mineL ? 0 : 1.5) + (mineB ? 0 : 1.2), k, { climb: u });
+    }
+  }
+  // The target: the best open spot (stood on at its top), or a corner on the fog.
   const fogLeft = !!(s.board.fog && s.board.fog.terrain && s.board.fog.terrain.length);
-  const dNet = search([...net]);
   let best = null;
-  for (const [v, d] of dNet) {
-    if (d <= 0 || foe(v)) continue;
+  for (const [k, d] of dist) {
+    if (d <= 0) continue;
+    const at = k.lastIndexOf("@"), v = k.slice(0, at), l = +k.slice(at + 1);
+    if (foe(v)) continue;
     const V = T.vertices.get(v);
-    let val = open(v) ? spotValue(s, p, v, L) : 0;
+    let val = l === top(v) && croftable(v) ? spotValue(s, p, v, L) : 0;
     // What's in the haar? Round Volcanic Ruin's volcano it's raised land, a new isle.
-    const fog = fogLeft && V.hexes.map((k) => H.get(k)).find((h) => h.t === "fog");
-    if (fog) val = Math.max(val, L.explore + 2 + (s.rules.koth && fog.z ? fog.z * L.height + L.island * (s.rules.islandBonus || 0) * 0.75 : 0));
+    const fog = fogLeft && V.hexes.map((x) => H.get(x)).find((h) => h.t === "fog");
+    if (fog) val = Math.max(val, L.explore + 2 + (hi && fog.z ? fog.z * L.height + L.island * (s.rules.islandBonus || 0) * 0.75 : 0));
     if (val <= 0) continue;
     const score = val - d * L.decay;
-    if (!best || score > best.score) best = { v, d, val, score };
+    if (!best || score > best.score) best = { v, k, d, val, score };
   }
-  if (!best) return { net, target: null, onPath: () => false }; // (nowhere to go)
-  const dT = search([best.v]);
-  let near = Infinity;
-  for (const v of net) near = Math.min(near, dT.has(v) ? dT.get(v) : Infinity);
-  const onPath = (e) => {
-    if (!e.includes("|")) return false; // (a corner: a Ladder up the cliff, weighed on its own)
-    const [a, b] = T.edges.get(e).v;
-    return Math.min(dT.has(a) ? dT.get(a) : Infinity, dT.has(b) ? dT.get(b) : Infinity) < near;
-  };
-  return { net, target: best, onPath };
+  if (!best) return { target: null, next: null, onPath: () => false }; // (nowhere to go)
+  // The first step on the way: walk back from the target to where p stands.
+  let next = null;
+  for (let k = best.k; k; ) {
+    const st = prev.get(k);
+    if (!st) break;
+    if (st.act) next = st.act;
+    k = st.from;
+  }
+  if (next && next.climb) { // up the cliff: the Ladder first, then the croft
+    const u = next.climb;
+    next = Ls[u] && Ls[u].owner === p ? { croft: u } : { ladder: u };
+  }
+  return { target: best, next, onPath: (e) => !!(next && next.e === e) };
 }
 
 // ---------- what to build next (medium and hard) ----------
@@ -215,8 +245,9 @@ function goalOf(s, p, pn) {
   const crofts = Object.values(s.pieces.v).filter((b) => b.owner === p && b.kind === "croft").length;
   const towerOk = left.tower > 0 && crofts > 0;
   if (towerOk && (pl.res.oats + pl.res.stone >= 3 || !pn || !pn.target)) return { what: "tower", cost: COST.tower };
-  if (pn && pn.target) {
-    for (const k of ["ladder", "road", "ship"]) {
+  if (pn && pn.next) {
+    if (pn.next.ladder && left.ladder > 0) return { what: "ladder", cost: COST.ladder };
+    for (const k of ["road", "ship"]) {
       if (left[k] > 0 && legalSpots(s, p, k).some(pn.onPath)) return { what: k, cost: COST[k] };
     }
   }
@@ -424,15 +455,22 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
     if (!L.smart) addAll(wantRoads ? 6 : 2, rest);
     else if (!toward.length) addAll(0.5, rest, 2);
   }
+  // The plan's climb, when it's next: a Ladder up the cliff, or the croft at its top.
+  if (pn && pn.next && pn.next.ladder && left.ladder > 0 && has(pl, COST.ladder) && legalSpots(s, p, "ladder").includes(pn.next.ladder))
+    c.push([L.route * 1.5 + 4, { type: "build", what: "ladder", at: pn.next.ladder }]);
+  if (pn && pn.next && pn.next.croft && left.croft > 0 && has(pl, COST.croft))
+    c.push([L.croft * 1.5, { type: "build", what: "croft", at: pn.next.croft }]);
   // King of the Hill: up the cliff from a birlinn moored under a raised hex, where there's
   // open land above worth a croft.
   if (s.rules.koth && left.ladder > 0 && has(pl, COST.ladder) && !keepFor(COST.ladder)) {
     const T = topo(s);
     for (const v of legalSpots(s, p, "ladder")) {
       if (v.includes("|")) continue; // (a climb between heights: done above)
-      const V = T.vertices.get(v); // worth a croft here, or one step inland?
-      const open = (w) => !s.pieces.v[w] && !T.vertices.get(w).adj.some((x) => s.pieces.v[x]);
-      const best = Math.max(open(v) ? spotValue(s, p, v, L) : 0, ...V.adj.filter(open).map((w) => spotValue(s, p, w, L) - 1));
+      // Only where a croft can stand at its top (no road goes on from a bare Ladder), and
+      // only if this player can still build one.
+      const V = T.vertices.get(v);
+      if (s.pieces.v[v] || V.adj.some((x) => s.pieces.v[x]) || left.croft <= 0) continue;
+      const best = spotValue(s, p, v, L);
       if (best > 0) c.push([L.route + best, { type: "build", what: "ladder", at: v }]);
     }
   }

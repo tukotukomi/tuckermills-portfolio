@@ -33,22 +33,20 @@ function check(s, where) {
     if (tot !== (s.rules.knights ? BANK_COMM : 0)) fail(`${k} total ${tot}`);
   }
   for (const p of s.players) for (const n of [...Object.values(p.res), ...Object.values(p.comm)]) if (n < 0) fail("negative cards");
-  // King of the Hill: a climb takes a ladder and nothing else; a ladder is on a climb, or
-  // up a cliff face over its owner's birlinn (pieces.l).
+  // King of the Hill: Ladders go only up corners, where there's a cliff: a raised shore by
+  // their owner's birlinn, or land of two heights meeting. No Ladder on a hex side.
   const T = topo(s);
-  for (const [v, l] of Object.entries(s.pieces.l || {})) { // up the cliff at a corner, by its owner's birlinn
-    const ok = s.rules.koth && T.vertices.get(v).z >= 1 && T.vertices.get(v).edges.some((e) => s.pieces.e[e] && s.pieces.e[e].kind === "ship" && s.pieces.e[e].owner === l.owner);
-    if (!ok) fail("a cliff Ladder without its birlinn " + v);
+  for (const [v, l] of Object.entries(s.pieces.l || {})) {
+    const V = T.vertices.get(v);
+    const ship = V.edges.some((e) => s.pieces.e[e] && s.pieces.e[e].kind === "ship" && s.pieces.e[e].owner === l.owner);
+    const shore = V.hexes.some((k) => T.hexMap.get(k).t === "sea");
+    if (!s.rules.koth || V.z < 1 || !((shore && ship) || V.low < V.z)) fail("a Ladder off a cliff " + v);
   }
   s.players.forEach((_, i) => {
-    const n = Object.values(s.pieces.e).filter((x) => x.owner === i && x.kind === "ladder").length + Object.values(s.pieces.l || {}).filter((x) => x.owner === i).length;
+    const n = Object.values(s.pieces.l || {}).filter((x) => x.owner === i).length;
     if (n > LIMITS.ladder) fail("too many ladders");
   });
-  for (const [e, pc] of Object.entries(s.pieces.e)) {
-    const climb = T.edges.get(e).climb;
-    if (pc.kind === "ladder" && (!s.rules.koth || climb !== 1)) fail("ladder off a climb " + e);
-    if (pc.kind === "road" && s.rules.koth && climb) fail("road up a climb " + e);
-  }
+  for (const [e, pc] of Object.entries(s.pieces.e)) if (pc.kind === "ladder") fail("a Ladder on a hex side " + e);
   s.players.forEach((_, i) => {
     const cnt = (kind) => [...Object.values(s.pieces.v), ...Object.values(s.pieces.e)].filter((x) => x.owner === i && x.kind === kind).length;
     for (const kind of ["road", "ship", "croft", "tower", "ladder"]) if (cnt(kind) > LIMITS[kind]) fail(`too many ${kind}`);

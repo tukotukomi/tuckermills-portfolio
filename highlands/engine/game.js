@@ -204,43 +204,64 @@ function connects(s, p, v, kind) {
 }
 const pirateNext = (s, E) => s.board.pirate && E.hexes.includes(s.board.pirate);
 
+// Heights (King of the Hill, Volcanic Ruin): every hex side lies flat, at the height of
+// the higher of its land hexes (E.level). A corner where land of different heights meets
+// (V.low < V.z), or a raised shore over the water, is a cliff: the only way up is a
+// Ladder up the corner itself (pieces.l, by corner). Buildings stand on a corner's top.
+const heights = (s) => !!s.rules.koth;
+// p's road at corner v, at level L (any level without heights). An older Ladder on a
+// slope (built under the earlier rule) joins any height.
+function ownRoadAt(s, p, v, L) {
+  const T = topo(s);
+  return T.vertices.get(v).edges.some((x) => {
+    const pc = s.pieces.e[x];
+    if (!pc || pc.owner !== p) return false;
+    if (pc.kind === "ladder") return true;
+    return pc.kind === "road" && (!heights(s) || L === undefined || T.edges.get(x).level === L);
+  });
+}
+// p's Ladder up corner v (or an older one on a cliff face beside it).
+function ownLadderAt(s, p, v) {
+  const L = s.pieces.l || {};
+  if (L[v] && L[v].owner === p) return true;
+  return topo(s).vertices.get(v).edges.some((x) => L[x] && L[x].owner === p);
+}
 export function roadOk(s, p, e, anchor) {
   const E = topo(s).edges.get(e);
   if (!E || !E.land || s.pieces.e[e]) return false;
-  if (s.rules.koth && E.climb) return false; // up a height: a Ladder, not a road
   if (s.board.lava && s.board.lava.includes(e)) return false; // a lava flow: no road across it
   if (anchor) return E.v.includes(anchor);
-  return E.v.some((v) => roadFrom(s, p, v));
+  return E.v.some((v) => roadFrom(s, p, v, E.level));
 }
-// Where p's road may go on from: p's building, or p's road there. A Ladder isn't enough:
-// up a Ladder, a croft first, then the road goes on from it (King of the Hill).
-function roadFrom(s, p, v) {
+// Where p's road (at level L) may go on from at corner v: p's road there at the same
+// height, or p's building (on the corner's top). A Ladder isn't enough: up a Ladder, a
+// croft first, and the road goes on from it.
+function roadFrom(s, p, v, L) {
   const b = s.pieces.v[v];
-  if (b) return b.owner === p;
+  if (b) return b.owner === p && (!heights(s) || L === topo(s).vertices.get(v).z || ownLadderAt(s, p, v));
   const k = s.pieces.k[v];
   if (k && k.owner !== p) return false;
-  return topo(s).vertices.get(v).edges.some((x) => { const pc = s.pieces.e[x]; return pc && pc.owner === p && pc.kind === "road"; });
+  return ownRoadAt(s, p, v, L);
 }
-// King of the Hill: a Ladder goes from one height to the next, joined to your roads
-// (taking that edge), or straight up the cliff at a corner from your birlinn there (no
-// croft needed). A cliff Ladder belongs to the corner (pieces.l, by corner id): it stands
-// up the hex's vertical corner, from the water to the top, and takes no hex side.
+// King of the Hill: a Ladder goes up a cliff at a corner: from your road at the foot of
+// it (on lower ground there), or straight up from your birlinn at a raised shore. It
+// belongs to the corner, runs up the hex's vertical corner, and takes no hex side.
 export function ladderOk(s, p, at) {
-  if (!s.rules.koth) return false;
-  if (!String(at).includes("|")) return cliffLadderOk(s, p, at);
-  const e = at;
-  const T = topo(s), E = T.edges.get(e);
-  if (!E || !E.land || E.climb !== 1 || s.pieces.e[e]) return false;
-  return E.v.some((v) => connects(s, p, v, "road")); // (from a road's end, a croft, or another Ladder)
+  if (!s.rules.koth || String(at).includes("|")) return false; // (only corners now)
+  return cliffLadderOk(s, p, at);
 }
-// A raised corner over the water (a shore of the volcano's base), with your birlinn at it.
 export function cliffLadderOk(s, p, v) {
   if (!s.rules.koth || (s.pieces.l && s.pieces.l[v])) return false;
   const T = topo(s), V = T.vertices.get(v);
-  if (!V || !V.land || V.z < 1 || !V.hexes.some((k) => T.hexMap.get(k).t === "sea")) return false;
+  if (!V || !V.land || V.z < 1) return false;
   const b = s.pieces.v[v];
   if (b && b.owner !== p) return false;
-  return V.edges.some((x) => { const pc = s.pieces.e[x]; return pc && pc.owner === p && pc.kind === "ship"; });
+  const shore = V.hexes.some((k) => T.hexMap.get(k).t === "sea");
+  if (shore && V.edges.some((x) => { const pc = s.pieces.e[x]; return pc && pc.owner === p && pc.kind === "ship"; })) return true;
+  if (V.low < V.z) { // land of two heights: from your road on the lower ground
+    return V.edges.some((x) => { const pc = s.pieces.e[x]; return pc && pc.owner === p && (pc.kind === "ladder" || (pc.kind === "road" && T.edges.get(x).level < V.z)); });
+  }
+  return false;
 }
 // A birlinn of p's at a corner with p's Ladder (or under an older cliff-face Ladder) is held fast.
 const ladderHolds = (s, p, e) => {
@@ -248,8 +269,11 @@ const ladderHolds = (s, p, e) => {
   if (L[e]) return true;
   return e.split("|").some((v) => L[v] && L[v].owner === p);
 };
-// King of the Hill: up on a raised hex you stand only by road or Ladder (a birlinn
-// below the cliff isn't enough: it needs a Ladder first).
+// King of the Hill: on a raised corner you stand only by a road at its height or a Ladder
+// up it (a birlinn below the cliff, or a road along the ground below, isn't enough).
+function standsHigh(s, p, v) {
+  return ownLadderAt(s, p, v) || ownRoadAt(s, p, v, topo(s).vertices.get(v).z);
+}
 const upHigh = (s, v) => s.rules.koth && topo(s).vertices.get(v).z >= 1;
 export function shipOk(s, p, e, anchor) {
   if (!s.rules.sea) return false;
@@ -272,7 +296,7 @@ export function croftOk(s, p, v, setup) {
   if (!V || !V.land || s.pieces.v[v] || s.pieces.k[v]) return false;
   if (V.adj.some((w) => s.pieces.v[w])) return false;
   if (setup) return !s.rules.sea || onHome(s, v);
-  return ownEdgeAt(s, p, v, upHigh(s, v) ? "road" : undefined);
+  return upHigh(s, v) ? standsHigh(s, p, v) : ownEdgeAt(s, p, v);
 }
 export function towerOk(s, p, v) {
   const b = s.pieces.v[v];
@@ -284,7 +308,7 @@ export function wallOk(s, p, v) {
 }
 export function knightOk(s, p, v) {
   const V = topo(s).vertices.get(v);
-  return s.rules.knights && !!V && V.land && !s.pieces.v[v] && !s.pieces.k[v] && ownEdgeAt(s, p, v, upHigh(s, v) ? "road" : undefined);
+  return s.rules.knights && !!V && V.land && !s.pieces.v[v] && !s.pieces.k[v] && (upHigh(s, v) ? standsHigh(s, p, v) : ownEdgeAt(s, p, v));
 }
 
 // All legal spots of one kind for player p (costs ignored).
@@ -294,7 +318,7 @@ export function legalSpots(s, p, what) {
   switch (what) {
     case "road": return [...T.edges.keys()].filter((e) => roadOk(s, p, e, setupV));
     case "ship": return [...T.edges.keys()].filter((e) => shipOk(s, p, e, setupV));
-    case "ladder": return s.setup ? [] : [...[...T.edges.keys()].filter((e) => ladderOk(s, p, e)), ...[...T.vertices.keys()].filter((v) => cliffLadderOk(s, p, v))];
+    case "ladder": return s.setup ? [] : [...T.vertices.keys()].filter((v) => cliffLadderOk(s, p, v));
     case "croft": return [...T.vertices.keys()].filter((v) => croftOk(s, p, v, !!s.setup));
     case "tower": return Object.keys(s.pieces.v).filter((v) => towerOk(s, p, v));
     case "wall": return Object.keys(s.pieces.v).filter((v) => wallOk(s, p, v));
@@ -360,7 +384,8 @@ export function routeLength(s, p) {
   };
   let best = 0;
   const used = new Set();
-  const dfs = (v, kind, len) => {
+  const lvl = (e) => (s.rules.koth ? T.edges.get(e).level : 0);
+  const dfs = (v, kind, len, from) => {
     if (len > best) best = len;
     if (blocked(v)) return;
     for (const e of T.vertices.get(v).edges) {
@@ -369,17 +394,18 @@ export function routeLength(s, p) {
       if (!pc) continue;
       const k = landKind(pc.kind);
       if (k !== kind && !myBuilding(v)) continue; // road <-> ship only at your own building
+      if (k === "road" && from && lvl(from) !== lvl(e) && pc.kind !== "ladder" && mine.get(from).kind !== "ladder" && !myBuilding(v) && !ownLadderAt(s, p, v)) continue; // up or down a cliff only by Ladder
       used.add(e);
       const [a, b] = T.edges.get(e).v;
-      dfs(a === v ? b : a, k, len + 1);
+      dfs(a === v ? b : a, k, len + 1, e);
       used.delete(e);
     }
   };
   for (const [e, pc] of own) {
     const [a, b] = T.edges.get(e).v;
     used.add(e);
-    dfs(b, landKind(pc.kind), 1);
-    dfs(a, landKind(pc.kind), 1);
+    dfs(b, landKind(pc.kind), 1, e);
+    dfs(a, landKind(pc.kind), 1, e);
     used.delete(e);
   }
   return best;
@@ -800,9 +826,9 @@ H.build = (s, p, { what, at }) => {
     case "ladder":
       need(s.rules.koth, "No ladders in this game");
       need(left.ladder > 0, "No ladders left");
-      need(ladderOk(s, p, at), "A ladder goes up a height, from your road or birlinn");
+      need(ladderOk(s, p, at), "A Ladder goes up a cliff at a corner, from your road below or your birlinn");
       pay(s, p, COST.ladder);
-      if (!String(at).includes("|")) { // up the cliff from the birlinn, at the corner
+      if (!String(at).includes("|")) { // up the cliff, at the corner
         s.pieces.l = s.pieces.l || {};
         s.pieces.l[at] = { owner: p, turn: s.turn ? s.turn.n : 0 };
         return ev({ t: "build", p, what: "ladder", at });
