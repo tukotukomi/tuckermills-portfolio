@@ -676,14 +676,31 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       d.event && h("span", { class: "die event e-" + d.event, title: d.event === "ship" ? t("longships") : t("track." + d.event) }, d.event === "ship" ? "⚡" : t("track." + d.event).slice(0, 1)));
   }
 
+  // Tempest's track's two pictures, drawn small: Tempest's head (black storm-rock, her eye,
+  // cracks and jaws glowing cyan, curled horns) and a mana ward (a pale well-stone totem
+  // with a band of mana blue and its orb alight).
+  const TEMPEST_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M8.5 7.5 6.5 2.5 11 6.2M12 6 12.5 1.8 15 6.6" fill="#33405a" stroke="#0d0a12" stroke-width="1" stroke-linejoin="round"/>' +
+    '<path d="M2.5 15.5 5.5 9.5 9 6.5 14 5.8 18 7.5 22.5 11 18.5 12.4 22 14.6 16.5 15 13 19.5 8 18.2Z" fill="#1f2331" stroke="#0d0a12" stroke-width="1.3" stroke-linejoin="round"/>' +
+    '<path d="M18.5 12.4 22 14.6 16.5 15Z" fill="#9ff0ff"/>' +
+    '<path d="M6 13.2 9.3 12 8.4 15 11.8 13.6" fill="none" stroke="#2aa8e8" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M13 9.6 17 9.2" stroke="#0d0a12" stroke-width="1.4" stroke-linecap="round"/><circle cx="15.6" cy="10.4" r="1.25" fill="#9ff0ff"/></svg>';
+  const WARD_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle cx="12" cy="6.2" r="5" fill="#7fd8ff" opacity="0.35"/>' +
+    '<path d="M8.4 21.5 9.4 9.5h5.2l1 12Z" fill="#e2dccf" stroke="#2b1d33" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M9.05 14.2h5.9l.15 2.1h-6.2Z" fill="#3f8fd8"/>' +
+    '<path d="M6.5 21.5h11" stroke="#2b1d33" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M8.6 9.6 9.6 7.6M15.4 9.6 14.4 7.6" stroke="#2b1d33" stroke-width="1.1" stroke-linecap="round"/>' +
+    '<circle cx="12" cy="6.2" r="2.9" fill="#9fe6ff" stroke="#2b1d33" stroke-width="1.1"/><circle cx="11.1" cy="5.3" r="0.9" fill="#fff"/></svg>';
   function longshipBar(view) {
     if (!view.barbarian) return null;
     const towers = Object.values(view.pieces.v).filter((b) => b.kind === "tower").length;
     const knights = Object.values(view.pieces.k).filter((k) => k.active).reduce((a, k) => a + k.level, 0);
+    const icon = (svg, label) => { const el = h("span", { class: "ls-icon", role: "img", "aria-label": label }); el.innerHTML = svg; return el; };
     return h("div", { class: "longships", title: t("strength", { a: towers, b: knights }) },
-      h("span", { class: "ls-label", title: t("longshipsAt", { n: view.barbarian.pos }) }, "🐉"),
+      h("span", { class: "ls-label", title: t("longshipsAt", { n: view.barbarian.pos }) }, icon(TEMPEST_ICON, t("longships"))),
       h("span", { class: "track-bar" }, Array.from({ length: 7 }, (_, i) => h("i", { class: i < view.barbarian.pos ? "on" : "" }))),
-      h("span", { class: "ls-str" }, h("b", {}, String(towers)), " 🏰 · ", h("b", {}, String(knights)), " 🔮"));
+      h("span", { class: "ls-str" }, h("b", {}, String(towers)), " 🏰 · ", h("b", {}, String(knights)), " ", icon(WARD_ICON, t("knightActions"))));
   }
 
   function handTiles(view, pl) {
