@@ -857,15 +857,15 @@
   }
   const ringTimer = () => S.timers.find((t) => t.id === ringId);
 
-  // The rune gate round the ringing screen's circle: the same runes, nodes and rims
-  // as Flying Orbit's gate, drawn once into two SVGs (the CSS turns them).
+  // The star gate round the ringing screen's circle: the same sky pictures, nodes and
+  // rims as Flying Orbit's gate, drawn once into two SVGs (the CSS turns them).
   (function buildPortal() {
     const NS = 'http://www.w3.org/2000/svg';
     const add = (svg, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.append(e); return e; };
-    const runes = $('.portal-runes'), ticks = $('.portal-ticks');
+    const band = $('.portal-glyphs'), ticks = $('.portal-ticks');
     const C = 100, BAND = 89, CELL = 6.2, N = 24;
-    add(runes, 'circle', { cx: C, cy: C, r: 97, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6 });
-    add(runes, 'circle', { cx: C, cy: C, r: 81.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.6, opacity: 0.7 });
+    add(band, 'circle', { cx: C, cy: C, r: 97, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6 });
+    add(band, 'circle', { cx: C, cy: C, r: 81.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.6, opacity: 0.7 });
     let d = '';
     const pt = (th, u, v) => {
       const tx = -Math.sin(th), ty = Math.cos(th), rx = Math.cos(th), ry = Math.sin(th);
@@ -875,14 +875,14 @@
       const th = (slot * Math.PI * 2) / N;
       if (slot % 6 === 0) {   // a node: a small bright lozenge
         const q = [[0, -0.75], [0.48, 0], [0, 0.75], [-0.48, 0]].map(([u, v]) => pt(th, u, v).join(','));
-        add(runes, 'polygon', { points: q.join(' '), fill: 'currentColor' });
+        add(band, 'polygon', { points: q.join(' '), fill: 'currentColor' });
         continue;
       }
-      for (const [u1, v1, u2, v2] of window.Orrery.RUNES[(slot * 7 + 3) % window.Orrery.RUNES.length]) {
-        d += `M${pt(th, u1, v1).join(' ')}L${pt(th, u2, v2).join(' ')}`;
+      for (const line of window.Orrery.GLYPHS[(slot * 7 + 3) % window.Orrery.GLYPHS.length]) {
+        d += line.map(([u, v], i) => (i ? 'L' : 'M') + pt(th, u, v).join(' ')).join('');
       }
     }
-    add(runes, 'path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.05, 'stroke-linecap': 'round' });
+    add(band, 'path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 0.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     let t = '';
     for (let k = 0; k < 96; k++) {
       const th = (k * Math.PI * 2) / 96, r1 = 76.5, r2 = k % 8 === 0 ? 72 : 74.5;

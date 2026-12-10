@@ -289,19 +289,37 @@
    * fly through it at zero. The system's clock runs so the ridden planet makes one
    * lap per timer, everything else keeping pace.
    */
-  // Ten made-up runes for the gate's band, each a few strokes in a unit cell:
-  // [u1, v1, u2, v2], u along the ring, v outward across it.
-  const RUNES = [
-    [[-0.25, -0.5, -0.25, 0.5], [-0.25, 0.1, 0.25, 0.5]],
-    [[0, -0.5, 0, 0.5], [-0.3, -0.1, 0.3, -0.1]],
-    [[-0.3, -0.4, 0, 0.4], [0, 0.4, 0.3, -0.4]],
-    [[-0.3, 0.5, -0.3, -0.5], [-0.3, -0.5, 0.3, -0.5], [0.3, -0.5, 0.3, 0.1]],
-    [[0, -0.5, 0, 0.5], [0, 0.5, 0.3, 0.25], [0, 0, -0.3, -0.25]],
-    [[-0.3, -0.5, -0.3, 0.5], [0.3, -0.5, 0.3, 0.5], [-0.3, 0, 0.3, 0]],
-    [[-0.3, 0.4, 0.3, 0.4], [0, 0.4, 0, -0.5], [-0.2, -0.2, 0.2, -0.2]],
-    [[-0.25, -0.5, 0.25, -0.1], [0.25, -0.1, -0.25, 0.3], [-0.25, 0.3, 0.25, 0.5]],
-    [[0, -0.5, 0, 0.2], [-0.3, 0.5, 0, 0.2], [0.3, 0.5, 0, 0.2]],
-    [[-0.3, -0.5, 0.3, -0.5], [0, -0.5, 0, 0.5], [-0.3, 0.5, 0.3, 0.5]]
+  // Eleven little sky pictures for the gate's band: no letters, no runes, no crosses.
+  // The first four are the motifs on the Clerics' robes in Hearth & Highlands (a sun
+  // with straight rays, a mana orb, a mana drop, a small sun: a dot in a ring), then
+  // seven more from the sky. Each is a list of polylines in a unit cell, [u, v]
+  // points with u along the ring and v outward across it, all within about ±0.5.
+  // Rays stay straight, never bent or hooked.
+  const arc = (cx, cy, r, a0, a1, n = 14) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + ((a1 - a0) * k) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+  const ring = (cx, cy, r, n = 18) => arc(cx, cy, r, 0, TAU, n);
+  const GLYPHS = [
+    // a sun with straight rays
+    [ring(0, 0, 0.17), ...Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return [[0.27 * Math.cos(a), 0.27 * Math.sin(a)], [0.45 * Math.cos(a), 0.45 * Math.sin(a)]]; })],
+    // a mana orb: a ring with a wave across it
+    [ring(0, 0, 0.4), Array.from({ length: 13 }, (_, k) => { const u = -0.3 + (0.6 * k) / 12; return [u, 0.08 * Math.sin((u + 0.3) * (TAU / 0.3))]; })],
+    // a mana drop, its point outward
+    [[[0, 0.48], ...arc(0, -0.14, 0.26, Math.PI * 0.18, Math.PI * 0.82 - TAU, 16).reverse(), [0, 0.48]]],
+    // a small sun: a dot in a ring
+    [ring(0, 0, 0.38), ring(0, 0, 0.07, 8)],
+    // a crescent moon
+    [[...arc(0, 0, 0.42, Math.PI * 0.3, Math.PI * 1.7), ...arc(0.16, 0, 0.33, Math.PI * 1.62, Math.PI * 0.38), [0.42 * Math.cos(Math.PI * 0.3), 0.42 * Math.sin(Math.PI * 0.3)]]],
+    // a half moon: a ring split down the middle, one half shaded with two strokes
+    [ring(0, 0, 0.4), [[0, -0.4], [0, 0.4]], [[-0.13, -0.38], [-0.13, 0.38]], [[-0.26, -0.3], [-0.26, 0.3]]],
+    // a ringed planet
+    [ring(0, 0, 0.2), arc(0, 0, 1, 0, TAU, 24).map(([x, y]) => [0.47 * x * Math.cos(-0.35) - 0.13 * y * Math.sin(-0.35), 0.47 * x * Math.sin(-0.35) + 0.13 * y * Math.cos(-0.35)])],
+    // a four-point star
+    [[[0, 0.5], [0.09, 0.09], [0.4, 0], [0.09, -0.09], [0, -0.5], [-0.09, -0.09], [-0.4, 0], [-0.09, 0.09], [0, 0.5]]],
+    // a comet: a small head with three straight tails
+    [ring(0.2, 0.22, 0.12, 12), [[0.1, 0.12], [-0.42, -0.4]], [[0.2, 0.08], [-0.25, -0.46]], [[0.06, 0.24], [-0.46, -0.22]]],
+    // an orbit: a small world on a tilted path round a dot
+    [arc(0, 0, 1, 0, TAU, 24).map(([x, y]) => [0.46 * x, 0.2 * y]), ring(0, 0, 0.06, 8), ring(0.33, 0.14, 0.07, 8)],
+    // a constellation: three stars joined by straight lines
+    [[[-0.36, -0.28], [0.02, 0.3], [0.36, -0.12]], ring(-0.36, -0.28, 0.07, 8), ring(0.02, 0.3, 0.07, 8), ring(0.36, -0.12, 0.07, 8)]
   ];
   const HEIGHT = 0.06;   // just above the orbit: riding on the planet
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -433,7 +451,7 @@
     items.sort((A, B) => B.q.z - A.q.z);
 
     // The gate: a ringed portal. An outer rim, a band between two inner rims carrying
-    // a slowly turning ring of glowing runes and four bright nodes, and inside, the
+    // a slowly turning ring of glowing sky pictures and four bright nodes, and inside, the
     // faintest glow with a slow swirl, like the mouth of a wormhole. Detail fades in
     // as you approach; from far off it's just the rim.
     const ringPath = (rad, steps = 48) => {
@@ -477,27 +495,30 @@
       g.strokeStyle = `rgba(${pale}, ${(0.4 * detail).toFixed(3)})`;
       if (ringPath(R * 0.94)) g.stroke();
       if (ringPath(R * 0.78)) g.stroke();
-      const N = 20, band = R * 0.86, cell = R * 0.062, spin = time * 0.12;
-      g.lineCap = 'round';
-      g.lineWidth = Math.max(0.6, 0.0011 * k);
+      const N = 16, band = R * 0.86, cell = R * 0.085, spin = time * 0.12;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      g.lineWidth = Math.max(0.5, 0.0008 * k);
       for (let slot = 0; slot < N; slot++) {
         const th = spin + (slot * TAU) / N;
         const tx = -Math.sin(th), ty = Math.cos(th), rx = Math.cos(th), ry = Math.sin(th);
         const at = (u, v) => gateAt(band * rx + (tx * u + rx * v) * cell, band * ry + (ty * u + ry * v) * cell);
-        if (slot % 5 === 0) {   // a node: a small bright lozenge across the band
-          const pts = [[0, -0.7], [0.45, 0], [0, 0.7], [-0.45, 0]].map(([u, v]) => proj(at(u, v)));
+        if (slot % 4 === 0) {   // a node: a small bright lozenge across the band
+          const pts = [[0, -0.55], [0.34, 0], [0, 0.55], [-0.34, 0]].map(([u, v]) => proj(at(u, v)));
           if (pts.some((q) => !q)) continue;
           g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); g.closePath();
           g.fillStyle = `rgba(${pale}, ${(0.75 * detail).toFixed(3)})`; g.fill();
           continue;
         }
-        const strokes = RUNES[(slot * 7 + 3) % RUNES.length];   // 7 steps through all ten
+        const glyph = GLYPHS[(slot * 7 + 3) % GLYPHS.length];   // 7 steps through all eleven
         g.strokeStyle = `rgba(${pale}, ${(0.7 * detail).toFixed(3)})`;
         g.beginPath();
-        for (const [u1, v1, u2, v2] of strokes) {
-          const a1 = proj(at(u1, v1)), a2 = proj(at(u2, v2));
-          if (!a1 || !a2) continue;
-          g.moveTo(a1.x, a1.y); g.lineTo(a2.x, a2.y);
+        for (const line of glyph) {
+          let pen = false;
+          for (const [u, v] of line) {
+            const q = proj(at(u, v));
+            if (!q) { pen = false; continue; }
+            if (pen) g.lineTo(q.x, q.y); else { g.moveTo(q.x, q.y); pen = true; }
+          }
         }
         g.stroke();
       }
@@ -537,5 +558,5 @@
     g.restore();
   }
 
-  window.Orrery = { draw, drawFlying, flyCam, RUNES, LIMITS, TILT };
+  window.Orrery = { draw, drawFlying, flyCam, GLYPHS, LIMITS, TILT };
 })();
