@@ -3105,6 +3105,7 @@ void main() {
   let drag = null, lastPinch = null;
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("pointerdown", (e) => {
+    if (camMode !== "free") cine.pausedTill = performance.now() + 9000; // (the TV's camera waits while someone moves it by hand)
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     drag = { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.shiftKey || e.ctrlKey };
@@ -3199,6 +3200,7 @@ void main() {
   // The camera is moved by touch, mouse and keys only (no on-screen buttons). A double tap
   // or double click on open board brings back the whole-island view.
   function resetView() {
+    if (camMode !== "free") return setCameraMode(camMode); // the TV's own view
     cam.tilt = 0.95;
     userMoved = false;
     refit();
@@ -3219,13 +3221,13 @@ void main() {
   // ----- drawing -----
   // A short glide of the camera's ground point (to bring a tapped spot into view).
   let glide = null;
-  function glideTo(x, z) {
-    glide = { fx: cam.x, fz: cam.z, tx: x, tz: z, t0: performance.now() };
+  function glideTo(x, z, ms = 350) {
+    glide = { fx: cam.x, fz: cam.z, tx: x, tz: z, t0: performance.now(), ms };
     dirty = true;
   }
   function stepGlide(now) {
     if (!glide) return;
-    const k = Math.min(1, (now - glide.t0) / 350), e = 1 - (1 - k) * (1 - k);
+    const k = Math.min(1, (now - glide.t0) / glide.ms), e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
     cam.x = glide.fx + (glide.tx - glide.fx) * e;
     cam.z = glide.fz + (glide.tz - glide.fz) * e;
     placeCamera();
@@ -3260,8 +3262,87 @@ void main() {
     glideTo(cam.x + x - _focus.x, cam.z + z - _focus.z);
   }
 
+  // ----- the big screen's camera (the shared board on a TV): static, active or cinematic -----
+  //   static:    the whole board from nearly overhead, still.
+  //   active:    a little closer, at the usual angle, gliding gently to each thing done.
+  //   cinematic: always on the move, slowly: it circles, its angle drifts from eye level up
+  //              to a bird's eye and back, closer in when low; it travels to each thing
+  //              done (and to whoever's turn it is) on a soft spring with a speed limit, so
+  //              a new place to go just bends its course, never jerks it; with nothing
+  //              happening it drifts on to someone's buildings.
+  // A drag by hand takes over for a little while. "free" (players' own screens): no rig.
+  let camMode = "free";
+  const cine = { x: 0, z: 0, vx: 0, vz: 0, tx: null, tz: null, lastAct: 0, wander: 0, last: 0, pausedTill: 0 };
+  function spotXZ(id) {
+    if (!id) return null;
+    if (typeof id === "object") return id;
+    const kind = id[0], key = id.slice(2);
+    if (kind === "h") { const [q, r] = key.split(",").map(Number); const c = hexToPixel(q, r); return { x: c.x, z: c.y }; }
+    if (kind === "e") { const ps = edgePose(key); return { x: ps.x, z: ps.z }; }
+    const p = standAt(key);
+    return { x: p.x, z: p.y };
+  }
+  // Where a player is: the middle of their buildings (or nothing yet).
+  function playerXZ(p) {
+    if (!lastView) return null;
+    const ps = Object.entries(lastView.pieces.v).filter(([, b]) => b.owner === p).map(([v]) => cornerToPixel(v));
+    if (!ps.length) return null;
+    return { x: ps.reduce((a, q) => a + q.x, 0) / ps.length, z: ps.reduce((a, q) => a + q.y, 0) / ps.length };
+  }
+  function setCameraMode(mode) {
+    camMode = mode;
+    glide = null;
+    userMoved = false;
+    if (mode === "static") cam.tilt = 1.36;
+    else if (mode === "active") cam.tilt = 0.95;
+    refit();
+    if (mode === "active") cam.dist = cam.fitDist * 0.72;
+    if (mode === "cinematic") Object.assign(cine, { x: cam.x, z: cam.z, vx: 0, vz: 0, tx: cam.x, tz: cam.z, lastAct: performance.now(), last: 0 });
+    placeCamera();
+  }
+  // Something done somewhere ("v:<corner>", "e:<edge>", "h:<hex>"), or whoever's turn it is.
+  function cameraAction(id) {
+    const at = spotXZ(id);
+    if (!at) return;
+    if (camMode === "active" && performance.now() > cine.pausedTill) { userMoved = true; glideTo(at.x, at.z, 900); }
+    else if (camMode === "cinematic") { cine.tx = at.x; cine.tz = at.z; cine.lastAct = performance.now(); }
+  }
+  function cameraPlayer(p) { cameraAction(playerXZ(p)); }
+  function stepCinematic(now) {
+    if (camMode !== "cinematic") return;
+    const dt = cine.last ? Math.min(0.05, (now - cine.last) / 1000) : 0;
+    cine.last = now;
+    if (now < cine.pausedTill) { cine.x = cam.x; cine.z = cam.z; cine.vx = cine.vz = 0; return; } // a hand on the camera
+    const t = now / 1000;
+    // Nothing happening for a while: drift on to someone's buildings, in turn.
+    if (now - cine.lastAct > 14000 && lastView) {
+      cine.lastAct = now;
+      cine.wander = (cine.wander + 1) % Math.max(1, lastView.players.length);
+      const at = playerXZ(cine.wander);
+      if (at) { cine.tx = at.x; cine.tz = at.z; }
+    }
+    if (cine.tx == null) { cine.tx = cine.x; cine.tz = cine.z; }
+    // A soft spring toward the action, its speed capped: always a smooth, unhurried glide.
+    const K = 0.55, D = 2 * Math.sqrt(K) * 1.05, vmax = 0.9 + cam.fitDist * 0.06;
+    cine.vx += (K * (cine.tx - cine.x) - D * cine.vx) * dt;
+    cine.vz += (K * (cine.tz - cine.z) - D * cine.vz) * dt;
+    const sp = Math.hypot(cine.vx, cine.vz);
+    if (sp > vmax) { cine.vx *= vmax / sp; cine.vz *= vmax / sp; }
+    cine.x += cine.vx * dt;
+    cine.z += cine.vz * dt;
+    cam.x = cine.x;
+    cam.z = cine.z;
+    // Circling slowly; the angle drifting from near eye level up to a bird's eye and back.
+    cam.yaw += dt * 0.05;
+    const tilt = 0.72 + 0.46 * Math.sin(t * 0.09) + 0.1 * Math.sin(t * 0.031 + 1.3);
+    cam.tilt = clamp(tilt, 0.2, 1.3);
+    cam.dist = Math.max(4.5, cam.fitDist * (0.36 + 0.22 * (cam.tilt - 0.2) / 1.1) + Math.sin(t * 0.06) * 0.8);
+    placeCamera();
+  }
+
   function render(time) {
     stepGlide(time);
+    stepCinematic(time);
     const tt = time / 1000;
     lifeTime.value = tt;
     // Always above the eye (however high you zoom out), so they only come into view when
@@ -3322,7 +3403,7 @@ void main() {
     if (stepSightings(time)) dirty = true; // a whale or the gannets: draw smoothly while they're out
     if (flight || flights.length || debris.length || farOnScreen()) dirty = true; // Tempest is about (or in view): full speed
     // Full speed while something moves; a calm 15 fps otherwise (the surf still rolls in).
-    const busy = dirty || glide || ghost || gloomMove || krakenMove || splashes.length || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
+    const busy = dirty || glide || camMode === "cinematic" || ghost || gloomMove || krakenMove || splashes.length || (gloomGhost && gloomGhost.visible) || markers.children.some((m) => !m.userData.subtle) || pointers.size;
     if (!busy && time - lastFrame < 66) return;
     lastFrame = time;
     resize();
@@ -3494,6 +3575,11 @@ void main() {
       if (kind === "whale") nextWhale = 0;
       else nextBirds = 0;
     },
+    // The big screen's camera: "static", "active", "cinematic" (or "free": your own).
+    setCameraMode,
+    cameraMode: () => camMode,
+    cameraAction, // something done at "v:<corner>", "e:<edge>" or "h:<hex>"
+    cameraPlayer, // whose turn it is now
     // The inverted controls, as the menu shows them, and setting them (saved on this device).
     getInvert() { return { ...invert }; },
     setInvert(next) {

@@ -85,11 +85,26 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     localStorage.setItem(STRIP_KEY, stripOpen ? "1" : "0");
     draw();
   };
+  // The big screen's camera (static, active or cinematic), kept on that device.
+  const TV_CAMERA_KEY = "highlands.tvCamera", TV_CAMERAS = ["static", "active", "cinematic"];
+  const tvCamera = () => { try { const m = localStorage.getItem(TV_CAMERA_KEY); return TV_CAMERAS.includes(m) ? m : "active"; } catch { return "active"; } };
+  // Where each thing done happens, for the big screen's camera to go and look.
+  function cameraFor(events) {
+    if (!world || role !== "board") return;
+    for (const e of events) {
+      if (e.t === "build") world.cameraAction((String(e.at).includes("|") ? "e:" : "v:") + e.at);
+      else if (e.t === "moveShip") world.cameraAction("e:" + e.to);
+      else if (e.t === "moveKnight" || e.t === "displace") world.cameraAction("v:" + e.to);
+      else if (e.t === "robber" || e.t === "pirate" || e.t === "discover") world.cameraAction("h:" + e.hex);
+      else if (e.t === "turn") world.cameraPlayer(e.p);
+    }
+  }
   function board3d() {
     if (world || worldFailed || !worldMod) return world;
     try {
       world = worldMod.createWorld();
       window.__highlandsWorld = world; // for tests: world.targetsOnScreen()
+      if (role === "board") world.setCameraMode(tvCamera()); // the big screen's own camera
     } catch (e) {
       worldFailed = true;
       console.warn("3D board unavailable", e);
@@ -697,7 +712,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const towers = Object.values(view.pieces.v).filter((b) => b.kind === "tower").length;
     const knights = Object.values(view.pieces.k).filter((k) => k.active).reduce((a, k) => a + k.level, 0);
     const icon = (svg, label) => { const el = h("span", { class: "ls-icon", role: "img", "aria-label": label }); el.innerHTML = svg; return el; };
-    return h("div", { class: "longships", title: t("strength", { a: towers, b: knights }) },
+    return h("div", { class: "longships", title: t("strength", { a: towers, b: knights }), style: "--charge:" + (view.barbarian.pos / 7).toFixed(2) },
       h("span", { class: "ls-label", title: t("longshipsAt", { n: view.barbarian.pos }) }, icon(TEMPEST_ICON, t("longships"))),
       h("span", { class: "track-bar" }, Array.from({ length: 7 }, (_, i) => h("i", { class: i < view.barbarian.pos ? "on" : "" }))),
       h("span", { class: "ls-str" }, h("b", {}, String(towers)), " 🏰 · ", h("b", {}, String(knights)), " ", icon(WARD_ICON, t("knightActions"))));
@@ -782,6 +797,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           "aria-checked": String((audio.prefs.song || "pipes") === name),
           onclick: () => { audio.setSong(name); draw(); },
         }, t("song." + name)))),
+      world && role === "board" && h("div", { class: "row", role: "radiogroup", "aria-label": t("tvCamera") },
+        h("span", {}, t("tvCamera") + ":"),
+        TV_CAMERAS.map((m) => h("button", {
+          class: "small" + (world.cameraMode() === m ? " on" : ""), role: "radio", "aria-checked": String(world.cameraMode() === m), "aria-label": t("tvCamera." + m) + ": " + t("tvCamera." + m + ".hint"), title: t("tvCamera." + m + ".hint"),
+          onclick: () => { try { localStorage.setItem(TV_CAMERA_KEY, m); } catch {} world.setCameraMode(m); draw(); },
+        }, t("tvCamera." + m)))),
       world && (() => { // the camera, the other way round, for whoever finds that more natural
         const inv = world.getInvert();
         return h("div", { class: "row", role: "group", "aria-label": t("camera") },
@@ -1184,6 +1205,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       const roll = (next.events || []).find((e) => e.t === "roll");
       if (roll) showRoll(roll, next.view);
       flyCards(next.events || [], next.view, next.you);
+      cameraFor(next.events || []);
       if (audio) soundFor(next.events || [], next.you);
     },
   };
