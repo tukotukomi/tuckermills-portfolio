@@ -92,7 +92,7 @@
   };
 
   // ---------- state ----------
-  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { mode: 'classic', stars: 1, size: 3, bodies: 5 }, timerVis: 1 });
+  const defaults = () => ({ timers: [], sound: 'glass', awake: true, recents: [], orrery: { mode: 'flying', stars: 1, size: 3, bodies: 5 }, timerVis: 1 });
   let S = (() => {
     try {
       const o = JSON.parse(localStorage.getItem(KEY));
@@ -102,7 +102,10 @@
   })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
 
-  S.orrery = Object.assign({ mode: 'classic', stars: 1, size: 3, bodies: 5 }, S.orrery);
+  S.orrery = Object.assign({ mode: 'flying', stars: 1, size: 3, bodies: 5 }, S.orrery);
+  // Flying Orbit is the default. Earlier versions saved 'classic' as the default
+  // without anyone choosing it, so switch everyone who hasn't picked one themselves.
+  if (!S.orrery.picked) S.orrery.mode = 'flying';
   if (typeof S.timerVis !== 'number') S.timerVis = 1;
   if (!window.OrbitTones.names.includes(S.sound)) S.sound = 'glass';   // the first three tones were retired
 
@@ -1015,7 +1018,7 @@
     for (const [mode, label] of [['classic', 'vClassic'], ['flying', 'vFlying']]) {
       const c = el('button', 'chip' + (S.orrery.mode === mode ? ' on' : ''));
       c.textContent = T(label);
-      c.addEventListener('click', () => { S.orrery.mode = mode; save(); renderOrreryControls(); });
+      c.addEventListener('click', () => { S.orrery.mode = mode; S.orrery.picked = true; save(); renderOrreryControls(); });
       modes.append(c);
     }
     $('#orrery-note').textContent = T(S.orrery.mode === 'flying' ? 'flyNote' : 'solarNote');
