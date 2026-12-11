@@ -3272,7 +3272,7 @@ void main() {
   //              happening it drifts on to someone's buildings.
   // A drag by hand takes over for a little while. "free" (players' own screens): no rig.
   let camMode = "free";
-  const cine = { x: 0, z: 0, vx: 0, vz: 0, tx: null, tz: null, lastAct: 0, wander: 0, last: 0, pausedTill: 0 };
+  const cine = { x: 0, z: 0, vx: 0, vz: 0, tx: null, tz: null, lastAct: 0, wander: 0, last: 0, pausedTill: 0, rise: 0, gx: 0, gz: 0 };
   function spotXZ(id) {
     if (!id) return null;
     if (typeof id === "object") return id;
@@ -3297,7 +3297,7 @@ void main() {
     else if (mode === "active") cam.tilt = 0.95;
     refit();
     if (mode === "active") cam.dist = cam.fitDist * 0.72;
-    if (mode === "cinematic") Object.assign(cine, { x: cam.x, z: cam.z, vx: 0, vz: 0, tx: cam.x, tz: cam.z, lastAct: performance.now(), last: 0 });
+    if (mode === "cinematic") Object.assign(cine, { x: cam.x, z: cam.z, vx: 0, vz: 0, tx: cam.x, tz: cam.z, gx: cam.x, gz: cam.z, rise: 0, lastAct: performance.now(), last: 0 });
     placeCamera();
   }
   // Something done somewhere ("v:<corner>", "e:<edge>", "h:<hex>"), or whoever's turn it is.
@@ -3310,8 +3310,9 @@ void main() {
   function cameraPlayer(p) { cameraAction(playerXZ(p)); }
   function stepCinematic(now) {
     if (camMode !== "cinematic") return;
-    const dt = cine.last ? Math.min(0.05, (now - cine.last) / 1000) : 0;
-    cine.last = now;
+    const dt = cine.last ? clamp((now - cine.last) / 1000, 0, 0.05) : 0; // (never backwards, never a leap)
+    cine.last = Math.max(cine.last, now);
+    if (![cine.x, cine.z, cine.vx, cine.vz, cine.rise].every(Number.isFinite)) Object.assign(cine, { x: cam.x, z: cam.z, vx: 0, vz: 0, rise: 0 });
     if (now < cine.pausedTill) { cine.x = cam.x; cine.z = cam.z; cine.vx = cine.vz = 0; return; } // a hand on the camera
     const t = now / 1000;
     // Nothing happening for a while: drift on to someone's buildings, in turn.
@@ -3322,21 +3323,37 @@ void main() {
       if (at) { cine.tx = at.x; cine.tz = at.z; }
     }
     if (cine.tx == null) { cine.tx = cine.x; cine.tz = cine.z; }
-    // A soft spring toward the action, its speed capped: always a smooth, unhurried glide.
-    const K = 0.55, D = 2 * Math.sqrt(K) * 1.05, vmax = 0.9 + cam.fitDist * 0.06;
-    cine.vx += (K * (cine.tx - cine.x) - D * cine.vx) * dt;
-    cine.vz += (K * (cine.tz - cine.z) - D * cine.vz) * dt;
+    if (!Number.isFinite(cine.gx) || (!cine.gx && !cine.gz)) { cine.gx = cine.x; cine.gz = cine.z; }
+    // The point it heads for slides to each new target over half a second or so, so the
+    // pull of the spring turns rather than flips when the action moves on.
+    const ease = 1 - Math.exp(-dt * 2.2);
+    cine.gx += (cine.tx - cine.gx) * ease;
+    cine.gz += (cine.tz - cine.gz) * ease;
+    // A long way to go (across a big map): rise and pull back like a drone, and travel
+    // faster, coming down again as it nears. "rise" (0 to 1) follows how far there is to
+    // go, eased over a second or so, so the climb, the speed and the descent all build
+    // and fade gently.
+    const gap = Math.hypot(cine.tx - cine.x, cine.tz - cine.z);
+    const far = clamp((gap - cam.fitDist * 0.12) / (cam.fitDist * 0.35), 0, 1);
+    cine.rise += (far - cine.rise) * (1 - Math.exp(-dt * (far > cine.rise ? 1.4 : 0.8)));
+    const R = cine.rise * cine.rise * (3 - 2 * cine.rise); // (smoothed)
+    // A soft spring toward the action, its speed capped: always a smooth glide, quicker on a long way.
+    const K = 0.55 * (1 + 1.6 * R), D = 2 * Math.sqrt(K) * 1.05, vmax = (0.9 + cam.fitDist * 0.06) * (1 + 3 * R);
+    cine.vx += (K * (cine.gx - cine.x) - D * cine.vx) * dt;
+    cine.vz += (K * (cine.gz - cine.z) - D * cine.vz) * dt;
     const sp = Math.hypot(cine.vx, cine.vz);
     if (sp > vmax) { cine.vx *= vmax / sp; cine.vz *= vmax / sp; }
     cine.x += cine.vx * dt;
     cine.z += cine.vz * dt;
     cam.x = cine.x;
     cam.z = cine.z;
-    // Circling slowly; the angle drifting from near eye level up to a bird's eye and back.
-    cam.yaw += dt * 0.05;
-    const tilt = 0.72 + 0.46 * Math.sin(t * 0.09) + 0.1 * Math.sin(t * 0.031 + 1.3);
-    cam.tilt = clamp(tilt, 0.2, 1.3);
-    cam.dist = Math.max(4.5, cam.fitDist * (0.36 + 0.22 * (cam.tilt - 0.2) / 1.1) + Math.sin(t * 0.06) * 0.8);
+    // Circling slowly; the angle drifting from near eye level up to a bird's eye and back
+    // (up toward a bird's eye, and further back, while it travels a long way).
+    cam.yaw += dt * 0.05 * (1 - 0.6 * R);
+    const tilt = clamp(0.72 + 0.46 * Math.sin(t * 0.09) + 0.1 * Math.sin(t * 0.031 + 1.3), 0.2, 1.3);
+    cam.tilt = tilt + (Math.max(tilt, 1.2) - tilt) * R;
+    const near = Math.max(4.5, cam.fitDist * (0.36 + 0.22 * (cam.tilt - 0.2) / 1.1) + Math.sin(t * 0.06) * 0.8);
+    cam.dist = near + (cam.fitDist * 0.95 - near) * Math.max(0, R);
     placeCamera();
   }
 
