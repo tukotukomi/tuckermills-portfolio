@@ -1,6 +1,6 @@
 // Plays many bot games across every ruleset and checks the engine never breaks.
 //   node highlands/tests/fuzz.js [gamesPerConfig]
-import { createGame, apply, waitingOn, viewFor, vp, RuleError, topo } from "../engine/game.js";
+import { createGame, apply, waitingOn, viewFor, vp, RuleError, topo, nearCorners } from "../engine/game.js";
 import { botStep, respondToOffer, makeRandom } from "../engine/bot.js";
 import { RES, COMM, BANK_RES, BANK_COMM, LIMITS } from "../engine/data.js";
 
@@ -55,7 +55,8 @@ function check(s, where) {
       if (n > LIMITS.knightPerLevel) fail(`too many level ${lvl} knights`);
     }
   });
-  // No building next to another.
+  // No building next to another (a Ladder's climb counts as a step: nearCorners).
+  for (const v of Object.keys(s.pieces.v)) if (nearCorners(s, v).some((w) => s.pieces.v[w])) fail("buildings too near " + v);
   for (const v of Object.keys(s.pieces.v)) if (s.pieces.k[v]) fail("knight on a building");
   if (s.rules.knights) {
     for (const [t, m] of Object.entries(s.metro)) if (m && s.pieces.v[m.v]?.metro !== t) fail("metro mismatch");

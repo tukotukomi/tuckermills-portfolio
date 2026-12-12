@@ -20,7 +20,7 @@
 //           winning, and aims Gloom and its thieving at the leader.
 
 import {
-  apply, RuleError, legalSpots, piecesLeft, bankRate, topo, knightReach, freeTowerFor, vp, openEdge, SUMMIT_VP,
+  apply, RuleError, legalSpots, piecesLeft, bankRate, topo, knightReach, freeTowerFor, vp, openEdge, SUMMIT_VP, nearCorners,
 } from "./game.js";
 import { RES, COMM, COST, TRACKS } from "./data.js";
 import { hexKey } from "./hex.js";
@@ -153,7 +153,7 @@ function plan(s, p, L) {
   };
   const croftable = (v) => {
     const V = T.vertices.get(v);
-    return V.land && !s.pieces.v[v] && !(s.pieces.k && s.pieces.k[v]) && !V.adj.some((w) => s.pieces.v[w]);
+    return V.land && !s.pieces.v[v] && !(s.pieces.k && s.pieces.k[v]) && !nearCorners(s, v).some((w) => s.pieces.v[w]);
   };
   // Where p stands now: [corner, height].
   const starts = [];
@@ -469,7 +469,7 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
       // Only where a croft can stand at its top (no road goes on from a bare Ladder), and
       // only if this player can still build one.
       const V = T.vertices.get(v);
-      if (s.pieces.v[v] || V.adj.some((x) => s.pieces.v[x]) || left.croft <= 0) continue;
+      if (s.pieces.v[v] || nearCorners(s, v).some((x) => s.pieces.v[x]) || left.croft <= 0) continue;
       const best = spotValue(s, p, v, L);
       if (best > 0) c.push([L.route + best, { type: "build", what: "ladder", at: v }]);
     }

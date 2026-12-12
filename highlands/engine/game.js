@@ -291,10 +291,19 @@ function onHome(s, v) {
     return h.t !== "sea" && h.home;
   });
 }
+// The corners too near v for a building there (the distance rule): next door along a hex
+// side. With heights (King of the Hill), only along a side at the height both corners'
+// buildings stand at: a cliff between, climbed by a Ladder, is a step of its own, as a road
+// is (croft, road, Ladder, croft keeps the rule).
+export function nearCorners(s, v) {
+  const T = topo(s), V = T.vertices.get(v);
+  if (!s.rules.koth) return V.adj;
+  return V.adj.filter((w, i) => { const L = T.edges.get(V.edges[i]).level; return L === V.z && L === T.vertices.get(w).z; });
+}
 export function croftOk(s, p, v, setup) {
   const V = topo(s).vertices.get(v);
   if (!V || !V.land || s.pieces.v[v] || s.pieces.k[v]) return false;
-  if (V.adj.some((w) => s.pieces.v[w])) return false;
+  if (nearCorners(s, v).some((w) => s.pieces.v[w])) return false;
   if (setup) return !s.rules.sea || onHome(s, v);
   return upHigh(s, v) ? standsHigh(s, p, v) : ownEdgeAt(s, p, v);
 }

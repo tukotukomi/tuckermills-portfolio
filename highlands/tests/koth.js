@@ -148,6 +148,25 @@ function upFrom(koth) {
   if (!roadOk(t2, 0, rim)) fail("no road on along the neck from the croft at the top");
   if (routeLength(t2, 0) < 1) fail("no route");
 }
+// A Ladder counts as a step, as a road does: croft, road, Ladder, croft keeps the distance
+// rule, though the two crofts' corners touch.
+{
+  const { s, c, below } = upFrom(true);
+  const T1 = topo(s);
+  const far = T1.edges.get(below).v.find((x) => x !== c);
+  s.pieces.v[far] = { owner: 0, kind: "croft" };
+  let t = apply(s, 0, { type: "build", what: "road", at: below }).state;
+  if (legalSpots(t, 0, "croft").includes(c)) fail("a croft up a cliff with no Ladder");
+  t = apply(t, 0, { type: "build", what: "ladder", at: c }).state;
+  if (!legalSpots(t, 0, "croft").includes(c)) fail("croft, road, Ladder, croft refused (the Ladder should count as a step)");
+  const t2 = apply(t, 0, { type: "build", what: "croft", at: c }).state;
+  if (!t2.pieces.v[c] || !t2.pieces.v[far]) fail("croft, road, Ladder, croft didn't build");
+  // Next door along a side at the same height is still too near.
+  const T2 = topo(t2);
+  const level = T2.vertices.get(c).edges.find((e) => T2.edges.get(e).land && T2.edges.get(e).level === T2.vertices.get(c).z);
+  const nb = level && T2.edges.get(level).v.find((x) => x !== c);
+  if (nb && T2.vertices.get(nb).z === T2.vertices.get(c).z && legalSpots(t2, 0, "croft").includes(nb)) fail("a croft right next door on the same height");
+}
 // Volcanic Ruin is played only with King of the Hill.
 try { upFrom(false); fail("Volcanic Ruin without King of the Hill"); } catch {}
 // No birlinn ties up at the neck or summit, even where the haar turns out to be open water.
