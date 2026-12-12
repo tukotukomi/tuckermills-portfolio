@@ -907,3 +907,61 @@ body.modal-open { overflow: hidden; }
 }
 @keyframes rs-land { 0% { transform: scale(1.18); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rs-die { animation: none !important; } }
+
+/* ----- the player strip (expanded): a mana ward's picture with charged/built, and how far
+   each improvement track has come (its commodity, its level) ----- */
+.pmore .sicon { display: inline-block; width: 15px; height: 15px; vertical-align: -3px; margin-right: 2px; }
+.pmore .sicon svg { width: 100%; height: 100%; display: block; }
+.pstrip-wrap.open .ptracks { grid-column: 1 / -1; display: flex; gap: 4px; }
+.ptrack { display: inline-flex; align-items: center; gap: 2px; background: #efe6d6; border-radius: 6px; padding: 0 5px 0 2px; font-size: 0.8rem; font-weight: bold; }
+.ptrack .ricon { width: 15px; height: 15px; }
+:root[data-theme="dark"] .ptrack { background: #3a3048; color: var(--text); }
+.pstrip-wrap:not(.open) .ptracks { display: none; }
+
+/* ----- Tempest on the event die ----- */
+.die-tempest { display: block; width: 78%; height: 78%; }
+.die-tempest svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 1.5px rgba(160, 235, 255, 0.95)); }
+.rs-die.event .die-tempest { width: 80%; height: 80%; }
+
+/* ----- "?" by the menu: what everything costs, any time ----- */
+.help-btn { font-weight: 900; font-size: 1.15rem; }
+.help-card h3 { margin: 10px 0 0; font-weight: normal; color: var(--heather); }
+:root[data-theme="dark"] .help-card h3 { color: var(--gold); }
+.hc-list { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.hc-list li { display: grid; grid-template-columns: minmax(7.5em, auto) 1fr; align-items: center; gap: 2px 10px; padding: 4px 6px; border-radius: 8px; background: rgba(110, 74, 126, 0.08); }
+.hc-list .hc-name { font-weight: bold; }
+.hc-list .hc-cost { display: flex; flex-wrap: wrap; gap: 3px; }
+.hc-list small { grid-column: 1 / -1; color: var(--muted); font-size: 0.78rem; }
+:root[data-theme="dark"] .hc-list li { background: rgba(228, 193, 94, 0.07); }
+
+/* ----- the build sheet: one compact row a thing, name left, cost right; tower upgrades
+   in a section of their own ----- */
+.build-sheet { align-items: stretch; gap: 8px; }
+.build-sheet .row-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 5px; }
+.build-sheet button.row-btn { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; min-height: 0; }
+.build-sheet .rb-name { display: inline-flex; align-items: center; gap: 5px; font-weight: bold; text-align: left; }
+.build-sheet .rb-name .ricon { width: 20px; height: 20px; }
+.build-sheet .rb-cost { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+.build-sheet .upgrades { margin-top: 4px; padding: 8px; border-radius: 12px; border: 2px solid var(--gold, #d6b254); background: rgba(214, 178, 84, 0.08); display: flex; flex-direction: column; gap: 6px; }
+.build-sheet .upgrades h3 { margin: 0; text-align: center; font-weight: normal; color: var(--heather); }
+:root[data-theme="dark"] .build-sheet .upgrades h3 { color: var(--gold); }
+.build-sheet .upgrades .hint { margin: 0; text-align: center; }
+.rb-steps { display: inline-flex; gap: 2px; margin-left: auto; }
+.rb-steps i { width: 7px; height: 10px; border-radius: 2px; background: rgba(110, 74, 126, 0.25); }
+.rb-steps i.on { background: var(--gold, #d6b254); }
+
+/* ----- trading: every kind in one row, as wide and spaced as your cards in the dock;
+   greyed where you've none to give ----- */
+.stacks.dock-row { flex-wrap: nowrap; gap: 4px; justify-content: center; }
+.stacks.dock-row .stack { flex: 1 1 0; min-width: 0; max-width: 64px; gap: 3px; }
+.stacks.dock-row .stack .tile { width: 100%; min-width: 0; height: 58px; }
+.stacks.dock-row .stack .pile, .stacks.dock-row .stack .pile .ricon { width: 36px; max-width: 100%; height: 36px; }
+.stacks.dock-row .stack .minus { width: 100%; min-width: 0; padding: 1px 0; }
+.stacks.dock-row .stack.none { opacity: 0.38; filter: grayscale(0.85); }
+/* On a narrow screen the opened player strip takes a full row of its own, under the
+   corner buttons, so each player's card has room for wards and improvement levels. */
+@media (max-width: 759px) {
+  .hud-top:has(.pstrip-wrap.open) { flex-wrap: wrap; }
+  .hud-top:has(.pstrip-wrap.open) .hud-top-right { order: 1; margin-left: auto; }
+  .hud-top .pstrip-wrap.open { order: 2; flex: 1 1 100%; max-width: none; }
+}

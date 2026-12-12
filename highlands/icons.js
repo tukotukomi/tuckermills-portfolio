@@ -47,7 +47,8 @@ export const ICONS = {
 };
 
 // Style 2, "tiles": each resource a tile in a vivid take on its land's colour, with the
-// shape cut out of it in cream. Only the five resources; commodities keep their icons.
+// shape cut out of it in cream. Commodities too, each on the colour of the resource it's
+// made from (paper from timber, feathers from chicken, silver from amethyst).
 const CUT = "#fffaf0";
 const tile = (bg, body, edge = INK) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="5.5" fill="${bg}" stroke="${edge}" stroke-width="1.3"/>${body}</svg>`;
@@ -76,6 +77,17 @@ export const TILE_ICONS = {
   // Amethyst (crystal violet): a cluster of three crystal points
   stone: tile("#8a3ee0", `<g transform="matrix(1.35 0 0 1 -4.2 0)"><g fill="${CUT}"><path d="M10 19.5V9.2l2-4.4 2 4.4v10.3z"/><path d="M5.6 19.5 4.9 12.8l1.7-3.2 2 2.4.6 7.5z"/><path d="M14.8 19.5l.6-6.6 2-2.5 1.7 2.9-.7 6.2z"/></g>
     <path d="M12 7.5v12M6.6 11.4l.4 8.1M17.4 12.4l-.4 7.1" fill="none" stroke="#8a3ee0" stroke-width="0.9" stroke-linecap="round"/></g>`),
+  // Paper (timber's pine green): a scroll, its rolled ends and lines of writing
+  paper: tile("#14b63a", `<path fill="${CUT}" d="M6.5 5.2h10.2a1.8 1.8 0 0 1 1.8 1.8v11.6H8.3a1.8 1.8 0 0 1-1.8-1.8z"/>
+    <path fill="${CUT}" stroke="#14b63a" stroke-width="1" d="M4.6 5.2a1.9 1.9 0 0 1 3.8 0v1.9H4.6zM15.6 18.6a1.9 1.9 0 1 0 3.8 0v-1.9h-3.8z"/>
+    <path d="M9.2 9.6h6.6M9.2 12.4h6.6M9.2 15.2h4.4" fill="none" stroke="#14b63a" stroke-width="1.2" stroke-linecap="round"/>`),
+  // Feathers (chicken's glen green): a hen's feather, a notch in its vane, its quill
+  feathers: tile("#8fd81e", `<path fill="${CUT}" d="M6.2 18.6C6 12.4 10.4 5.2 19.4 3.8 19.6 7.6 18 10.4 15.6 11.6l1.4.4c-2.2 3.8-6 6.2-10.8 6.6z"/>
+    <path d="M3.6 20.6 17.4 6.2" fill="none" stroke="#8fd81e" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M9.6 15.4 9 12.2M12.3 12.9l-.2-3.6M14.6 10.4l.1-3.2" fill="none" stroke="#8fd81e" stroke-width=".9" stroke-linecap="round"/>`),
+  // Silver (amethyst's crystal violet): a coin, its rim and a mark struck on it
+  silver: tile("#8a3ee0", `<circle cx="12" cy="12" r="7.4" fill="${CUT}"/><circle cx="12" cy="12" r="5.2" fill="none" stroke="#8a3ee0" stroke-width="1"/>
+    <path d="M12 8.6v6.8M10 10.2l2-1.6 2 1.6" fill="none" stroke="#8a3ee0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`),
 };
 
 // Which style to draw: "tiles" (the default) or "classic", saved on this device.

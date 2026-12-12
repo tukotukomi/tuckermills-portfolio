@@ -336,20 +336,47 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       if (kind === "mixed") spots = spots.map((x) => (x.includes("|") ? "e:" : "v:") + x); // a Ladder: up a slope (edge) or a cliff (corner)
       const piecesOk = what === "knight" ? Object.values(view.pieces.k).filter((k) => k.owner === me && k.level === 1).length < LIMITS.knightPerLevel : left[what] > 0;
       const ok = canAfford(pl, COST[what]) && spots.length && piecesOk;
-      return h("button", { class: "build", disabled: !ok, onclick: () => setUI({ sheet: null, mode: placePick(kind, spots, (at) => [{ what, at: kind === "mixed" ? at.slice(2) : at }], t("piece." + what)) }) },
-        h("span", {}, t("piece." + what)), chips(COST[what]));
+      return h("button", { class: "build row-btn", disabled: !ok, onclick: () => setUI({ sheet: null, mode: placePick(kind, spots, (at) => [{ what, at: kind === "mixed" ? at.slice(2) : at }], t("piece." + what)) }) },
+        h("span", { class: "rb-name" }, t("piece." + what)), h("span", { class: "rb-cost" }, chips(COST[what])));
     });
   }
 
+  // The quick reference ("?"): everything you can build in these rules and what it costs,
+  // and what it gives; open at any time, whoever's turn it is.
+  function helpCard(view) {
+    const R = view.rules, row = (name, cost, note) => h("li", {}, h("span", { class: "hc-name" }, name), h("span", { class: "hc-cost" }, chips(cost)), note && h("small", {}, note));
+    const pieces = [
+      row(t("piece.road"), COST.road, t("help.road")),
+      R.sea && row(t("piece.ship"), COST.ship, t("help.ship")),
+      R.koth && row(t("piece.ladder"), COST.ladder, t("help.ladder")),
+      row(t("piece.croft"), COST.croft, t("help.croft")),
+      row(t("piece.tower"), COST.tower, t("help.tower")),
+      !R.knights && row(t("buyDev"), COST.dev, t("help.dev")),
+      R.knights && row(t("piece.wall"), COST.wall, t("help.wall")),
+      R.knights && row(t("knight.1"), COST.knight, t("help.knight")),
+      R.knights && row(t("promote"), COST.promote, t("help.promote")),
+      R.knights && row(t("activate"), COST.activate, t("help.activate")),
+    ];
+    return h("div", { class: "help-card" },
+      h("ul", { class: "hc-list" }, pieces),
+      R.knights && h("h3", {}, t("towerUpgrades")),
+      R.knights && h("p", { class: "hint" }, t("help.upgrades")),
+      R.knights && h("ul", { class: "hc-list" }, Object.entries(TRACKS).map(([tr, comm]) =>
+        row(t("track." + tr), { [comm]: 1 }, t("impr." + tr + ".1") + " → " + t("impr." + tr + ".5") + " · " + t("help.levelCost")))),
+      h("p", { class: "hint" }, t("vpGoal", { n: R.vpGoal })));
+  }
   function improveButtons(view, me) {
     const pl = view.players[me];
     return Object.entries(TRACKS).map(([track, comm]) => {
       const lvl = pl.track[track];
       const cost = Math.max(0, lvl + 1 - (view.turn.crane ? 1 : 0));
       const ok = lvl < 5 && pl.comm[comm] >= cost && Object.values(view.pieces.v).some((b) => b.owner === me && b.kind === "tower");
-      return h("button", { class: "build", disabled: !ok, onclick: () => act({ type: "improve", track }) },
-        h("span", {}, lvl < 5 ? t(`impr.${track}.${lvl + 1}`) : t("track." + track) + " ✓"),
-        lvl < 5 && chips({ [comm]: cost }));
+      // Its commodity, the next improvement and the track's five steps (filled to its level).
+      return h("button", { class: "build row-btn upgrade", disabled: !ok, onclick: () => act({ type: "improve", track }),
+        title: t("track." + track) + " " + lvl + "/5" },
+        h("span", { class: "rb-name" }, ricon(comm), lvl < 5 ? t(`impr.${track}.${lvl + 1}`) : t("track." + track) + " ✓"),
+        h("span", { class: "rb-steps", "aria-hidden": "true" }, Array.from({ length: 5 }, (_, i) => h("i", { class: i < lvl ? "on" : "" }))),
+        h("span", { class: "rb-cost" }, lvl < 5 && chips({ [comm]: cost })));
     });
   }
 
@@ -501,12 +528,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   function stackPicker({ kinds, limit = () => 99, key, step = () => 1, label = null, onAdd = null, onSub = null }) {
     const bag = ui[key] || {};
     const set = (k, n) => setUI({ [key]: { ...bag, [k]: n } });
-    return h("div", { class: "stacks" }, kinds.map((k) => {
-      const n = bag[k] || 0, can = n + step(k) <= limit(k);
+    return h("div", { class: "stacks dock-row" }, kinds.map((k) => {
+      const n = bag[k] || 0, can = n + step(k) <= limit(k), none = !n && !(step(k) <= limit(k));
       const shown = Math.max(1, Math.min(n, 5)); // up to five icons in the pile
       const pile = h("span", { class: "pile" + (n ? " some" : "") },
         Array.from({ length: shown }, (_, i) => { const ic = ricon(k); ic.style.setProperty("--i", String(i)); return ic; }));
-      return h("div", { class: "stack c-" + k },
+      return h("div", { class: "stack c-" + k + (none ? " none" : "") },
         h("button", { class: "tile", disabled: !can, "aria-label": "+ " + cardName(k),
           onclick: () => (onAdd ? onAdd(k) : set(k, n + step(k))) },
           pile, n > 0 && h("b", { class: "count" }, String(n)), label && h("small", { class: "rate" }, label(k))),
@@ -533,7 +560,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const give = clean(ui.bag), get = clean(ui.bag2);
     return h("div", { class: "picker" },
       h("p", { class: "ask" }, t("give")),
-      stackPicker({ kinds: kinds.filter((k) => have(k) > 0 || ui.bag[k]), limit: have, key: "bag" }),
+      stackPicker({ kinds, limit: have, key: "bag" }), // (all of them, greyed where you have none)
       h("p", { class: "ask" }, t("want")),
       stackPicker({ kinds, key: "bag2" }),
       h("p", { class: "trade-line preview" }, askChips(give), " → ", askChips(get)),
@@ -559,8 +586,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         onSub: () => setUI(lots > 1 ? { bankLots: lots - 1, bankPile: { [g]: (lots - 1) * rate }, bankGet: gotN > lots - 1 ? {} : got }
           : { bankGive: null, bankLots: 0, bankPile: {}, bankGet: {} }) }),
       g && h("p", { class: "ask" }, t("getBack", { n: lots })),
-      g && stackPicker({ kinds: kinds.filter((k) => k !== g && inBank(k) > 0), key: "bankGet",
-        limit: (k) => Math.min(inBank(k), (got[k] || 0) + lots - gotN) }),
+      g && stackPicker({ kinds, key: "bankGet",
+        limit: (k) => (k === g ? 0 : Math.min(inBank(k), (got[k] || 0) + lots - gotN)) }),
       h("p", { class: "trade-line preview" }, askChips(g ? { [g]: lots * rate } : {}), " → ", askChips(got)),
       h("button", { class: "primary", disabled: !g || !lots || gotN !== lots,
         onclick: () => act({ type: "bankTrade", give: { [g]: lots * rate }, get: clean(got) }) }, t("trade")));
@@ -645,7 +672,18 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         title: t("cards", { n: p.cards }) + (over ? " · " + t("overLimit", { n: limit(i) }) : "") }, String(p.cards));
     };
     const road = (i) => { try { return routeLength(view, i); } catch (e) { return 0; } };
-    const wards = (i) => Object.values(view.pieces.k || {}).filter((k) => k.owner === i && k.active).length;
+    const mine = (i) => Object.values(view.pieces.k || {}).filter((k) => k.owner === i);
+    const svgIcon = (svg, cls = "sicon") => { const el = h("span", { class: cls, "aria-hidden": "true" }); el.innerHTML = svg; return el; };
+    // Mana wards: charged of built, the strength charged ones bring against Tempest on hover.
+    const wardStat = (i) => {
+      const all = mine(i), on = all.filter((k) => k.active);
+      return h("span", { class: "pmore", title: t("stat.wardsOf", { n: on.length, of: all.length, s: on.reduce((a, k) => a + k.level, 0) }) },
+        svgIcon(WARD_ICON), on.length + "/" + all.length);
+    };
+    // How far each improvement track (paid in commodities) has come: its commodity, its level.
+    const tracksOf = (p) => h("span", { class: "ptracks" }, Object.entries(TRACKS).map(([tr, comm]) =>
+      h("span", { class: "ptrack", title: t("track." + tr) + ": " + ((p.track && p.track[tr]) || 0) + "/5" + ((p.track && p.track[tr]) ? " · " + t(`impr.${tr}.${p.track[tr]}`) : "") },
+        ricon(comm), String((p.track && p.track[tr]) || 0))));
     const chip = (p, i) => h("li", {
       class: "pchip" + (i === cur ? " current" : "") + (i === s.you ? " me" : "") + (s.seats[i] && !s.seats[i].online ? " away" : ""),
       "data-p": i,
@@ -661,12 +699,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
           h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
           cardsOf(p, i),
           h("span", { class: "pmore", title: t("stat.road", { n: road(i) }) }, "🛤 " + road(i)),
-          view.rules.knights
-            ? h("span", { class: "pmore", title: t("stat.wards", { n: wards(i) }) }, "🔮 " + wards(i))
+          view.rules.knights ? wardStat(i)
             : h("span", { class: "pmore", title: t("dev.knight") + ": " + (p.army || 0) }, "✦ " + (p.army || 0)),
           view.rules.knights
             ? h("span", { class: "pmore", title: t("cards.progress") + ": " + count(p.progress) }, "📜 " + count(p.progress))
             : h("span", { class: "pmore", title: t("cards.dev") + ": " + count(p.dev) }, "🃏 " + count(p.dev)),
+          view.rules.knights && tracksOf(p),
           h("div", { class: "pawards" }, awards(p, i, false)))
         : [
           h("span", { class: "pvp", title: t("vp", { n: p.vp }) }, String(p.vp)),
@@ -688,7 +726,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (!d) return null;
     return h("div", { class: "dice", title: t("ev.roll", { name: view.players[view.turn.player].name, total: d.total }) },
       h("span", { class: "die red" }, String(d.red)), h("span", { class: "die yellow" }, String(d.yellow)),
-      d.event && h("span", { class: "die event e-" + d.event, title: d.event === "ship" ? t("longships") : t("track." + d.event) }, d.event === "ship" ? "⚡" : t("track." + d.event).slice(0, 1)));
+      d.event && h("span", { class: "die event e-" + d.event, title: d.event === "ship" ? t("longships") : t("track." + d.event) }, d.event === "ship" ? tempestFace() : t("track." + d.event).slice(0, 1)));
   }
 
   // Tempest's track's two pictures, drawn small: Tempest's head (black storm-rock, her eye,
@@ -707,6 +745,8 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     '<path d="M6.5 21.5h11" stroke="#2b1d33" stroke-width="1.8" stroke-linecap="round"/>' +
     '<path d="M8.6 9.6 9.6 7.6M15.4 9.6 14.4 7.6" stroke="#2b1d33" stroke-width="1.1" stroke-linecap="round"/>' +
     '<circle cx="12" cy="6.2" r="2.9" fill="#9fe6ff" stroke="#2b1d33" stroke-width="1.1"/><circle cx="11.1" cy="5.3" r="0.9" fill="#fff"/></svg>';
+  // Tempest's face on the event die (she's coming a step nearer).
+  function tempestFace() { const el = h("span", { class: "die-tempest", role: "img", "aria-label": t("longships") }); el.innerHTML = TEMPEST_ICON; return el; }
   function longshipBar(view) {
     if (!view.barbarian) return null;
     const towers = Object.values(view.pieces.v).filter((b) => b.kind === "tower").length;
@@ -840,7 +880,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   function buildSheet(view, me) {
     const pl = view.players[me];
     const extra = [];
-    if (!view.rules.knights) extra.push(h("button", { class: "build", disabled: !view.devDeck || !canAfford(pl, COST.dev), onclick: () => act({ type: "buyDev" }) }, h("span", {}, t("buyDev")), chips(COST.dev)));
+    const dev = !view.rules.knights && h("button", { class: "build row-btn", disabled: !view.devDeck || !canAfford(pl, COST.dev), onclick: () => act({ type: "buyDev" }) }, h("span", { class: "rb-name" }, t("buyDev")), h("span", { class: "rb-cost" }, chips(COST.dev)));
     if (view.rules.knights && Object.values(view.pieces.k).some((k) => k.owner === me))
       extra.push(h("button", { onclick: () => setUI({ sheet: null, mode: pick("vertex", Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me), (v) => setUI({ mode: null, knight: v }), t("knightActions")) }) }, t("knightActions")));
     if (view.rules.sea && !view.turn.shipMoved) extra.push(h("button", { onclick: () => setUI({ sheet: null, mode: shipMoveMode(view, me) }) }, t("moveShip")));
@@ -848,9 +888,13 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       extra.push(h("button", { onclick: () => setUI({ sheet: null, panel: () => choice(t("pc.harbourTrade") + " · " + view.players[q].name,
         RES.filter((r) => pl.res[r] > 0).map((r) => [ricon(r), () => act({ type: "harbourOffer", to: q, res: r })])) }) }, t("pc.harbourTrade") + ": " + view.players[q].name));
     }
-    return h("div", { class: "stack" },
-      h("div", { class: "grid-btns" }, buildButtons(view, me)),
-      view.rules.knights && h("div", { class: "grid-btns" }, improveButtons(view, me)),
+    const hasTower = Object.values(view.pieces.v).some((b) => b.owner === me && b.kind === "tower");
+    return h("div", { class: "stack build-sheet" },
+      h("div", { class: "row-btns" }, buildButtons(view, me), dev),
+      view.rules.knights && h("section", { class: "upgrades" },
+        h("h3", {}, t("towerUpgrades")),
+        h("p", { class: "hint" }, t(hasTower ? "upgradesHint" : "upgradesNeedTower")),
+        h("div", { class: "row-btns" }, improveButtons(view, me))),
       extra.length > 0 && h("div", { class: "row wrap" }, extra));
   }
 
@@ -1049,7 +1093,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
 
     // What slides up from the bottom: a question from the rules first, then whatever you opened.
     let sheet = null, sheetTitle = null, closable = true, sheetKind = null;
-    if (ui.sheet === "menu") {
+    if (ui.sheet === "help") {
+      sheetKind = "help";
+      sheet = helpCard(view); // what costs what: any time, anyone's turn
+      sheetTitle = t("help.title");
+    } else if (ui.sheet === "menu") {
       sheetKind = "menu";
       sheet = menuSheet(view, s); // the menu opens any time, even while the island waits for a pick
       sheetTitle = t("menu");
@@ -1116,6 +1164,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         playerStrip(view, s),
         h("div", { class: "hud-top-right" },
           fsBtn,
+          h("button", { class: "icon-btn help-btn", "aria-label": t("help.title"), title: t("help.title"), onclick: () => setUI({ sheet: ui.sheet === "help" ? null : "help", panel: null, leaving: false }) }, "?"),
           h("button", { class: "icon-btn", "aria-label": t("menu"), title: t("menu"), onclick: () => setUI({ sheet: ui.sheet === "menu" ? null : "menu", panel: null, leaving: false }) }, "☰"))),
       h("div", { class: "banner" + (myTurn || (mode && isPlayer) || (p && isPlayer) ? " mine" : "") },
         diceChips(view),
@@ -1257,7 +1306,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (rollShow) rollShow.remove();
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const red = h("div", { class: "rs-die red" }), yellow = h("div", { class: "rs-die yellow" });
-    const ev = e.event && h("div", { class: "rs-die event e-" + e.event }, e.event === "ship" ? "⚡" : t("track." + e.event).slice(0, 1));
+    const ev = e.event && h("div", { class: "rs-die event e-" + e.event }, e.event === "ship" ? tempestFace() : t("track." + e.event).slice(0, 1));
     const digits = h("span", {}, String(e.total));
     const total = h("div", { class: "rs-total" + (e.total === 7 ? " seven" : "") }, digits);
     const who = view.players[e.p] ? h("div", { class: "rs-who" }, view.players[e.p].name) : null;
