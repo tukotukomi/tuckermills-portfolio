@@ -965,3 +965,8 @@ body.modal-open { overflow: hidden; }
   .hud-top:has(.pstrip-wrap.open) .hud-top-right { order: 1; margin-left: auto; }
   .hud-top .pstrip-wrap.open { order: 2; flex: 1 1 100%; max-width: none; }
 }
+/* Harbour Barter, once played: its offers sit at the top of the trade sheet. */
+.trade .harbour-row { margin-bottom: 8px; padding: 8px; border-radius: 12px; border: 2px solid var(--gold, #d6b254); background: rgba(214, 178, 84, 0.08); display: flex; flex-direction: column; gap: 6px; }
+.trade .harbour-row h3 { margin: 0; text-align: center; font-weight: normal; color: var(--heather); }
+.trade .harbour-row .hint { margin: 0; text-align: center; }
+.trade .harbour-row .row { justify-content: center; }

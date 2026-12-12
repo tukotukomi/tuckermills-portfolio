@@ -163,6 +163,18 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "discover": return e.terrain === "sea" ? t("ev.discoverSea", { name: n(e.p) })
         : t("ev.discover", { name: n(e.p), terrain: t("terrain." + e.terrain), n: e.n }) + (e.got ? " · +1 " + cardName(e.got) : "");
       case "discard": return t("ev.discard", { name: n(e.p), n: e.n });
+      case "gain": return t(e.levy ? "ev.levy" : "ev.gain", { name: n(e.p) }) + ": " + bagText(e.got);
+      case "progressVP": return t("ev.progressVP", { name: n(e.p), card: t("pc." + e.card) });
+      case "swapNumbers": return t("ev.swapNumbers", { name: n(e.p), a: e.nb, b: e.na });
+      case "activateAll": return t("ev.activateAll", { name: n(e.p) });
+      case "gift": return t("ev.gift", { name: n(e.p), to: n(e.to), n: e.n });
+      case "tookCards": return t("ev.tookCards", { name: n(e.p), from: n(e.from), n: e.n });
+      case "spy": return t(e.took ? "ev.spyTook" : "ev.spyLooked", { name: n(e.p), from: n(e.from) });
+      case "deserted": return t("ev.deserted", { name: n(e.p), to: n(e.to) });
+      case "roadRemoved": return t("ev.roadRemoved", { name: n(e.p), owner: n(e.owner) });
+      case "displace": return t("ev.displace", { name: n(e.p), victim: n(e.victim) });
+      case "knightLost": return t("ev.knightLost", { name: n(e.p) });
+      case "harbourVoid": return t("ev.harbourVoid", { name: n(e.to) });
       case "improve": return t("ev.improve", { name: n(e.p), impr: t(`impr.${e.track}.${e.level}`) });
       case "win": return t("ev.win", { name: n(e.p) });
       default: return null;
@@ -376,7 +388,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         title: t("track." + track) + " " + lvl + "/5" },
         h("span", { class: "rb-name" }, ricon(comm), lvl < 5 ? t(`impr.${track}.${lvl + 1}`) : t("track." + track) + " ✓"),
         h("span", { class: "rb-steps", "aria-hidden": "true" }, Array.from({ length: 5 }, (_, i) => h("i", { class: i < lvl ? "on" : "" }))),
-        h("span", { class: "rb-cost" }, lvl < 5 && chips({ [comm]: cost })));
+        h("span", { class: "rb-cost" }, lvl < 5 && (cost ? chips({ [comm]: cost }) : h("small", { class: "free" }, t("free")))));
     });
   }
 
@@ -465,8 +477,19 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
   function playProgress(view, me, card) {
     const P = (extra) => act({ type: "playProgress", card, ...extra });
     const others = view.players.map((_, i) => i).filter((i) => i !== me);
-    const playerChoice = (ids) => setUI({ panel: () => choice(t("p.pickPlayer"), ids.map((i) => [view.players[i].name, () => P({ target: i })]).concat([[t("cancel"), () => setUI({ panel: null })]])) });
+    const cancel = [t("cancel"), () => setUI({ panel: null })];
+    // Nothing to play it on yet: say why, and keep the card.
+    const cannot = (why) => setUI({ mode: null, panel: () => choice(t("pc." + card) + ": " + t(why), [[t("ok"), () => setUI({ panel: null })]]) });
+    // Players it could be played on; with none, say why.
+    const playerChoice = (ids, why) => (ids.length ? setUI({ panel: () => choice(t("p.pickPlayer"), ids.map((i) => [view.players[i].name, () => P({ target: i })]).concat([cancel])) }) : cannot(why));
+    // A board pick, unless there's nowhere to pick.
+    const pickOr = (why, kind, ids, ...rest) => (ids.length ? setUI({ mode: surePick(kind, ids, ...rest) }) : cannot(why));
     const T = topo(view);
+    const myVP = view.players[me].vp;
+    const wards = (i) => Object.values(view.pieces.k).filter((k) => k.owner === i);
+    const besideMine = (terrain) => view.board.hexes.some((x) => x.t === terrain &&
+      T.hexVerts.get(hexKey(x.q, x.r)).some((v) => view.pieces.v[v] && view.pieces.v[v].owner === me));
+    const pl = view.players[me];
     switch (card) {
       case "chooseDice":
         return setUI({ panel: () => h("div", { class: "picker" }, h("p", { class: "ask" }, t("p.pickDice")),
@@ -474,9 +497,22 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
             [1, 2, 3, 4, 5, 6].map((n) => h("button", { class: "small" + (ui.bag[d] === n ? " on" : ""), onclick: () => setUI({ bag: { ...ui.bag, [d]: n } }) }, String(n))))),
           h("button", { class: "primary", disabled: !(ui.bag.red && ui.bag.yellow), onclick: () => P({ red: ui.bag.red, yellow: ui.bag.yellow }) }, t("roll"))) });
       case "freeWall":
-        return setUI({ mode: surePick("vertex", legalSpots(view, me, "wall"), (v) => P({ v }), t("pc.freeWall"), { ghost: (v) => ({ what: "wall", at: v, owner: me }) }) });
+        return pickOr("why.noWallSpot", "vertex", legalSpots(view, me, "wall"), (v) => P({ v }), t("pc.freeWall"), { ghost: (v) => ({ what: "wall", at: v, owner: me }) });
       case "cheapTower":
-        return setUI({ mode: surePick("vertex", legalSpots(view, me, "tower"), (v) => P({ v }), t("pc.cheapTower"), { ghost: (v) => ({ what: "tower", at: v, owner: me }) }) });
+        if (!canAfford(pl, { stone: 2, oats: 1 })) return cannot("why.cheapTowerCost");
+        return pickOr("why.noTowerSpot", "vertex", legalSpots(view, me, "tower"), (v) => P({ v }), t("pc.cheapTower"), { ghost: (v) => ({ what: "tower", at: v, owner: me }) });
+      case "cheapImprovement":
+        if (!Object.values(view.pieces.v).some((b) => b.owner === me && b.kind === "tower")) return cannot("why.noTower");
+        P({});
+        return setUI({ sheet: "build" }); // the discount shows on the upgrades
+      case "oatsBonus":
+        return besideMine("rigs") ? P({}) : cannot("why.noRigs");
+      case "stoneBonus":
+        return besideMine("crags") ? P({}) : cannot("why.noCrags");
+      case "harbourTrade":
+        if (!RES.some((r) => pl.res[r] > 0)) return cannot("why.noResource");
+        P({});
+        return setUI({ sheet: "trade", tradeTab: "players" }); // the barters wait at the top of the trade sheet
       case "swapNumbers": {
         const ids = view.board.hexes.filter((x) => x.n && ![2, 12, 6, 8].includes(x.n)).map((x) => hexKey(x.q, x.r));
         const first = (a) => setUI({ mode: surePick("hex", ids.filter((k) => k !== a), (b) => P({ a, b }), t("p.pickTwoHexes"), { picked: new Set([a]) }) });
@@ -484,6 +520,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       }
       case "freePromotions": {
         const mine = Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me && view.pieces.k[v].level < 3);
+        if (!mine.length) return cannot("why.noWards");
         const chosen = new Set();
         const again = () => setUI({
           mode: pick("vertex", mine, (v) => {
@@ -497,25 +534,37 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       case "merchant": {
         const ids = view.board.hexes.filter((x) => ["pine", "quarry", "glen", "rigs", "crags"].includes(x.t)).map((x) => hexKey(x.q, x.r))
           .filter((k) => T.hexVerts.get(k).some((v) => view.pieces.v[v] && view.pieces.v[v].owner === me));
-        return setUI({ mode: surePick("hex", ids, (hex) => P({ hex }), t("pc.merchant")) });
+        return pickOr("why.noMerchantHex", "hex", ids, (hex) => P({ hex }), t("pc.merchant"));
       }
       case "merchantFleet":
-        return setUI({ panel: () => choice(t("p.pickKind"), [...RES, ...COMM].map((k) => [ricon(k), () => P({ kind: k })])) });
+        return setUI({ panel: () => choice(t("p.pickKind"), [...RES, ...COMM].map((k) => [ricon(k), () => {
+          P({ kind: k });
+          setUI({ sheet: "trade", tradeTab: "bank" }); // straight to the bank, where it trades 2:1
+        }]).concat([cancel])) });
       case "resourceMonopoly":
-        return setUI({ panel: () => choice(t("p.pickRes"), RES.map((k) => [ricon(k), () => P({ res: k })])) });
+        return setUI({ panel: () => choice(t("p.pickRes"), RES.map((k) => [ricon(k), () => P({ res: k })]).concat([cancel])) });
       case "commodityMonopoly":
-        return setUI({ panel: () => choice(t("p.pickComm"), COMM.map((k) => [ricon(k), () => P({ comm: k })])) });
+        return setUI({ panel: () => choice(t("p.pickComm"), COMM.map((k) => [ricon(k), () => P({ comm: k })]).concat([cancel])) });
       case "masterMerchant":
-        return playerChoice(others.filter((i) => view.players[i].vp > view.players[me].vp));
+        return playerChoice(others.filter((i) => view.players[i].vp > myVP && view.players[i].cards > 0), "why.noRicher");
       case "deserter":
+        return playerChoice(others.filter((i) => wards(i).length), "why.noRivalWards");
       case "spy":
-        return playerChoice(others);
+        return playerChoice(others.filter((i) => view.players[i].progress > 0), "why.noRivalCards");
+      case "saboteur":
+        return others.some((i) => view.players[i].vp >= myVP && view.players[i].cards > 1) ? P({}) : cannot("why.noSabotage");
+      case "wedding":
+        return others.some((i) => view.players[i].vp > myVP && view.players[i].cards > 0) ? P({}) : cannot("why.noRicher");
+      case "activateAll":
+        return wards(me).some((k) => !k.active) ? P({}) : cannot(wards(me).length ? "why.noIdleWards" : "why.noWardsAtAll");
+      case "robberAll":
+        return view.robberActive ? P({}) : cannot("why.noGloom");
       case "removeRoad":
-        return setUI({ mode: surePick("edge", Object.keys(view.pieces.e).filter((e) => openEdge(view, e)), (e) => P({ e }), t("pc.removeRoad")) });
+        return pickOr("why.noOpenRoad", "edge", Object.keys(view.pieces.e).filter((e) => openEdge(view, e)), (e) => P({ e }), t("pc.removeRoad"));
       case "intrigue": {
         const ids = Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner !== me &&
           T.vertices.get(v).edges.some((e) => view.pieces.e[e] && view.pieces.e[e].owner === me));
-        return setUI({ mode: surePick("vertex", ids, (v) => P({ v }), t("pc.intrigue")) });
+        return pickOr("why.noIntrigue", "vertex", ids, (v) => P({ v }), t("pc.intrigue"));
       }
       default:
         return P({});
@@ -546,7 +595,22 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const tabs = h("div", { class: "trade-tabs", role: "tablist" }, ["players", "bank"].map((k) =>
       h("button", { class: "trade-tab" + (tab === k ? " on" : ""), role: "tab", "aria-selected": String(tab === k),
         onclick: () => setUI({ tradeTab: k }) }, t(k === "players" ? "tradePlayers" : "tradeBank"))));
-    return h("div", { class: "trade" }, tabs, tab === "bank" ? bankTab(view, me) : playersTab(view, me));
+    return h("div", { class: "trade" }, harbourRow(view, me), tabs, tab === "bank" ? bankTab(view, me) : playersTab(view, me));
+  }
+  // Harbour Barter, once played: one offer to each other player, this turn. Pick a player,
+  // then the resource you give them; they hand back a commodity of their choice.
+  function harbourRow(view, me) {
+    const left = view.turn.harbourTrade || [];
+    if (!left.length) return null;
+    const pl = view.players[me];
+    const res = RES.filter((r) => pl.res[r] > 0);
+    return h("section", { class: "harbour-row" },
+      h("h3", {}, t("pc.harbourTrade")),
+      h("p", { class: "hint" }, t(res.length ? "harbour.hint" : "why.noResource")),
+      res.length > 0 && h("div", { class: "row wrap" }, left.map((q) =>
+        h("button", { onclick: () => setUI({ sheet: null, panel: () => choice(tNodes("harbour.offerTo", { name: view.players[q].name }),
+          res.map((r) => [ricon(r), () => act({ type: "harbourOffer", to: q, res: r })]).concat([[t("cancel"), () => setUI({ panel: null, sheet: "trade" })]])) }) },
+          t("harbour.with", { name: view.players[q].name })))));
   }
 
   // Trading with the other players: say what you'd give, what you want, or only one of
@@ -884,10 +948,6 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (view.rules.knights && Object.values(view.pieces.k).some((k) => k.owner === me))
       extra.push(h("button", { onclick: () => setUI({ sheet: null, mode: pick("vertex", Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me), (v) => setUI({ mode: null, knight: v }), t("knightActions")) }) }, t("knightActions")));
     if (view.rules.sea && !view.turn.shipMoved) extra.push(h("button", { onclick: () => setUI({ sheet: null, mode: shipMoveMode(view, me) }) }, t("moveShip")));
-    for (const q of view.turn.harbourTrade || []) {
-      extra.push(h("button", { onclick: () => setUI({ sheet: null, panel: () => choice(t("pc.harbourTrade") + " · " + view.players[q].name,
-        RES.filter((r) => pl.res[r] > 0).map((r) => [ricon(r), () => act({ type: "harbourOffer", to: q, res: r })])) }) }, t("pc.harbourTrade") + ": " + view.players[q].name));
-    }
     const hasTower = Object.values(view.pieces.v).some((b) => b.owner === me && b.kind === "tower");
     return h("div", { class: "stack build-sheet" },
       h("div", { class: "row-btns" }, buildButtons(view, me), dev),
@@ -964,6 +1024,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (c.kind === "pc") {
       const timing = c.k === "chooseDice" ? !view.turn.rolled : view.turn.rolled;
       play = myTurn && timing ? () => { setUI({ card: null }); playProgress(view, me, c.k); } : null;
+      if (!play && view.winner === null) note = t(!myTurn ? "card.yourTurn" : c.k === "chooseDice" ? "card.beforeRoll" : "card.rollFirst");
       if (view.players[me].progress.length > 4 && myTurn && view.turn.rolled)
         extra = h("button", { onclick: () => { setUI({ card: null }); act({ type: "discardProgress", card: c.k }); } }, t("card.discard"));
     } else if (c.k === "vp") note = t("card.vpNote");

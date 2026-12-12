@@ -1261,6 +1261,7 @@ H.playProgress = (s, p, a) => {
       need([a.red, a.yellow].every((d) => Number.isInteger(d) && d >= 1 && d <= 6), "Pick both dice");
       return doRoll(s, p, { red: a.red, yellow: a.yellow });
     case "cheapImprovement":
+      need(count(s, p, "tower") > 0, "You need a tower to build improvements");
       s.turn.crane = (s.turn.crane || 0) + 1;
       return;
     case "freeWall":
@@ -1274,18 +1275,25 @@ H.playProgress = (s, p, a) => {
       const ok = (h) => h && h.n && ![2, 12, 6, 8].includes(h.n);
       need(a.a !== a.b && ok(ha) && ok(hb), "Pick two numbers (not 2, 12, 6 or 8)");
       [ha.n, hb.n] = [hb.n, ha.n];
+      ev({ t: "swapNumbers", p, a: a.a, b: a.b, na: ha.n, nb: hb.n });
       return;
     }
-    case "oatsBonus":
-      grant(s, p, "oats", 2 * bordering("rigs"));
+    case "oatsBonus": {
+      const n = bordering("rigs");
+      need(n > 0, "None of your crofts or towers touch a Mana Spring");
+      ev({ t: "gain", p, got: { oats: grant(s, p, "oats", 2 * n) } });
       return;
+    }
     case "cheapTower":
       need(towerOk(s, p, a.v) && piecesLeft(s, p).tower > 0, "Pick one of your crofts");
       pay(s, p, { stone: 2, oats: 1 });
       return makeTower(s, p, a.v);
-    case "stoneBonus":
-      grant(s, p, "stone", 2 * bordering("crags"));
+    case "stoneBonus": {
+      const n = bordering("crags");
+      need(n > 0, "None of your crofts or towers touch Amethyst Crags");
+      ev({ t: "gain", p, got: { stone: grant(s, p, "stone", 2 * n) } });
       return;
+    }
     case "freeRoads": {
       const left = piecesLeft(s, p);
       need((left.road > 0 && legalSpots(s, p, "road").length) || (left.ship > 0 && legalSpots(s, p, "ship").length), "Nowhere to build");
@@ -1300,6 +1308,7 @@ H.playProgress = (s, p, a) => {
     }
     // ----- trade -----
     case "harbourTrade":
+      need(sum(pl.res) > 0, "You need a resource to offer");
       s.turn.harbourTrade = others.filter((i) => !(s.turn.harbourTrade || []).includes(i)).concat(s.turn.harbourTrade || []);
       s.turn.harbourTrade = [...new Set(s.turn.harbourTrade)];
       return;
@@ -1307,7 +1316,8 @@ H.playProgress = (s, p, a) => {
       const q = a.target;
       need(others.includes(q) && vp(s, q) > myVP, "Pick a player with more victory points");
       const n = Math.min(2, hand(s, s.players[q]));
-      if (n) s.pending.unshift({ type: "masterMerchant", who: [p], target: q, n });
+      need(n > 0, "They have no cards");
+      s.pending.unshift({ type: "masterMerchant", who: [p], target: q, n });
       return;
     }
     case "merchant": {
@@ -1321,14 +1331,20 @@ H.playProgress = (s, p, a) => {
       need(tradable(s, a.kind), "Name a resource or commodity");
       s.turn.fleet = a.kind;
       return;
-    case "resourceMonopoly":
+    case "resourceMonopoly": {
       need(isRes(a.res), "Name a resource");
-      others.forEach((i) => transfer(s.players[i], pl, a.res, Math.min(2, s.players[i].res[a.res])));
+      let got = 0;
+      others.forEach((i) => { const m = Math.min(2, s.players[i].res[a.res]); transfer(s.players[i], pl, a.res, m); got += m; });
+      ev({ t: "gain", p, got: { [a.res]: got }, levy: true });
       return;
-    case "commodityMonopoly":
+    }
+    case "commodityMonopoly": {
       need(isComm(a.comm), "Name a commodity");
-      others.forEach((i) => transfer(s.players[i], pl, a.comm, Math.min(1, s.players[i].comm[a.comm])));
+      let got = 0;
+      others.forEach((i) => { const m = Math.min(1, s.players[i].comm[a.comm]); transfer(s.players[i], pl, a.comm, m); got += m; });
+      ev({ t: "gain", p, got: { [a.comm]: got }, levy: true });
       return;
+    }
     // ----- clan -----
     case "robberAll":
       need(s.robberActive, "The Reiver isn't out until the longships first land");
@@ -1337,7 +1353,8 @@ H.playProgress = (s, p, a) => {
     case "deserter": {
       const q = a.target;
       need(others.includes(q), "Pick another player");
-      if (knightsOf(s, q)) s.pending.unshift({ type: "deserter", who: [q], by: p });
+      need(knightsOf(s, q) > 0, "They have no mana wards");
+      s.pending.unshift({ type: "deserter", who: [q], by: p });
       return;
     }
     case "removeRoad": {
@@ -1368,16 +1385,20 @@ H.playProgress = (s, p, a) => {
           amounts[i] = n;
         }
       }
-      if (who.length) s.pending.unshift({ type: "discard", who, amounts });
+      need(who.length, "Nobody with as many points as you has cards to lose");
+      s.pending.unshift({ type: "discard", who, amounts });
       return;
     }
     case "spy": {
       const q = a.target;
       need(others.includes(q), "Pick another player");
-      if (s.players[q].progress.length) s.pending.unshift({ type: "spy", who: [p], target: q });
+      need(s.players[q].progress.length > 0, "They hold no progress cards");
+      s.pending.unshift({ type: "spy", who: [p], target: q });
       return;
     }
     case "activateAll":
+      need(Object.values(s.pieces.k).some((k) => k.owner === p && !k.active), "You have no uncharged mana wards");
+      ev({ t: "activateAll", p });
       for (const k of Object.values(s.pieces.k)) {
         if (k.owner === p && !k.active) {
           k.active = true;
@@ -1394,7 +1415,8 @@ H.playProgress = (s, p, a) => {
           amounts[i] = n;
         }
       }
-      if (who.length) s.pending.unshift({ type: "giveCards", who, amounts, to: p });
+      need(who.length, "Nobody with more points has a card to give");
+      s.pending.unshift({ type: "giveCards", who, amounts, to: p });
       return;
     }
     default:
