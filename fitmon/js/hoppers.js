@@ -48,8 +48,8 @@ function outline(l) {
 const HEAD = [20, 19], BODY = [20, 32], SHOULDER = [[14, 29], [26, 29]], HIP = [[17, 36], [23, 36]];
 const UPPER = 4, FORE = 4, THIGH = 3, SHIN = 3;
 const rad = d => d * Math.PI / 180;
-// Angle 0 hangs straight down; + swings outward (mirrored on the right side).
-const dirOf = (side, a) => [side * -Math.sin(rad(a)), Math.cos(rad(a))];
+// Angle 0 hangs straight down; + swings outward, away from the body (mirrored on the right side).
+const dirOf = (side, a) => [side * Math.sin(rad(a)), Math.cos(rad(a))];
 
 // Default face: two eyes, cheeks, a mouth; d = how the set felt (1 easy .. 5 fail).
 function face(l, hx, hy, d, o = {}) {
@@ -331,17 +331,17 @@ export function pose(move, t) {
   const P = { sh: [14, 14], el: [6, 6], hip: [0, 0], kn: [0, 0], y: 0, head: 0, lean: 0, db: false, bar: false };
   const set = o => Object.assign(P, o);
   switch (move) {
-    case 'curl': set({ sh: [10, 10], el: [10 + 140 * s, 10 + 140 * s], db: true }); break;
+    case 'curl': set({ sh: [8, 8], el: [-10 - 140 * s, -10 - 140 * s], db: true }); break;   // forearms come up in front, toward the shoulders
     case 'raise': set({ sh: [12 + 78 * s, 12 + 78 * s], el: [6, 6], db: true }); break;
     case 'overhead': set({ sh: [95 + 70 * s, 95 + 70 * s], el: [85 - 75 * s, 85 - 75 * s], db: true, y: -s }); break;
-    case 'press': set({ sh: [80, 80], el: [-150 + 150 * s, -150 + 150 * s], db: true }); break;
-    case 'fly': set({ sh: [100 - 55 * s, 100 - 55 * s], el: [-20 - 80 * s, -20 - 80 * s] }); break;
+    case 'press': set({ sh: [55 - 25 * s, 55 - 25 * s], el: [-95 - 45 * s, -95 - 45 * s], db: true }); break;   // elbows out, hands push in front of the chest
+    case 'fly': set({ sh: [95 - 20 * s, 95 - 20 * s], el: [-10 - 100 * s, -10 - 100 * s] }); break;   // arms open wide, then hug in front
     case 'pulldown': set({ sh: [170 - 70 * s, 170 - 70 * s], el: [5 + 95 * s, 5 + 95 * s], bar: true, y: -s }); break;
     case 'row': set({ sh: [40 - 25 * s, 40 - 25 * s], el: [-30 - 100 * s, -30 - 100 * s], head: s }); break;
-    case 'triceps': set({ sh: [170, 170], el: [150 - 145 * s, 150 - 145 * s] }); break;
+    case 'triceps': set({ sh: [8, 8], el: [-115 + 110 * s, -115 + 110 * s] }); break;   // a pushdown: elbows by the sides, hands press down
     case 'crunch': set({ sh: [30, 30], el: [-115, -115], head: 3 * s, y: 2 * s }); break;
     case 'twist': set({ sh: [45, 45], el: [-120, -120], lean: 2 * alt }); break;
-    case 'squat': set({ sh: [75, 75], el: [-10, -10], y: 4 * s, hip: [40 * s, 40 * s], kn: [-75 * s, -75 * s] }); break;
+    case 'squat': set({ sh: [35, 35], el: [-125, -125], y: 4 * s, hip: [40 * s, 40 * s], kn: [-75 * s, -75 * s] }); break;
     case 'kick': { const a = Math.max(0, alt), b = Math.max(0, -alt); set({ kn: [100 * a, 100 * b], hip: [10 * a, 10 * b], sh: [25, 25], el: [-60, -60], y: 1 }); } break;
     case 'legcurl': { const a = Math.max(0, alt), b = Math.max(0, -alt); set({ kn: [-90 * a, -90 * b], sh: [25, 25], el: [-60, -60] }); } break;
     case 'calf': set({ y: -3 * s, sh: [20, 20], el: [-30, -30] }); break;
@@ -356,7 +356,7 @@ export function pose(move, t) {
       const c = Math.cos(t * Math.PI * 2);
       set({ lift: [2 + 2 * c, 2 - 2 * c], hip: [6, 6], kn: [0, 0], sh: [28, 28], el: [-95, -95], y: 1 });
     } break;
-    case 'rowing': set({ sh: [75 - 45 * s, 75 - 45 * s], el: [-10 - 110 * s, -10 - 110 * s], y: 4 * (1 - s), hip: [35 * (1 - s), 35 * (1 - s)], kn: [-60 * (1 - s), -60 * (1 - s)] }); break;
+    case 'rowing': set({ sh: [15 + 40 * s, 15 + 40 * s], el: [-15 - 100 * s, -15 - 100 * s], y: 4 * (1 - s), hip: [35 * (1 - s), 35 * (1 - s)], kn: [-60 * (1 - s), -60 * (1 - s)] }); break;
     case 'flex': set({ sh: [95, 95], el: [85 + 40 * s, 85 + 40 * s], y: -s }); break;
     case 'cheer': set({ sh: [150 + 20 * s, 150 + 20 * s], el: [0, 0], y: -4 * s }); break;
     default: set({ sh: [14 + 4 * alt, 14 - 4 * alt], el: [6, 6], y: Math.round(bob * 0.6) });
