@@ -312,3 +312,256 @@ dialog.sheet[open]{animation:rise .3s cubic-bezier(.2,.8,.2,1)}
 .lcdbtn.ink{background:var(--lcd-ink);color:var(--lcd);box-shadow:inset 0 0 0 2px rgba(230,255,154,.25),0 4px 0 #0b0a24}
 .lcdbtn.ink::after{opacity:.1;background:linear-gradient(rgba(230,255,154,.3) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(230,255,154,.3) 1px,transparent 1px) 0 0/4px 4px}
 .lcdbtn.ink .blink,.lcdbtn.ink svg{animation:blink 1.2s steps(2) infinite}
+
+/* =====================================================================
+   Immersive: the screen is the device. The LCD runs edge to edge, lists
+   are flat rows, and what used to pop up now takes the whole screen.
+   ===================================================================== */
+.app{max-width:none;padding:0 0 calc(var(--safe-b) + 92px)}
+.top{padding:max(10px,env(safe-area-inset-top)) 14px 8px}
+main .view{padding:0 14px}
+
+/* the device: no shell around it any more, just the screen */
+.device{border-radius:0;padding:0;background:none;box-shadow:none}
+.bezel{border-radius:0;padding:0;background:none;box-shadow:none}
+.bezel .cap{margin:0;padding:7px 14px;background:var(--bezel)}
+.lcd{height:clamp(240px,44vh,380px);border-radius:0;box-shadow:inset 0 -3px 0 rgba(46,58,18,.18)}
+.lcd canvas.spr{height:62%;width:auto;aspect-ratio:40/46;bottom:8%}
+.lcd .hud{left:16px;right:16px;top:12px}
+.lcd .hud b{font-size:30px}
+.lcd .say{left:14px;right:14px;bottom:12px;font-size:11px}
+.lcd .tag{right:16px;bottom:14px;font-size:11px}
+.brand{margin:10px 16px 0}
+
+/* the device's buttons: one full-width strip under the screen */
+.devbtns{margin:0;gap:0}
+.devbtns.two{grid-template-columns:1fr 1.7fr}
+.lcdbtn{min-height:58px;border-radius:0;font-size:16px;box-shadow:inset 0 -3px 0 rgba(46,58,18,.18)}
+.lcdbtn:active{transform:none;filter:brightness(.93);box-shadow:inset 0 3px 0 rgba(46,58,18,.2)}
+.devbtns.two .lcdbtn + .lcdbtn{border-left:3px solid var(--lcd-ink)}
+.lcdbtn.ink{box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
+
+/* flat lists, edge to edge */
+.list{gap:0;margin:0 -14px}
+.row{border-radius:0;background:transparent;box-shadow:none;border-bottom:1px solid var(--hair);padding:12px 16px 12px 20px;min-height:64px}
+.list > .row:first-child,.list > .sec + .row{border-top:1px solid var(--hair)}
+.row:active{background:rgba(255,255,255,.07)}
+.hist{margin:0 -14px;padding:6px 16px 10px;background:rgba(0,0,0,.16);border-bottom:1px solid var(--hair)}
+.empty{padding:26px 10px}
+h2,.homebar{margin-left:2px;margin-right:2px}
+.card{border-radius:0;margin-left:-14px;margin-right:-14px;background:rgba(255,255,255,.04);box-shadow:none;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+.calbox{border-radius:0;margin:0 -14px;padding:10px 12px 12px;box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
+.seg{border-radius:14px}
+
+/* the big Start / Log It: a full-width bar along the bottom edge */
+.dock{padding:0;background:none}
+.dock .in{max-width:none;gap:0}
+.dock .big{border-radius:0;min-height:calc(66px + var(--safe-b));padding-bottom:var(--safe-b);box-shadow:inset 0 3px 0 rgba(255,255,255,.35)}
+.dock .big:active{transform:none;filter:brightness(.94)}
+.toast{bottom:calc(var(--safe-b) + 82px)}
+
+/* the small pinned LCD: edge to edge too */
+.minidev{padding:env(safe-area-inset-top) 0 0;background:none}
+.minilcd{max-width:none;height:64px;border-radius:0;box-shadow:0 3px 0 var(--bezel),0 10px 24px rgba(5,3,25,.45);padding:0 16px}
+
+/* what used to pop up now fills the screen, sliding in from the side */
+dialog.sheet{inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0}
+dialog.sheet::backdrop{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+dialog.sheet[open]{animation:slidein .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes slidein{from{transform:translateX(24%);opacity:0}}
+.panel{height:100dvh;max-height:none;border-radius:0;border-top:0;overflow:auto;background:var(--bg);
+  padding:max(12px,env(safe-area-inset-top)) 16px calc(var(--safe-b) + 16px)}
+.panel .grab{display:none}
+.panel h3{font-size:24px;margin:6px 0 14px}
+.panel > .ab.wide:last-child,.panel > #mapGo{margin-top:auto;padding-top:16px}
+.panel .scroll{margin:0 -16px;padding:0 16px}
+.panel .scroll .row{margin:0 -16px;width:calc(100% + 32px)}
+.panel.center{justify-content:center}
+.panel.center .mini-lcd{width:auto;height:clamp(200px,38vh,320px);margin:0 -16px 18px;border-radius:0}
+.panel.center .mini-lcd canvas.spr{height:70%;width:auto;aspect-ratio:40/46}
+.panel .feel button{height:64px}
+.search{border-radius:14px}
+@media (prefers-reduced-motion:reduce){dialog.sheet[open]{animation:none}}
+
+/* on a wide screen, keep the words a comfortable width while the screen stays edge to edge */
+@media (min-width:700px){
+  main .view{max-width:640px;margin:0 auto}
+  .panel > *{max-width:640px;margin-left:auto;margin-right:auto;width:100%}
+}
+.ctl{margin:16px 0 0;gap:14px}
+.stepper{background:none;box-shadow:none;border-radius:0;padding:0}
+.stepper .mini{padding:10px 4px 8px}
+.lastline{margin:14px 2px 0}
+
+/* =====================================================================
+   A dark LCD: everything below the bright screen is a second, unlit one
+   (near-black olive, a faint pixel grid, phosphor-green text), and every
+   big button is lit like the device's own.
+   ===================================================================== */
+:root{
+  --bg:#0b1307; --bg-top:#142010; --bezel:#050a03;
+  --text:#dcf5a6; --muted:#829e5e; --hair:rgba(220,245,166,.11);
+}
+body{background:linear-gradient(180deg,#101b0b,var(--bg) 40%) fixed,var(--bg);text-shadow:0 0 10px rgba(220,245,166,.08)}
+body::before{opacity:1;background:
+  linear-gradient(rgba(220,245,166,.035) 1px,transparent 1px) 0 0/4px 4px,
+  linear-gradient(90deg,rgba(220,245,166,.035) 1px,transparent 1px) 0 0/4px 4px}
+.top .word i,.brand,.foot{color:var(--muted)}
+h2::before{box-shadow:0 0 0 2px var(--bezel)}
+h2 .lnk,.homebar .lnk,.calhead .lnk,.lnk{color:var(--lime)}
+.row .s,.empty,.note{color:var(--muted)}
+.card,.hist{background:rgba(220,245,166,.035)}
+.hist button{background:rgba(220,245,166,.05)}
+.calgrid .d.out{color:#3f5530}
+.calgrid .d.today{box-shadow:inset 0 0 0 2px var(--lime)}
+.search,.field select{background:var(--bezel);color:var(--text);box-shadow:inset 0 0 0 1px var(--hair)}
+.search::placeholder{color:#55703a}
+.mini,.stepper .mini{background:var(--bezel);box-shadow:inset 0 0 0 1px var(--hair),inset 0 2px 5px rgba(0,0,0,.6)}
+.preview{background:var(--bezel)}
+.preview .chip,.lastline button{background:rgba(220,245,166,.08)}
+.pillbtn,.roundbtn,.back{color:var(--text)}
+.pillbtn,.roundbtn{background:rgba(220,245,166,.07);box-shadow:inset 0 0 0 1px var(--hair)}
+.roundbtn svg{stroke:var(--text)}
+.minitabs,.seg{background:var(--bezel);box-shadow:inset 0 0 0 1px var(--hair)}
+.toast{background:#1a2a10;color:var(--text);box-shadow:0 0 0 1px var(--hair),0 10px 30px rgba(0,0,0,.6)}
+.sec{color:var(--lime)}
+.panel{background:transparent}
+dialog.sheet::backdrop{background:var(--bg) linear-gradient(rgba(220,245,166,.035) 1px,transparent 1px) 0 0/4px 4px}
+
+/* every big button, lit like START SESSION / ADD EXERCISE (and FINISH for the quieter ones) */
+.big{position:relative;overflow:hidden;min-height:54px;border-radius:8px;gap:8px;
+  font-family:var(--pixel);font-weight:400;font-size:15px;letter-spacing:.04em;text-transform:uppercase;text-shadow:none;
+  color:var(--lcd-ink);background:linear-gradient(180deg,#e9ffa8,var(--lcd));
+  box-shadow:inset 0 0 0 2px rgba(46,58,18,.3),inset 0 -3px 0 rgba(46,58,18,.12),0 4px 0 #030602}
+.big::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
+  background:linear-gradient(rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px}
+.big:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px rgba(46,58,18,.3),0 1px 0 #030602}
+.big svg{width:16px;height:16px}
+.big.ghost{font-size:14px;min-height:50px;color:rgba(46,58,18,.88);background:linear-gradient(180deg,#c9e878,var(--lcd-d));
+  box-shadow:inset 0 0 0 2px rgba(46,58,18,.3),inset 0 -3px 0 rgba(46,58,18,.12),0 4px 0 #030602}
+.big.ghost:active{transform:translateY(3px)}
+.big.pink{background:var(--lcd-ink);color:var(--lcd);box-shadow:inset 0 0 0 2px rgba(230,255,154,.25),0 4px 0 #030602}
+.big.pink::after{opacity:.1;background:linear-gradient(rgba(230,255,154,.3) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(230,255,154,.3) 1px,transparent 1px) 0 0/4px 4px}
+.big.danger{color:#8e1d25!important}
+.gbtn{border-radius:8px}
+/* the bottom bar keeps its full width, square to the edges */
+.dock .big{border-radius:0;font-size:17px;min-height:calc(62px + var(--safe-b));padding-bottom:var(--safe-b);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 0 0 2px rgba(46,58,18,.25)}
+.dock .big.pink{box-shadow:inset 0 3px 0 rgba(230,255,154,.18)}
+.dock .big:active{transform:none;filter:brightness(.94)}
+
+/* =====================================================================
+   Gym colours, same LCD patterning: the bright screen is a gym (painted
+   block wall with a violet and yellow stripe, rubber floor), the dark one
+   is charcoal, and lime gives way to gym yellow and steel.
+   ===================================================================== */
+:root{
+  --bg:#15171c; --bg-top:#1d2027; --bezel:#0d0e12;
+  --text:#efebe2; --muted:#9197a3; --hair:rgba(239,235,226,.1);
+  --lime:#ffd84a;                       /* accents: gym yellow */
+  --lcd:#ffd84a; --lcd-d:#b9bec8;       /* lit buttons: yellow, quieter ones steel */
+  --lcd-ink:#24272e;                    /* ink on the screens: charcoal */
+  --wall:#f1ece1; --wall-d:#e3dccb; --stripe:#7d5cff; --stripe2:#ffd36b;
+  --floor:#5a606c; --floor-d:#474c57; --grid:rgba(36,39,46,.32);
+}
+body{background:linear-gradient(180deg,#1a1d23,var(--bg) 40%) fixed,var(--bg);text-shadow:none}
+body::before{background:
+  linear-gradient(rgba(239,235,226,.03) 1px,transparent 1px) 0 0/4px 4px,
+  linear-gradient(90deg,rgba(239,235,226,.03) 1px,transparent 1px) 0 0/4px 4px}
+.card,.hist{background:rgba(239,235,226,.035)}
+.hist button,.preview .chip,.lastline button,.pillbtn,.roundbtn{background:rgba(239,235,226,.07)}
+.calgrid .d.out{color:#4a4e58}
+.search::placeholder{color:#5f6470}
+.toast{background:#23262e}
+dialog.sheet::backdrop{background:var(--bg) linear-gradient(rgba(239,235,226,.03) 1px,transparent 1px) 0 0/4px 4px}
+.stepper input,.mini input{text-shadow:0 0 12px rgba(255,216,74,.25)}
+
+/* the screen: a gym */
+.lcd,.minilcd,.cast button{
+  background:
+    linear-gradient(180deg,transparent 0 55%,var(--stripe) 55% 58.5%,var(--stripe2) 58.5% 60.5%,transparent 60.5%),
+    repeating-linear-gradient(180deg,transparent 0 21px,rgba(36,39,46,.07) 21px 22px),
+    linear-gradient(180deg,var(--wall),var(--wall-d) 70%)}
+.lcd{box-shadow:inset 0 0 0 2px rgba(36,39,46,.18)}
+.lcd::after,.minilcd::after,.lcdbtn::after,.big::after{
+  background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/4px 4px}
+.lcd .floor{height:30%;border-top:4px solid #2e3139;
+  background:
+    radial-gradient(rgba(255,255,255,.16) .8px,transparent 1.4px) 0 0/9px 7px,
+    radial-gradient(rgba(0,0,0,.22) .8px,transparent 1.4px) 4px 3px/11px 9px,
+    linear-gradient(180deg,var(--floor),var(--floor-d))}
+.lcd .say{background:#fffaf0;border-color:var(--lcd-ink)}
+.lcd .tag{background:var(--lcd-ink);color:var(--lime)}
+.minilcd{background:
+    linear-gradient(180deg,transparent 0 70%,var(--floor) 70%),
+    linear-gradient(180deg,transparent 0 44%,var(--stripe) 44% 50%,transparent 50%),
+    linear-gradient(180deg,var(--wall),var(--wall-d))}
+.cast button{background:
+    linear-gradient(180deg,transparent 0 72%,var(--floor) 72%),
+    linear-gradient(180deg,transparent 0 58%,var(--stripe) 58% 62%,transparent 62%),
+    linear-gradient(180deg,var(--wall),var(--wall-d))}
+.cast span{color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.panel.center .mini-lcd .floor,.mini-lcd .floor{height:30%}
+
+/* lit buttons: gym yellow, steel for the quieter ones, charcoal for "still running" */
+.lcdbtn,.big{color:var(--lcd-ink);background:linear-gradient(180deg,#ffe57e,#ffd23f);
+  box-shadow:inset 0 0 0 2px rgba(36,39,46,.28),inset 0 -3px 0 rgba(36,39,46,.14),0 4px 0 #050608}
+.lcdbtn.dim,.big.ghost{color:rgba(36,39,46,.9);background:linear-gradient(180deg,#d3d7de,#b3b8c2)}
+.lcdbtn.ink,.big.pink{background:#24272e;color:var(--lime);box-shadow:inset 0 0 0 2px rgba(255,216,74,.25),0 4px 0 #050608}
+.lcdbtn.ink::after,.big.pink::after{opacity:.12;background:linear-gradient(rgba(255,216,74,.3) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(255,216,74,.3) 1px,transparent 1px) 0 0/4px 4px}
+.devbtns .lcdbtn{box-shadow:inset 0 -3px 0 rgba(36,39,46,.18)}
+.devbtns.two .lcdbtn + .lcdbtn{border-left-color:#24272e}
+.dock .big{box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 0 0 2px rgba(36,39,46,.22)}
+.dock .big.pink{box-shadow:inset 0 3px 0 rgba(255,216,74,.18)}
+.big.danger{color:#a3202a!important}
+.minitabs button.on,.seg button.on,.calgrid .d.sel{color:var(--lcd-ink)}
+
+/* Log It and editing a set: "How did it feel?" sits in the middle of the screen, in easy reach of a thumb */
+#confirm .panel > .fl,#editor .panel > .fl{margin-top:auto}
+#confirm .panel > .trio,#editor .panel > .trio{margin-bottom:auto}
+#confirm .panel > .ab.wide:last-child,#editor .panel > .ab.wide:last-child{margin-top:0}
+#confirm .feel button,#editor .feel button{height:72px}
+#confirm .fl,#editor .fl{font-size:17px}
+.panel .feel button,#confirm .feel button,#editor .feel button{height:auto;width:100%;min-width:0}
+
+/* =====================================================================
+   bytuko.fun colours, same patterns and textures: deep purples below,
+   a lavender gym with a pink and butter stripe behind the hopper, butter
+   and lavender lit buttons.
+   ===================================================================== */
+:root{
+  --bg:#191444; --bg-top:#2a2270; --bezel:#100c30;
+  --text:#f6f4ff; --muted:#b2abe2; --hair:rgba(214,206,255,.13);
+  --lime:#ffd36b;                       /* accents: butter */
+  --lcd:#ffd36b; --lcd-d:#c9bff5;       /* lit buttons: butter, quieter ones lavender */
+  --lcd-ink:#2a2150;                    /* ink on the screens: deep plum */
+  --wall:#efeaff; --wall-d:#ddd4fb; --stripe:#ff7fb8; --stripe2:#ffd36b;
+  --floor:#6c61a3; --floor-d:#574d8a; --grid:rgba(42,33,80,.26);
+}
+body{background:radial-gradient(900px 520px at 50% -120px,var(--bg-top),transparent 70%) no-repeat,linear-gradient(180deg,#1d1750,var(--bg) 45%) fixed,var(--bg)}
+body::before{background:
+  linear-gradient(rgba(214,206,255,.04) 1px,transparent 1px) 0 0/4px 4px,
+  linear-gradient(90deg,rgba(214,206,255,.04) 1px,transparent 1px) 0 0/4px 4px}
+h2::before{background:var(--pink)}
+.card,.hist{background:rgba(214,206,255,.05)}
+.hist button,.preview .chip,.lastline button,.pillbtn,.roundbtn{background:rgba(214,206,255,.09)}
+.calgrid .d.out{color:#5a5390}
+.search::placeholder{color:#7d75b4}
+.toast{background:#2a2266}
+dialog.sheet::backdrop{background:var(--bg) linear-gradient(rgba(214,206,255,.04) 1px,transparent 1px) 0 0/4px 4px}
+.stepper input,.mini input{text-shadow:0 0 12px rgba(255,211,107,.28)}
+.lcd .floor{border-top-color:#2a2150}
+.lcd .say{background:#fffaff}
+
+/* lit buttons */
+.lcdbtn,.big{background:linear-gradient(180deg,#ffe49c,#ffd36b);
+  box-shadow:inset 0 0 0 2px rgba(42,33,80,.22),inset 0 -3px 0 rgba(42,33,80,.12),0 4px 0 #0a0724}
+.lcdbtn.dim,.big.ghost{color:rgba(42,33,80,.92);background:linear-gradient(180deg,#e2dcff,#c4b9f3)}
+.lcdbtn.ink,.big.pink{background:#2a2150;color:var(--lime);box-shadow:inset 0 0 0 2px rgba(255,211,107,.28),0 4px 0 #0a0724}
+.lcdbtn.ink::after,.big.pink::after{background:linear-gradient(rgba(255,211,107,.28) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(255,211,107,.28) 1px,transparent 1px) 0 0/4px 4px}
+.devbtns .lcdbtn{box-shadow:inset 0 -3px 0 rgba(42,33,80,.16)}
+.devbtns.two .lcdbtn + .lcdbtn{border-left-color:#2a2150}
+.dock .big{box-shadow:inset 0 3px 0 rgba(255,255,255,.4),inset 0 0 0 2px rgba(42,33,80,.2)}
+.dock .big.pink{box-shadow:inset 0 3px 0 rgba(255,211,107,.18)}
+.big.danger{color:#c2275a!important}
+.feel button.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--lime)}

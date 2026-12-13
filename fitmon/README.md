@@ -24,6 +24,10 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
 - **Recent / Calendar** on the home screen: the last few sessions, or a week you swipe through
   (or the whole month) with a dot for each session, coloured by its hardest set, and the chosen
   day's sessions underneath. **Progress ›** sits beside it. The app remembers which view you used.
+- **Look**: the whole screen is the device. The bright LCD runs edge to edge (a lavender gym:
+  block wall with a pink and butter stripe, rubber floor), everything under it sits on a dark
+  bytuko-purple LCD, lists are flat rows, and what used to pop up takes the whole screen.
+  Buttons are lit like the LCD's own.
 - **Pinned LCD**: scroll down and a small LCD stays at the top, with the same hopper still
   animating and the same HUD (clocks keep ticking).
 - **History**: every session, with each set's difficulty colour.
