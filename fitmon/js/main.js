@@ -20,32 +20,42 @@ const ICON = {
 };
 
 let state = load();
-let logDate = today();
 let view = 'home';
 
 // ---------- saving ----------
 function commit() { save(state); acct?.changed(); render(); }
 
-// The account copy is packed small (a Firestore document holds 1 MB, about 40,000 sets this way):
-// exercise names once, then each set as one line of text "day,exercise,kg x 100,reps,difficulty[,seconds]",
-// and each finished session as "day,start (s),length (s)". Text, because Firestore can't hold a list
-// inside a list.
+// The account copy is packed small (a Firestore document holds 1 MB, about 40,000 sets this way), as
+// lines of text because Firestore can't hold a list inside a list:
+//   ex: exercise names once
+//   g:  each session "day,start (s),length (s)"; no length while it's still open
+//   s:  each set "day,exercise,kg x 100,reps,difficulty[,seconds[,session number + 1]]"
 const EPOCH = Date.UTC(2000, 0, 1);
 const dayNum = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - EPOCH) / 864e5);
 const numDay = n => new Date(EPOCH + n * 864e5).toISOString().slice(0, 10);
+const sidFor = t0 => 's' + Math.round(t0 / 1000).toString(36);   // a session's id: when it started
 function pack(s) {
   const names = exercises(s.sets), ix = new Map(names.map((n, i) => [n, i]));
-  return { v: 1, units: s.units, buddy: s.buddy, ex: names,
-    g: (s.sessions || []).map(x => [dayNum(x.date), Math.round(x.t0 / 1000), Math.round((x.end - x.t0) / 1000)].join(',')),
-    s: [...s.sets].sort(byDate).map(x => [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff, ...(x.secs ? [x.secs] : [])].join(',')) };
+  const ss = [...(s.sessions || [])].sort((a, b) => a.t0 - b.t0), gi = new Map(ss.map((x, i) => [x.id, i]));
+  return { v: 2, units: s.units, buddy: s.buddy, ex: names,
+    g: ss.map(x => [dayNum(x.date), Math.round(x.t0 / 1000), x.end ? Math.round((x.end - x.t0) / 1000) : ''].join(',')),
+    s: [...s.sets].sort(byDate).map(x => {
+      const r = [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff];
+      if (x.sid && gi.has(x.sid)) r.push(x.secs || 0, gi.get(x.sid) + 1); else if (x.secs) r.push(x.secs);
+      return r.join(',');
+    }) };
 }
-const row = r => Array.isArray(r) ? r : String(r).split(',').map(Number);
+const row = r => Array.isArray(r) ? r : String(r).split(',');
 function unpack(d) {
   if (d && Array.isArray(d.sessions)) return fromV1(d);   // saved by the first FitMon
   if (!d || !Array.isArray(d.s)) return blank();
-  return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'betty',
-    sessions: (d.g || []).map(row).map(([n, t0, len]) => ({ date: numDay(n), t0: t0 * 1000, end: (t0 + len) * 1000 })),
-    sets: d.s.map(row).map(([n, e, kg, reps, df, secs], i) => ({ id: 'c' + i.toString(36), date: numDay(n), ex: d.ex[e], kg: kg / 100, reps, diff: df, t: i, ...(secs ? { secs } : {}) })) };
+  const sessions = (d.g || []).map(row).map(([n, t0, len]) => {
+    t0 = +t0 * 1000;
+    return { id: sidFor(t0), date: numDay(+n), t0, end: len === '' || len == null ? null : t0 + +len * 1000 };
+  });
+  return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'betty', sessions,
+    sets: d.s.map(row).map(([n, e, kg, reps, df, secs, g], i) => ({ id: 'c' + i.toString(36), date: numDay(+n), ex: d.ex[+e], kg: +kg / 100, reps: +reps, diff: +df, t: i,
+      ...(+secs ? { secs: +secs } : {}), ...(+g ? { sid: sessions[+g - 1]?.id } : {}) })) };
 }
 
 // ---------- account ----------
@@ -54,7 +64,7 @@ try {
   acct = createAccount({
     app: 'fitmon', config: FIREBASE,
     read: () => pack(state),
-    write: d => { state = unpack(d); save(state); render(); toast('Log loaded from your account'); },
+    write: d => { state = unpack(d); tidySessions(); save(state); curId = openSess()?.id || curId; render(); toast('Log loaded from your account'); },
     fresh: d => !d.s?.length,
   });
   acct.on(s => {
@@ -154,13 +164,38 @@ function device({ hudL = '', hudR = '', line = '', tag = '', move = 'idle', diff
 const ACTIVE = 'fitmon-active';
 let active = (() => { try { return JSON.parse(localStorage.getItem(ACTIVE)); } catch { return null; } })();
 const keepActive = () => { try { active ? localStorage.setItem(ACTIVE, JSON.stringify(active)) : localStorage.removeItem(ACTIVE); } catch { } };
-// The gym session that's open, if any: { date, t0 }. Also kept across reloads.
-const SESSION = 'fitmon-session';
-let sess = (() => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } })();
-const keepSess = () => { try { sess ? localStorage.setItem(SESSION, JSON.stringify(sess)) : localStorage.removeItem(SESSION); } catch { } };
-const live = () => sess && logDate === sess.date;   // looking at the open session
-if (sess) logDate = sess.date;
-if (active) { view = 'active'; logDate = active.date; }
+// Sessions: state.sessions holds each one { id, date, t0, end } (end null while it's open), and
+// each set logged in one carries its sid. Sets without one (imported days, older logs) count as
+// one session per day, id 'd:<date>'.
+const sidOf = x => x.sid || 'd:' + x.date;
+function tidySessions() {
+  state.sessions = (state.sessions || []).map(x => ({ ...x, id: x.id || sidFor(x.t0), end: x.end ?? null }));
+  try {   // the open session used to live on its own
+    const o = JSON.parse(localStorage.getItem('fitmon-session'));
+    if (o && !state.sessions.some(x => !x.end)) state.sessions.push({ id: sidFor(o.t0), date: o.date, t0: o.t0, end: null });
+    localStorage.removeItem('fitmon-session');
+  } catch { }
+  // Sets logged during a session before sets knew their session: put them in it.
+  for (const x of state.sessions) for (const y of state.sets)
+    if (!y.sid && y.date === x.date && (y.t || 0) >= x.t0 && (!x.end || y.t <= x.end)) y.sid = x.id;
+}
+tidySessions(); save(state);
+const openSess = () => state.sessions.find(x => !x.end);
+function allSessions() {   // newest first, each with its sets
+  const m = new Map(state.sessions.map(x => [x.id, { ...x, sets: [] }]));
+  for (const y of state.sets) {
+    const id = sidOf(y);
+    if (!m.has(id)) m.set(id, { id, date: y.date, t0: 0, end: 0, sets: [] });
+    m.get(id).sets.push(y);
+  }
+  for (const x of m.values()) x.sets.sort(byDate);
+  return [...m.values()].sort((a, b) => a.date === b.date ? (b.t0 || 0) - (a.t0 || 0) : a.date < b.date ? 1 : -1);
+}
+const sessById = id => allSessions().find(x => x.id === id) || { id, date: id?.startsWith('d:') ? id.slice(2) : today(), t0: 0, end: 0, sets: [] };
+let curId = openSess()?.id || null;   // the session on screen
+const curDate = () => sessById(curId).date;
+const live = () => !!openSess() && curId === openSess().id;
+if (active) { view = 'active'; curId = active.sid || 'd:' + active.date; }
 let draft = null;   // the set being set up: { ex, kg, reps }
 
 // ---------- views ----------
@@ -180,7 +215,7 @@ function render() {
   $$('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
   const top = view === 'home';
   $('#word').hidden = !top; $('#back').hidden = top;
-  $('#backLabel').textContent = PARENT[view] === 'session' ? (live() ? 'Session' : nice(logDate, true)) : 'Home';
+  $('#backLabel').textContent = PARENT[view] === 'session' ? (live() ? 'Session' : nice(curDate(), true)) : 'Home';
   $('#device').hidden = !['home', 'session', 'setup', 'active'].includes(view);
   $('#gear').hidden = view === 'me';
   $$('.unit').forEach(u => u.textContent = unitLabel(state.units));
@@ -199,45 +234,50 @@ function renderDock() {
 $('#dockBtn').onclick = () => view === 'setup' ? start() : view === 'active' ? openConfirm() : null;
 
 // ---------- home: start a session ----------
-function gymDays() {   // date -> its sets, newest first
-  const days = new Map();
-  for (const x of [...state.sets].sort(byDate).reverse()) (days.get(x.date) || days.set(x.date, []).get(x.date)).push(x);
-  return days;
-}
 const dur = sec => { const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
-const sessLen = d => (state.sessions || []).filter(x => x.date === d).reduce((a, x) => a + (x.end - x.t0), 0) / 1000;
-function dayRow(d, sets) {
+const at = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+function sessRow(x, all) {
   const b = el('button', { className: 'row', type: 'button' });
-  const exs = new Set(sets.map(x => x.ex)), len = sessLen(d);
-  b.innerHTML = `<div class="main"><div class="t">${esc(nice(d))}</div><div class="s">${len >= 60 ? dur(len) + ' · ' : ''}${esc([...exs].slice(0, 3).join(' · '))}${exs.size > 3 ? ' …' : ''}</div>
-    <div class="pips">${[...sets].sort(byDate).map(x => `<i style="background:${colOf(x)}"></i>`).join('')}</div></div><div class="v">${exs.size} EX</div>`;
-  b.onclick = () => { logDate = d; go('session'); };
+  const exs = new Set(x.sets.map(y => y.ex));
+  const several = x.t0 && all.filter(o => o.date === x.date).length > 1;   // say which one, by its start
+  const len = x.end && x.t0 ? (x.end - x.t0) / 1000 : 0;
+  b.innerHTML = `${!x.end && x.t0 ? '<span class="sw" style="background:var(--pink)"></span>' : ''}<div class="main"><div class="t">${esc(nice(x.date))}${several ? ' · ' + at(x.t0) : ''}${!x.end && x.t0 ? ' · now' : ''}</div>
+    <div class="s">${len >= 60 ? dur(len) + ' · ' : ''}${esc([...exs].slice(0, 3).join(' · ') || 'Nothing logged yet')}${exs.size > 3 ? ' …' : ''}</div>
+    <div class="pips">${x.sets.map(y => `<i style="background:${colOf(y)}"></i>`).join('')}</div></div><div class="v">${exs.size} EX</div>`;
+  b.onclick = () => { curId = x.id; go('session'); };
   return b;
 }
 function renderHome() {
-  const days = gymDays(), name = buddy(state.buddy).name;
+  const all = allSessions().filter(x => x.sets.length || !x.end), done = all.filter(x => x.sets.length);
+  const name = buddy(state.buddy).name, o = openSess();
   const weekAgo = ymd(new Date(Date.now() - 6 * 864e5));
-  const week = [...days.keys()].filter(d => d >= weekAgo).length;
-  const last = [...days.keys()][0];
+  const week = done.filter(x => x.date >= weekAgo).length;
+  const last = done[0]?.date;
   let line = `${name} is ready to lift!`;
-  if (sess) line = 'Mid-workout! Jump back in.';
-  else if (last) { const n = Math.round((new Date(today() + 'T12:00') - new Date(last + 'T12:00')) / 864e5); line = n === 0 ? 'Nice work today!' : n === 1 ? 'Last gym day: yesterday' : `Last gym day: ${n} days ago`; }
-  device({ hudL: `WEEK<b>${week}</b>`, hudR: `TOTAL<b>${days.size}</b>`, line, move: sess ? 'cheer' : 'idle' });
+  if (o) line = 'Mid-workout! Jump back in.';
+  else if (last) { const n = Math.round((new Date(today() + 'T12:00') - new Date(last + 'T12:00')) / 864e5); line = n === 0 ? 'Nice work today!' : n === 1 ? 'Last session: yesterday' : `Last session: ${n} days ago`; }
+  device({ hudL: `WEEK<b>${week}</b>`, hudR: `TOTAL<b>${done.length}</b>`, line, move: o ? 'cheer' : 'idle' });
   const b = $('#startSession');
-  if (sess) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'big pink mt'; }
+  if (o) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'big pink mt'; }
   else { b.innerHTML = ICON.play + ' Start session'; b.className = 'big mt'; }
   $('#importCard').innerHTML = !state.sets.length ? `<div class="card mt"><div style="font-size:17px;font-weight:600">Bring in your Planet Fitness sheet?</div>
     <div style="color:var(--muted);font-size:14px">Pick your old tracker (.xlsx) and every gym day comes in, so last time's weights are filled in for you. It's read on this phone only.</div>
     <button class="big ghost" data-import>Choose spreadsheet</button></div>` : '';
-  const recent = [...days].slice(0, 5);
-  if (recent.length) $('#recentList').replaceChildren(...recent.map(([d, sets]) => dayRow(d, sets)));
+  const recent = done.filter(x => x !== o).slice(0, 5);
+  if (recent.length) $('#recentList').replaceChildren(...recent.map(x => sessRow(x, all)));
   else $('#recentList').innerHTML = '<div class="empty">No sessions yet. Tap Start session at the gym.</div>';
-  $('#toHistory').hidden = days.size <= 5;
-  $('#toHistory').textContent = `All ${days.size} gym days`;
+  $('#toHistory').hidden = done.length <= 5;
+  $('#toHistory').textContent = `All ${done.length} sessions`;
 }
 $('#startSession').onclick = () => {
-  if (!sess) { sess = { date: today(), t0: Date.now() }; keepSess(); }
-  logDate = sess.date;
+  let o = openSess();
+  if (!o) {   // always a new, empty session, even if there was one earlier today
+    const t0 = Date.now();
+    o = { id: sidFor(t0), date: today(), t0, end: null };
+    state.sessions.push(o);
+    save(state); acct?.changed();
+  }
+  curId = o.id;
   go(active ? 'active' : 'session');
 };
 document.addEventListener('click', e => { if (e.target.closest('[data-import]')) $('#importFile').click(); });
@@ -245,10 +285,10 @@ document.addEventListener('click', e => { if (e.target.closest('[data-import]'))
 // ---------- a session, or a past gym day ----------
 const open = new Set();   // exercises expanded in the list
 function renderSession() {
-  const sets = state.sets.filter(x => x.date === logDate).sort(byDate), on = live();
+  const S = sessById(curId), sets = S.sets, on = live();
   const exs = new Set(sets.map(x => x.ex)), lastSet = sets[sets.length - 1];
   device({
-    hudL: on ? `TIME<b id="sclock">0:00</b>` : esc(nice(logDate, true).toUpperCase()),
+    hudL: on ? `TIME<b id="sclock">0:00</b>` : esc(nice(S.date, true).toUpperCase()) + (S.t0 ? `<b style="font-size:16px">${esc(at(S.t0))}</b>` : ''),
     hudR: `DONE<b>${exs.size}</b>`,
     line: sets.length ? '' : on ? 'Tap Add exercise at a machine.' : 'Nothing logged.',
     tag: lastSet ? lastSet.ex : '', move: lastSet ? moveFor(lastSet.ex) : 'idle', diff: lastSet?.diff || 0,
@@ -258,13 +298,13 @@ function renderSession() {
   const add = $('#addEx');
   if (active) { add.innerHTML = ICON.play + ' Back to your set'; add.className = 'big pink'; }
   else { add.innerHTML = ICON.plus + ' Add exercise'; add.className = on ? 'big' : 'big ghost'; }
-  $('#dayTitle').textContent = on ? 'This session' : 'Logged';
+  $('#dayTitle').textContent = on ? 'This session' : 'Logged' + (S.end && S.t0 && S.end - S.t0 >= 6e4 ? ' · ' + dur((S.end - S.t0) / 1000) : '');
   if (on) tickSession();
 
   const groups = new Map();
   for (const x of sets) (groups.get(x.ex) || groups.set(x.ex, []).get(x.ex)).push(x);
   const box = $('#dayList');
-  if (!groups.size) { box.innerHTML = `<div class="empty">${on ? 'Nothing yet. Tap Add exercise at a machine.' : 'Nothing logged on this day.'}</div>`; return; }
+  if (!groups.size) { box.innerHTML = `<div class="empty">${on ? 'Nothing yet. Tap Add exercise at a machine.' : 'Nothing logged in this session.'}</div>`; return; }
   box.replaceChildren(...[...groups].reverse().flatMap(([ex, list]) => {
     const vol = list.reduce((a, x) => a + x.kg * x.reps, 0), secs = list.reduce((a, x) => a + (x.secs || 0), 0);
     const topSet = list.reduce((m, x) => x.kg > m.kg ? x : m, list[0]);
@@ -288,17 +328,20 @@ let sclockT = 0;
 function tickSession() {   // the session clock: h:mm:ss once past an hour
   clearTimeout(sclockT);
   const c = document.getElementById('sclock');
-  if (!c || !sess || view !== 'session') return;
-  const sec = Math.max(0, Math.floor((Date.now() - sess.t0) / 1000)), h = Math.floor(sec / 3600);
+  const o = openSess();
+  if (!c || !o || view !== 'session') return;
+  const sec = Math.max(0, Math.floor((Date.now() - o.t0) / 1000)), h = Math.floor(sec / 3600);
   c.textContent = h ? `${h}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : clock(sec);
   sclockT = setTimeout(tickSession, 1000);
 }
 $('#addEx').onclick = () => active ? go('active') : openPicker();
 $('#finish').onclick = () => {
   if (active) { toast('Log or cancel your set first'); return go('active'); }
-  const n = new Set(state.sets.filter(x => x.date === sess.date && (x.t || 0) >= sess.t0).map(x => x.ex)).size;
-  if (n) state.sessions = [...(state.sessions || []), { date: sess.date, t0: sess.t0, end: Date.now() }];
-  sess = null; keepSess();
+  const o = openSess();
+  if (!o) return go('home');
+  const n = new Set(state.sets.filter(x => x.sid === o.id).map(x => x.ex)).size;
+  if (n) o.end = Date.now();
+  else state.sessions = state.sessions.filter(x => x !== o);   // an empty session leaves nothing behind
   view = 'home';
   commit();
   acct?.flush();
@@ -306,6 +349,10 @@ $('#finish').onclick = () => {
 };
 
 // ---------- Add exercise: the picker ----------
+function olderSessions() {   // the sessions before the one on screen, newest first
+  const all = allSessions(), i = all.findIndex(x => x.id === curId), S = sessById(curId);
+  return i >= 0 ? all.slice(i + 1) : all.filter(x => x.date < S.date || (x.date === S.date && (x.t0 || 0) < (S.t0 || 0)));
+}
 function lastOf(ex) {
   const xs = state.sets.filter(s => s.ex === ex).sort(byDate);
   return xs[xs.length - 1] || null;
@@ -318,10 +365,10 @@ function openPicker() {
 function fillPicker() {
   const q = $('#q').value.trim(), ql = q.toLowerCase();
   const used = {}; for (const s of state.sets) if (!used[s.ex] || s.date > used[s.ex]) used[s.ex] = s.date;
-  const doneToday = new Set(state.sets.filter(s => s.date === logDate).map(s => s.ex));
-  // Up next: what you did on your last gym day before this one, not done yet today.
-  const prevDay = state.sets.filter(s => s.date < logDate).reduce((m, s) => s.date > m ? s.date : m, '');
-  const upNext = prevDay ? [...new Set(state.sets.filter(s => s.date === prevDay).sort(byDate).map(s => s.ex))].filter(x => !doneToday.has(x)) : [];
+  const doneHere = new Set(sessById(curId).sets.map(s => s.ex));
+  // Up next: what you did in the session before this one, not done yet in this one.
+  const prev = olderSessions().find(x => x.sets.length);
+  const upNext = prev ? [...new Set(prev.sets.map(s => s.ex))].filter(x => !doneHere.has(x)) : [];
   const known = new Map();
   for (const n of [...V1_NAMES, ...exercises(state.sets)]) known.set(n.toLowerCase(), canonical(state.sets, n));
   const all = [...known.values()].filter(n => !upNext.includes(n))
@@ -355,15 +402,13 @@ function setup(ex) {
   draft = { ex, kg: last ? last.kg : 0, reps: last ? last.reps : 12 };
   go('setup');
 }
-function previousDay(ex, before) {   // the last day you did this before `before`, all its sets
-  const past = state.sets.filter(s => s.ex === ex && s.date < before);
-  if (!past.length) return null;
-  const d = past.reduce((m, s) => s.date > m ? s.date : m, '');
-  return past.filter(s => s.date === d).sort(byDate);
+function previousTime(ex) {   // this exercise's sets in the last session before this one that had it
+  for (const x of olderSessions()) { const xs = x.sets.filter(s => s.ex === ex); if (xs.length) return xs; }
+  return null;
 }
 function renderSetup() {
   if (!draft) { view = 'session'; return renderSession(); }
-  const prev = previousDay(draft.ex, logDate), last = lastOf(draft.ex);
+  const prev = previousTime(draft.ex), last = lastOf(draft.ex);
   device({ hudL: `<span style="font-size:13px">${esc(draft.ex.toUpperCase())}</span>`, hudR: last ? '' : 'NEW!', move: moveFor(draft.ex), diff: last?.diff || 0 });
   $('#wInput').value = draft.kg ? shown(draft.kg, state.units) : '0';
   $('#rInput').value = draft.reps;
@@ -375,9 +420,9 @@ function renderSetup() {
       return b;
     }));
   } else box.textContent = 'First time logging this one';
-  const done = state.sets.filter(s => s.date === logDate && s.ex === draft.ex).sort(byDate);
+  const done = sessById(curId).sets.filter(s => s.ex === draft.ex);
   $('#exTodayHead').hidden = !done.length;
-  $('#exTodayHead').textContent = logDate === today() ? 'Done today' : 'Done on ' + nice(logDate, true);
+  $('#exTodayHead').textContent = 'Done this session';
   $('#exToday').replaceChildren(...done.map((s, i) => {
     const b = el('button', { className: 'row', type: 'button' });
     b.innerHTML = `<span class="sw" style="background:${colOf(s)}"></span><div class="main"><div class="t">Set ${i + 1}</div><div class="s">${DIFF[s.diff].name}${s.secs ? ' · ' + clock(s.secs) : ''}</div></div><div class="v">${esc(label(s))}</div>`;
@@ -416,14 +461,15 @@ function start() {
   document.activeElement?.blur?.();
   if (!draft || !(draft.reps > 0)) { say('Reps need to be more than 0'); return; }
   const last = lastOf(draft.ex);
-  active = { ex: draft.ex, kg: draft.kg, reps: draft.reps, date: logDate, start: Date.now(), diff: last?.diff || 3 };
+  const S = sessById(curId);
+  active = { ex: draft.ex, kg: draft.kg, reps: draft.reps, date: S.date, ...(S.id.startsWith('d:') ? {} : { sid: S.id }), start: Date.now(), diff: last?.diff || 3 };
   keepActive();
   go('active');
   say(`Go! ${draft.ex}`, 1800);
 }
 let clockT = 0;
 function renderActive() {
-  const n = state.sets.filter(s => s.date === active.date && s.ex === active.ex).length + 1;
+  const n = sessById(active.sid || 'd:' + active.date).sets.filter(s => s.ex === active.ex).length + 1;
   device({ hudL: `TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, tag: active.ex, move: moveFor(active.ex), diff: 0 });
   $('#actTarget').textContent = (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' REPS';
   tick();
@@ -461,10 +507,10 @@ $('#confirm').addEventListener('close', () => {
   const ex = active.ex, kg = toKg(+$('#cfW').value.replace(',', '.') || 0, state.units);
   const before = level(xpOf(state.sets)).lv;
   const bestBefore = Math.max(0, ...state.sets.filter(s => s.ex === ex).map(s => e1rm(s.kg, s.reps)));
-  const set = { id: uid(), date: active.date, ex, kg, reps, diff: cfDiff, t: Date.now(), ...(secs ? { secs } : {}) };
+  const set = { id: uid(), date: active.date, ex, kg, reps, diff: cfDiff, t: Date.now(), ...(secs ? { secs } : {}), ...(active.sid ? { sid: active.sid } : {}) };
   state.sets.push(set);
   active = null; keepActive();
-  logDate = set.date;
+  curId = sidOf(set);
   draft = { ex, kg, reps };   // ready for the next set
   view = 'setup';
   commit();
@@ -509,13 +555,13 @@ $('#editor').addEventListener('close', () => {
 // ---------- history ----------
 let historyShown = 30;
 function renderHistory() {
-  const days = gymDays();
-  $('#histCount').textContent = days.size || '';
+  const all = allSessions(), done = all.filter(x => x.sets.length);
+  $('#histCount').textContent = done.length || '';
   const box = $('#historyList');
-  if (!days.size) { box.innerHTML = '<div class="empty">Your gym days will show up here.</div>'; return; }
-  const rows = [...days].slice(0, historyShown).map(([d, sets]) => dayRow(d, sets));
-  if (days.size > historyShown) {
-    const more = el('button', { className: 'big ghost', type: 'button', textContent: `Show more (${days.size - historyShown})` });
+  if (!done.length) { box.innerHTML = '<div class="empty">Your sessions will show up here.</div>'; return; }
+  const rows = done.slice(0, historyShown).map(x => sessRow(x, all));
+  if (done.length > historyShown) {
+    const more = el('button', { className: 'big ghost', type: 'button', textContent: `Show more (${done.length - historyShown})` });
     more.onclick = () => { historyShown += 30; renderHistory(); };
     rows.push(more);
   }
@@ -548,7 +594,7 @@ function renderProgress() {
     const hist = el('div', { className: 'hist' }, r.series.slice(-8).reverse().map(([d, { s }]) => {
       const h = el('button', { type: 'button' });
       h.innerHTML = `<i style="background:${colOf(s)}"></i><span>${esc(nice(d, true))}</span><b>${esc(label(s))}</b>`;
-      h.onclick = () => { logDate = d; go('session'); };
+      h.onclick = () => { curId = sidOf(s); go('session'); };
       return h;
     }));
     return [b, hist];
@@ -696,7 +742,7 @@ $('#restoreFile').onchange = async e => {
     const next = Array.isArray(d.sets) ? { ...blank(), ...d } : Array.isArray(d.sessions) ? fromV1(d) : null;
     if (!next) throw new Error('not a FitMon backup');
     if (!confirm(`Replace this log with the backup (${next.sets.length} sets)?`)) return;
-    state = next; commit(); toast('Backup restored');
+    state = next; tidySessions(); commit(); toast('Backup restored');
   } catch { toast('That isn’t a FitMon backup'); }
 };
 $('#wipe').onclick = () => {

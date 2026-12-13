@@ -12,8 +12,10 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
 `fitmon.v1` save on a phone, and the old format in the account, are turned into sets on first open.
 
 ## What it does
-- **Start session** on the home screen opens a gym session: the LCD shows its clock, with
-  **Finish** and **Add exercise**. A session stays open across reloads until you finish it.
+- **Start session** on the home screen always opens a new, empty gym session (a day can have
+  several): the LCD shows its clock, with **Finish** and **Add exercise**. It stays open across
+  reloads (and devices, when signed in) until you finish it; finishing an empty one leaves nothing.
+  Imported days and older logs, which have no sessions, show as one session per day.
 - **Add exercise** opens a picker with the Planet Fitness machines, what you did last gym day
   first → weight and reps → **Start**. Your hopper does the exercise while a timer runs;
   **Log It** asks how it felt (5 colours, dark green very easy to dark red very hard / fail) and
