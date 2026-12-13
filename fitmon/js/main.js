@@ -244,7 +244,8 @@ function render() {
 
 function renderDock() {
   const b = $('#dockBtn');
-  $('#dock').hidden = !(view === 'setup' || view === 'active');
+  $('#dock').hidden = !['home', 'session', 'setup', 'active'].includes(view);
+  b.hidden = !(view === 'setup' || view === 'active');
   if (view === 'setup') { b.innerHTML = ICON.play + ' Start'; b.className = 'big'; }
   if (view === 'active') { b.innerHTML = ICON.check + ' Log It'; b.className = 'big pink'; }
 }

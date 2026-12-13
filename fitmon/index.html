@@ -42,12 +42,6 @@
         <canvas class="spr" id="spr"></canvas>
       </div>
     </div>
-    <!-- the device's own buttons -->
-    <div class="devbtns" id="devHome"><button class="lcdbtn" id="startSession"></button></div>
-    <div class="devbtns" id="devSession">
-      <button class="lcdbtn dim" id="finish">Finish</button>
-      <button class="lcdbtn" id="addEx"></button>
-    </div>
     <div class="brand"><span class="fm">Fit<span>Mon</span></span><span>.fun by tuko</span></div>
   </section>
 
@@ -167,8 +161,15 @@
     </section>
   </main>
 
-  <!-- the big button at the bottom: Start, or Log It -->
-  <div class="dock" id="dock" hidden><div class="in"><button class="big" id="dockBtn"></button></div></div>
+  <!-- the big buttons, along the bottom edge: Start session · Finish + Add exercise · Start · Log It -->
+  <div class="dock" id="dock" hidden><div class="in">
+    <div class="devbtns" id="devHome"><button class="lcdbtn" id="startSession"></button></div>
+    <div class="devbtns" id="devSession">
+      <button class="lcdbtn dim" id="finish">Finish</button>
+      <button class="lcdbtn" id="addEx"></button>
+    </div>
+    <button class="big" id="dockBtn"></button>
+  </div></div>
 </div>
 
 <div class="toast" id="toast" role="status"><span></span><button type="button"></button></div>
