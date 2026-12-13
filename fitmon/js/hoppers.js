@@ -318,13 +318,14 @@ export function moveFor(name) {
     [/press|push/, 'press'], [/crunch|sit ?up|\bab/, 'crunch'], [/rotary|torso|twist|oblique/, 'twist'],
     [/leg ext|kickback|kick/, 'kick'], [/calf/, 'calf'], [/abduct|adduct|hip/, 'abduct'],
     [/squat|leg press|lunge|smith/, 'squat'],
-    [/tread|run|walk|ellip|stair|bike|cycle|cardio/, 'run'],
+    [/bike|cycle|spin/, 'bike'],
+    [/tread|run|jog|walk|ellip|stair|cardio/, 'run'],
   ];
   for (const [re, m] of RULES) if (re.test(n)) return m;
   return 'flex';
 }
 const ease = t => (1 - Math.cos(t * Math.PI * 2)) / 2;   // 0 -> 1 -> 0 over a rep
-export const PERIOD = { run: 700, idle: 2400, cheer: 900 };   // ms per loop; everything else 1600
+export const PERIOD = { run: 640, bike: 900, idle: 2400, cheer: 900 };   // ms per loop; everything else 1600
 export function pose(move, t) {
   const s = ease(t), alt = Math.sin(t * Math.PI * 2), bob = Math.sin(t * Math.PI * 4);
   const P = { sh: [14, 14], el: [6, 6], hip: [0, 0], kn: [0, 0], y: 0, head: 0, lean: 0, db: false, bar: false };
@@ -345,7 +346,16 @@ export function pose(move, t) {
     case 'legcurl': { const a = Math.max(0, alt), b = Math.max(0, -alt); set({ kn: [-90 * a, -90 * b], sh: [25, 25], el: [-60, -60] }); } break;
     case 'calf': set({ y: -3 * s, sh: [20, 20], el: [-30, -30] }); break;
     case 'abduct': set({ hip: [5 + 38 * s, 5 + 38 * s], kn: [-8 * s, -8 * s], sh: [25, 25], el: [-60, -60] }); break;
-    case 'run': set({ sh: [20 + 35 * alt, 20 - 35 * alt], el: [-90, -90], hip: [8 + 18 * alt, 8 - 18 * alt], kn: [-30 * Math.max(0, -alt), -30 * Math.max(0, alt)], y: -Math.round(Math.abs(bob)) }); break;
+    case 'run': {   // jogging toward you: knees take turns coming up, bent arms pump opposite, a bounce each stride
+      const L = Math.max(0, alt), R = Math.max(0, -alt);
+      set({ lift: [4 * L, 4 * R], hip: [4, 4], kn: [0, 0],
+        sh: [12 + 26 * R, 12 + 26 * L], el: [-75 - 55 * R, -75 - 55 * L],
+        y: -Math.round(Math.abs(alt) * 1.4) });
+    } break;
+    case 'bike': {   // seated, hands on the bars, feet going round
+      const c = Math.cos(t * Math.PI * 2);
+      set({ lift: [2 + 2 * c, 2 - 2 * c], hip: [6, 6], kn: [0, 0], sh: [28, 28], el: [-95, -95], y: 1 });
+    } break;
     case 'rowing': set({ sh: [75 - 45 * s, 75 - 45 * s], el: [-10 - 110 * s, -10 - 110 * s], y: 4 * (1 - s), hip: [35 * (1 - s), 35 * (1 - s)], kn: [-60 * (1 - s), -60 * (1 - s)] }); break;
     case 'flex': set({ sh: [95, 95], el: [85 + 40 * s, 85 + 40 * s], y: -s }); break;
     case 'cheer': set({ sh: [150 + 20 * s, 150 + 20 * s], el: [0, 0], y: -4 * s }); break;
@@ -377,6 +387,8 @@ export function drawHopper(id, P, d = 0, t = 0) {
     const [x0, y0] = [HIP[i][0] + Math.round(lx / 2), HIP[i][1] + oy];
     const d1 = dirOf(side, P.hip[i]), d2 = dirOf(side, P.hip[i] + P.kn[i]);
     let kx = x0 + d1[0] * THIGH, ky = y0 + d1[1] * THIGH, fx = kx + d2[0] * SHIN, fy = ky + d2[1] * SHIN;
+    const lift = P.lift?.[i] || 0;   // a knee coming up toward the camera: foot rises, knee rises and bows out a little
+    if (lift) { fy -= lift; ky -= lift * 0.6; kx += side * lift * 0.35; fx += side * lift * 0.15; }
     if (fy > 42) { const k = fy - 42; fy -= k; ky -= k / 2; }   // feet stay on the floor
     const w = c.thinLegs ? 1 : 2;
     Ln(legs, x0, y0, kx, ky, w, c.leg); Ln(legs, kx, ky, fx, fy, w, c.leg);
