@@ -295,3 +295,20 @@ dialog.sheet[open]{animation:rise .3s cubic-bezier(.2,.8,.2,1)}
 .mhud span{font-size:11px!important;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .mhud.r{text-align:right}
 @media (prefers-reduced-motion:reduce){.minidev{transition:none}}
+
+/* ---- the device's own buttons, lit like the LCD ---- */
+.devbtns{display:grid;gap:8px;margin-top:12px}
+.devbtns.two{grid-template-columns:1fr 1.7fr}
+#view-home > .card:first-child,#importCard .card{margin-top:16px}
+.lcdbtn{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 12px;border-radius:8px;overflow:hidden;
+  font-family:var(--pixel);font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--lcd-ink);
+  background:linear-gradient(180deg,#e9ffa8,var(--lcd));
+  box-shadow:inset 0 0 0 2px rgba(46,58,18,.3),inset 0 -3px 0 rgba(46,58,18,.12),0 4px 0 #0b0a24;transition:transform .07s,box-shadow .07s}
+.lcdbtn::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
+  background:linear-gradient(rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px}
+.lcdbtn:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px rgba(46,58,18,.3),0 1px 0 #0b0a24}
+.lcdbtn svg{width:16px;height:16px;flex:none}
+.lcdbtn.dim{background:linear-gradient(180deg,#c9e878,var(--lcd-d));color:rgba(46,58,18,.85)}
+.lcdbtn.ink{background:var(--lcd-ink);color:var(--lcd);box-shadow:inset 0 0 0 2px rgba(230,255,154,.25),0 4px 0 #0b0a24}
+.lcdbtn.ink::after{opacity:.1;background:linear-gradient(rgba(230,255,154,.3) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(230,255,154,.3) 1px,transparent 1px) 0 0/4px 4px}
+.lcdbtn.ink .blink,.lcdbtn.ink svg{animation:blink 1.2s steps(2) infinite}

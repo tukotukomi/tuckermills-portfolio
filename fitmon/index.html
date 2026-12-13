@@ -42,6 +42,12 @@
         <canvas class="spr" id="spr"></canvas>
       </div>
     </div>
+    <!-- the device's own buttons -->
+    <div class="devbtns" id="devHome"><button class="lcdbtn" id="startSession"></button></div>
+    <div class="devbtns" id="devSession">
+      <button class="lcdbtn dim" id="finish">Finish</button>
+      <button class="lcdbtn" id="addEx"></button>
+    </div>
     <div class="brand"><span class="fm">Fit<span>Mon</span></span><span>.fun by tuko</span></div>
   </section>
 
@@ -57,7 +63,6 @@
   <main id="main">
     <!-- home: start a session, see recent gym days -->
     <section id="view-home" class="view">
-      <button class="big mt" id="startSession"></button>
       <div id="importCard"></div>
       <div class="homebar">
         <div class="minitabs" role="tablist"><button role="tab" data-hv="recent">Recent</button><button role="tab" data-hv="cal">Calendar</button></div>
@@ -88,10 +93,6 @@
 
     <!-- a session (or any past gym day): its exercises, and Add exercise -->
     <section id="view-session" class="view" hidden>
-      <div class="ab wide mt" id="sessionBtns">
-        <button class="big ghost" id="finish">Finish</button>
-        <button class="big" id="addEx"></button>
-      </div>
       <h2 id="dayTitle">This session</h2>
       <div class="list" id="dayList"></div>
     </section>

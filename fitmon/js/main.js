@@ -231,6 +231,8 @@ function render() {
   $('#word').hidden = !top; $('#back').hidden = top;
   $('#backLabel').textContent = PARENT[view] === 'session' ? (live() ? 'Session' : nice(curDate(), true)) : 'Home';
   $('#device').hidden = !['home', 'session', 'setup', 'active'].includes(view);
+  $('#devHome').hidden = view !== 'home';
+  $('#devSession').hidden = view !== 'session';
   $('#gear').hidden = view === 'me';
   $$('.unit').forEach(u => u.textContent = unitLabel(state.units));
   $('#exList').replaceChildren(...exercises(state.sets).map(x => el('option', { value: x })));
@@ -273,12 +275,12 @@ function renderHome() {
   else if (last) { const n = Math.round((new Date(today() + 'T12:00') - new Date(last + 'T12:00')) / 864e5); line = n === 0 ? 'Nice work today!' : n === 1 ? 'Last session: yesterday' : `Last session: ${n} days ago`; }
   device({ hudL: `WEEK<b>${week}</b>`, hudR: `TOTAL<b>${done.length}</b>`, line, move: o ? 'cheer' : 'idle' });
   const b = $('#startSession');
-  if (o) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'big pink mt'; }
-  else { b.innerHTML = ICON.play + ' Start session'; b.className = 'big mt'; }
+  if (o) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'lcdbtn ink'; }
+  else { b.innerHTML = ICON.play + ' Start session'; b.className = 'lcdbtn'; }
   $('#importCard').innerHTML = !state.sets.length ? `<div class="card mt"><div style="font-size:17px;font-weight:600">Bring in your Planet Fitness sheet?</div>
     <div style="color:var(--muted);font-size:14px">Pick your old tracker (.xlsx) and every gym day comes in, so last time's weights are filled in for you. It's read on this phone only.</div>
     <button class="big ghost" data-import>Choose spreadsheet</button></div>` : '';
-  const recent = done.filter(x => x !== o).slice(0, 5);
+  const recent = done.filter(x => x.id !== o?.id).slice(0, 5);   // the open one is the button above
   if (recent.length) $('#recentList').replaceChildren(...recent.map(x => sessRow(x, all)));
   else $('#recentList').innerHTML = '<div class="empty">No sessions yet. Tap Start session at the gym.</div>';
   $('#toHistory').hidden = done.length <= 5;
@@ -381,10 +383,10 @@ function renderSession() {
     tag: lastSet ? lastSet.ex : '', move: lastSet ? moveFor(lastSet.ex) : 'idle', diff: lastSet?.diff || 0,
   });
   $('#finish').hidden = !on;
-  $('#sessionBtns').className = on ? 'ab wide mt' : 'mt';
+  $('#devSession').classList.toggle('two', on);
   const add = $('#addEx');
-  if (active) { add.innerHTML = ICON.play + ' Back to your set'; add.className = 'big pink'; }
-  else { add.innerHTML = ICON.plus + ' Add exercise'; add.className = on ? 'big' : 'big ghost'; }
+  if (active) { add.innerHTML = ICON.play + ' Back to your set'; add.className = 'lcdbtn ink'; }
+  else { add.innerHTML = ICON.plus + ' Add exercise'; add.className = on ? 'lcdbtn' : 'lcdbtn dim'; }
   $('#dayTitle').textContent = on ? 'This session' : 'Logged' + (S.end && S.t0 && S.end - S.t0 >= 6e4 ? ' · ' + dur((S.end - S.t0) / 1000) : '');
   if (on) tickSession();
 
