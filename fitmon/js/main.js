@@ -34,12 +34,14 @@ const numDay = n => new Date(EPOCH + n * 864e5).toISOString().slice(0, 10);
 function pack(s) {
   const names = exercises(s.sets), ix = new Map(names.map((n, i) => [n, i]));
   return { v: 1, units: s.units, buddy: s.buddy, ex: names,
+    g: (s.sessions || []).map(x => [dayNum(x.date), Math.round(x.t0 / 1000), Math.round((x.end - x.t0) / 1000)]),
     s: [...s.sets].sort(byDate).map(x => x.secs ? [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff, x.secs] : [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff]) };
 }
 function unpack(d) {
   if (d && Array.isArray(d.sessions)) return fromV1(d);   // saved by the first FitMon
   if (!d || !Array.isArray(d.s)) return blank();
   return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'betty',
+    sessions: (d.g || []).map(([n, t0, len]) => ({ date: numDay(n), t0: t0 * 1000, end: (t0 + len) * 1000 })),
     sets: d.s.map(([n, e, kg, reps, df, secs], i) => ({ id: 'c' + i.toString(36), date: numDay(n), ex: d.ex[e], kg: kg / 100, reps, diff: df, t: i, ...(secs ? { secs } : {}) })) };
 }
 
@@ -146,6 +148,12 @@ function device({ hudL = '', hudR = '', line = '', tag = '', move = 'idle', diff
 const ACTIVE = 'fitmon-active';
 let active = (() => { try { return JSON.parse(localStorage.getItem(ACTIVE)); } catch { return null; } })();
 const keepActive = () => { try { active ? localStorage.setItem(ACTIVE, JSON.stringify(active)) : localStorage.removeItem(ACTIVE); } catch { } };
+// The gym session that's open, if any: { date, t0 }. Also kept across reloads.
+const SESSION = 'fitmon-session';
+let sess = (() => { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } })();
+const keepSess = () => { try { sess ? localStorage.setItem(SESSION, JSON.stringify(sess)) : localStorage.removeItem(SESSION); } catch { } };
+const live = () => sess && logDate === sess.date;   // looking at the open session
+if (sess) logDate = sess.date;
 if (active) { view = 'active'; logDate = active.date; }
 let draft = null;   // the set being set up: { ex, kg, reps }
 
@@ -156,7 +164,8 @@ function go(v) {
   render();
   scrollTo(0, 0);
 }
-$('#back').onclick = () => go(view === 'setup' && active ? 'active' : 'home');
+const PARENT = { session: 'home', setup: 'session', active: 'session', history: 'home', progress: 'home', me: 'home' };
+$('#back').onclick = () => go(view === 'setup' && active ? 'active' : PARENT[view] || 'home');
 $('#gear').onclick = () => go('me');
 $('#toHistory').onclick = () => go('history');
 $('#toProgress').onclick = () => go('progress');
@@ -165,12 +174,12 @@ function render() {
   $$('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
   const top = view === 'home';
   $('#word').hidden = !top; $('#back').hidden = top;
-  $('#backLabel').textContent = view === 'active' ? 'Today' : 'Home';
-  $('#device').hidden = !['home', 'setup', 'active'].includes(view);
+  $('#backLabel').textContent = PARENT[view] === 'session' ? (live() ? 'Session' : nice(logDate, true)) : 'Home';
+  $('#device').hidden = !['home', 'session', 'setup', 'active'].includes(view);
   $('#gear').hidden = view === 'me';
   $$('.unit').forEach(u => u.textContent = unitLabel(state.units));
   $('#exList').replaceChildren(...exercises(state.sets).map(x => el('option', { value: x })));
-  ({ home: renderHome, setup: renderSetup, active: renderActive, history: renderHistory, progress: renderProgress, me: renderMe }[view])();
+  ({ home: renderHome, session: renderSession, setup: renderSetup, active: renderActive, history: renderHistory, progress: renderProgress, me: renderMe }[view])();
   renderDock();
   updateWake();
 }
@@ -183,60 +192,112 @@ function renderDock() {
 }
 $('#dockBtn').onclick = () => view === 'setup' ? start() : view === 'active' ? openConfirm() : null;
 
-// ---------- home: the day ----------
-const open = new Set();   // exercises expanded in the day list
+// ---------- home: start a session ----------
+function gymDays() {   // date -> its sets, newest first
+  const days = new Map();
+  for (const x of [...state.sets].sort(byDate).reverse()) (days.get(x.date) || days.set(x.date, []).get(x.date)).push(x);
+  return days;
+}
+const dur = sec => { const m = Math.round(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+const sessLen = d => (state.sessions || []).filter(x => x.date === d).reduce((a, x) => a + (x.end - x.t0), 0) / 1000;
+function dayRow(d, sets) {
+  const b = el('button', { className: 'row', type: 'button' });
+  const exs = new Set(sets.map(x => x.ex)), len = sessLen(d);
+  b.innerHTML = `<div class="main"><div class="t">${esc(nice(d))}</div><div class="s">${len >= 60 ? dur(len) + ' · ' : ''}${esc([...exs].slice(0, 3).join(' · '))}${exs.size > 3 ? ' …' : ''}</div>
+    <div class="pips">${[...sets].sort(byDate).map(x => `<i style="background:${colOf(x)}"></i>`).join('')}</div></div><div class="v">${exs.size} EX</div>`;
+  b.onclick = () => { logDate = d; go('session'); };
+  return b;
+}
 function renderHome() {
-  const sets = state.sets.filter(s => s.date === logDate).sort(byDate);
-  const isToday = logDate === today(), st = streak(state.sets);
-  const name = buddy(state.buddy).name;
-  let line = sets.length ? (isToday ? 'Nice work today!' : '') : isToday ? `${name} is ready to lift!` : 'Nothing logged this day.';
-  if (active) line = `Mid-set: ${active.ex}! Jump back in.`;
-  device({
-    hudL: `${isToday ? 'TODAY' : nice(logDate, true).toUpperCase()}<b>${sets.length}</b>`,
-    hudR: `STREAK<b>${st}</b>`, line, move: active ? moveFor(active.ex) : sets.length && isToday ? 'cheer' : 'idle',
-  });
-  $('#logDate').value = logDate;
-  $('#logDate').max = today();
-  $('#dayLabel').textContent = nice(logDate).toUpperCase();
-  $('#dayTitle').textContent = isToday ? 'Today' : nice(logDate, true);
-  $('#dayNext').disabled = isToday;
-  const add = $('#addEx');
-  if (active) { add.innerHTML = ICON.play + ' Back to your set'; add.className = 'big pink mt'; }
-  else { add.innerHTML = ICON.plus + ' Add exercise'; add.className = 'big mt'; }
-
+  const days = gymDays(), name = buddy(state.buddy).name;
+  const weekAgo = ymd(new Date(Date.now() - 6 * 864e5));
+  const week = [...days.keys()].filter(d => d >= weekAgo).length;
+  const last = [...days.keys()][0];
+  let line = `${name} is ready to lift!`;
+  if (sess) line = 'Mid-workout! Jump back in.';
+  else if (last) { const n = Math.round((new Date(today() + 'T12:00') - new Date(last + 'T12:00')) / 864e5); line = n === 0 ? 'Nice work today!' : n === 1 ? 'Last gym day: yesterday' : `Last gym day: ${n} days ago`; }
+  device({ hudL: `WEEK<b>${week}</b>`, hudR: `TOTAL<b>${days.size}</b>`, line, move: sess ? 'cheer' : 'idle' });
+  const b = $('#startSession');
+  if (sess) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'big pink mt'; }
+  else { b.innerHTML = ICON.play + ' Start session'; b.className = 'big mt'; }
   $('#importCard').innerHTML = !state.sets.length ? `<div class="card mt"><div style="font-size:17px;font-weight:600">Bring in your Planet Fitness sheet?</div>
     <div style="color:var(--muted);font-size:14px">Pick your old tracker (.xlsx) and every gym day comes in, so last time's weights are filled in for you. It's read on this phone only.</div>
     <button class="big ghost" data-import>Choose spreadsheet</button></div>` : '';
+  const recent = [...days].slice(0, 5);
+  if (recent.length) $('#recentList').replaceChildren(...recent.map(([d, sets]) => dayRow(d, sets)));
+  else $('#recentList').innerHTML = '<div class="empty">No sessions yet. Tap Start session at the gym.</div>';
+  $('#toHistory').hidden = days.size <= 5;
+  $('#toHistory').textContent = `All ${days.size} gym days`;
+}
+$('#startSession').onclick = () => {
+  if (!sess) { sess = { date: today(), t0: Date.now() }; keepSess(); }
+  logDate = sess.date;
+  go(active ? 'active' : 'session');
+};
+document.addEventListener('click', e => { if (e.target.closest('[data-import]')) $('#importFile').click(); });
+
+// ---------- a session, or a past gym day ----------
+const open = new Set();   // exercises expanded in the list
+function renderSession() {
+  const sets = state.sets.filter(x => x.date === logDate).sort(byDate), on = live();
+  const exs = new Set(sets.map(x => x.ex)), lastSet = sets[sets.length - 1];
+  device({
+    hudL: on ? `TIME<b id="sclock">0:00</b>` : esc(nice(logDate, true).toUpperCase()),
+    hudR: `DONE<b>${exs.size}</b>`,
+    line: sets.length ? '' : on ? 'Tap Add exercise at a machine.' : 'Nothing logged.',
+    tag: lastSet ? lastSet.ex : '', move: lastSet ? moveFor(lastSet.ex) : 'idle', diff: lastSet?.diff || 0,
+  });
+  $('#finish').hidden = !on;
+  $('#sessionBtns').className = on ? 'ab wide mt' : 'mt';
+  const add = $('#addEx');
+  if (active) { add.innerHTML = ICON.play + ' Back to your set'; add.className = 'big pink'; }
+  else { add.innerHTML = ICON.plus + ' Add exercise'; add.className = on ? 'big' : 'big ghost'; }
+  $('#dayTitle').textContent = on ? 'This session' : 'Logged';
+  if (on) tickSession();
 
   const groups = new Map();
-  for (const s of sets) (groups.get(s.ex) || groups.set(s.ex, []).get(s.ex)).push(s);
+  for (const x of sets) (groups.get(x.ex) || groups.set(x.ex, []).get(x.ex)).push(x);
   const box = $('#dayList');
-  if (!groups.size) { box.innerHTML = `<div class="empty">${isToday ? 'Nothing yet. Tap Add exercise at a machine.' : 'Nothing logged on this day.'}</div>`; return; }
+  if (!groups.size) { box.innerHTML = `<div class="empty">${on ? 'Nothing yet. Tap Add exercise at a machine.' : 'Nothing logged on this day.'}</div>`; return; }
   box.replaceChildren(...[...groups].reverse().flatMap(([ex, list]) => {
-    const vol = list.reduce((a, s) => a + s.kg * s.reps, 0), secs = list.reduce((a, s) => a + (s.secs || 0), 0);
-    const topSet = list.reduce((m, s) => s.kg > m.kg ? s : m, list[0]);
+    const vol = list.reduce((a, x) => a + x.kg * x.reps, 0), secs = list.reduce((a, x) => a + (x.secs || 0), 0);
+    const topSet = list.reduce((m, x) => x.kg > m.kg ? x : m, list[0]);
     const row = el('button', { className: 'row' + (open.has(ex) ? ' open' : ''), type: 'button' });
     row.innerHTML = `<span class="sw" style="background:${colOf(list[list.length - 1])}"></span>
       <div class="main"><div class="t">${esc(ex)}</div>
         <div class="s">${list.length} ${list.length === 1 ? 'set' : 'sets'}${vol ? ' · ' + big(vol) + ' ' + unitLabel(state.units) : ''}${secs ? ' · ' + clock(secs) : ''}</div>
-        <div class="sets">${list.map(s => `<i style="background:${colOf(s)}"></i>`).join('')}</div></div>
-      <div class="v">${esc(topSet.kg ? label(topSet) : list.every(timed) ? clock(secs) : list.map(s => s.reps).join(' '))}</div>`;
-    row.onclick = () => { open.has(ex) ? open.delete(ex) : open.add(ex); renderHome(); };
-    const hist = el('div', { className: 'hist' }, list.map((s, i) => {
-      const b = el('button', { type: 'button' });
-      b.innerHTML = `<i style="background:${colOf(s)}"></i><span>Set ${i + 1}${s.secs && !timed(s) ? ` · ${clock(s.secs)}` : ''}</span><b>${esc(label(s))}</b>`;
-      b.onclick = () => edit(s);
-      return b;
+        <div class="sets">${list.map(x => `<i style="background:${colOf(x)}"></i>`).join('')}</div></div>
+      <div class="v">${esc(topSet.kg ? label(topSet) : list.every(timed) ? clock(secs) : list.map(x => x.reps).join(' '))}</div>`;
+    row.onclick = () => { open.has(ex) ? open.delete(ex) : open.add(ex); renderSession(); };
+    const hist = el('div', { className: 'hist' }, list.map((x, i) => {
+      const h = el('button', { type: 'button' });
+      h.innerHTML = `<i style="background:${colOf(x)}"></i><span>Set ${i + 1}${x.secs && !timed(x) ? ` · ${clock(x.secs)}` : ''}</span><b>${esc(label(x))}</b>`;
+      h.onclick = () => edit(x);
+      return h;
     }), Object.assign(el('button', { type: 'button', className: 'again', textContent: '+ Another set' }), { onclick: () => active ? go('active') : setup(ex) }));
     return [row, hist];
   }));
 }
-function moveDay(n) { const d = new Date(logDate + 'T12:00'); d.setDate(d.getDate() + n); if (ymd(d) <= today()) { logDate = ymd(d); render(); } }
-$('#dayPrev').onclick = () => moveDay(-1);
-$('#dayNext').onclick = () => moveDay(1);
-$('#logDate').onchange = e => { if (e.target.value) { logDate = e.target.value > today() ? today() : e.target.value; render(); } };
+let sclockT = 0;
+function tickSession() {   // the session clock: h:mm:ss once past an hour
+  clearTimeout(sclockT);
+  const c = document.getElementById('sclock');
+  if (!c || !sess || view !== 'session') return;
+  const sec = Math.max(0, Math.floor((Date.now() - sess.t0) / 1000)), h = Math.floor(sec / 3600);
+  c.textContent = h ? `${h}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : clock(sec);
+  sclockT = setTimeout(tickSession, 1000);
+}
 $('#addEx').onclick = () => active ? go('active') : openPicker();
-document.addEventListener('click', e => { if (e.target.closest('[data-import]')) $('#importFile').click(); });
+$('#finish').onclick = () => {
+  if (active) { toast('Log or cancel your set first'); return go('active'); }
+  const n = new Set(state.sets.filter(x => x.date === sess.date && (x.t || 0) >= sess.t0).map(x => x.ex)).size;
+  if (n) state.sessions = [...(state.sessions || []), { date: sess.date, t0: sess.t0, end: Date.now() }];
+  sess = null; keepSess();
+  view = 'home';
+  commit();
+  acct?.flush();
+  toast(n ? `Session saved · ${n} exercise${n === 1 ? '' : 's'}` : 'Session closed');
+};
 
 // ---------- Add exercise: the picker ----------
 function lastOf(ex) {
@@ -295,7 +356,7 @@ function previousDay(ex, before) {   // the last day you did this before `before
   return past.filter(s => s.date === d).sort(byDate);
 }
 function renderSetup() {
-  if (!draft) { view = 'home'; return renderHome(); }
+  if (!draft) { view = 'session'; return renderSession(); }
   const prev = previousDay(draft.ex, logDate), last = lastOf(draft.ex);
   device({ hudL: `<span style="font-size:13px">${esc(draft.ex.toUpperCase())}</span>`, hudR: last ? '' : 'NEW!', move: moveFor(draft.ex), diff: last?.diff || 0 });
   $('#wInput').value = draft.kg ? shown(draft.kg, state.units) : '0';
@@ -442,19 +503,11 @@ $('#editor').addEventListener('close', () => {
 // ---------- history ----------
 let historyShown = 30;
 function renderHistory() {
-  const days = new Map();
-  for (const s of [...state.sets].sort(byDate).reverse()) (days.get(s.date) || days.set(s.date, []).get(s.date)).push(s);
+  const days = gymDays();
   $('#histCount').textContent = days.size || '';
   const box = $('#historyList');
   if (!days.size) { box.innerHTML = '<div class="empty">Your gym days will show up here.</div>'; return; }
-  const rows = [...days].slice(0, historyShown).map(([d, sets]) => {
-    const b = el('button', { className: 'row', type: 'button' });
-    const exs = new Set(sets.map(s => s.ex));
-    b.innerHTML = `<div class="main"><div class="t">${esc(nice(d))}</div><div class="s">${esc([...exs].slice(0, 3).join(' · '))}${exs.size > 3 ? ' …' : ''}</div>
-      <div class="pips">${sets.sort(byDate).map(s => `<i style="background:${colOf(s)}"></i>`).join('')}</div></div><div class="v">${exs.size} EX</div>`;
-    b.onclick = () => { logDate = d; go('home'); };
-    return b;
-  });
+  const rows = [...days].slice(0, historyShown).map(([d, sets]) => dayRow(d, sets));
   if (days.size > historyShown) {
     const more = el('button', { className: 'big ghost', type: 'button', textContent: `Show more (${days.size - historyShown})` });
     more.onclick = () => { historyShown += 30; renderHistory(); };
@@ -489,7 +542,7 @@ function renderProgress() {
     const hist = el('div', { className: 'hist' }, r.series.slice(-8).reverse().map(([d, { s }]) => {
       const h = el('button', { type: 'button' });
       h.innerHTML = `<i style="background:${colOf(s)}"></i><span>${esc(nice(d, true))}</span><b>${esc(label(s))}</b>`;
-      h.onclick = () => { logDate = d; go('home'); };
+      h.onclick = () => { logDate = d; go('session'); };
       return h;
     }));
     return [b, hist];
@@ -648,13 +701,13 @@ $('#wipe').onclick = () => {
 // ---------- keep the screen on mid-set ----------
 let wake = null;
 async function updateWake() {
-  const want = view === 'active' && active;
+  const want = (view === 'active' && active) || (view === 'session' && live());
   try {
     if (want && !wake && 'wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); }
     if (!want && wake) { wake.release(); wake = null; }
   } catch { }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateWake(); if (view === 'active') tick(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateWake(); if (view === 'active') tick(); if (view === 'session') tickSession(); } });
 
 // ---------- start ----------
 render();

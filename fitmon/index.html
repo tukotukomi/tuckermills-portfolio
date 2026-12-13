@@ -46,18 +46,24 @@
   </section>
 
   <main id="main">
-    <!-- home: one day's sets -->
+    <!-- home: start a session, see recent gym days -->
     <section id="view-home" class="view">
-      <div class="dayrow">
-        <button class="roundbtn" id="dayPrev" aria-label="Previous day">&lsaquo;</button>
-        <label class="daypick"><span id="dayLabel">Today</span><input id="logDate" type="date" aria-label="Day"></label>
-        <button class="roundbtn" id="dayNext" aria-label="Next day">&rsaquo;</button>
-      </div>
-      <button class="big mt" id="addEx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg>Add exercise</button>
+      <button class="big mt" id="startSession"></button>
       <div id="importCard"></div>
-      <h2><span id="dayTitle">Today</span><span class="sp"></span><button class="lnk" id="toHistory">History ›</button><button class="lnk" id="toProgress">Progress ›</button></h2>
-      <div class="list" id="dayList"></div>
+      <h2>Recent<span class="sp"></span><button class="lnk" id="toProgress">Progress ›</button></h2>
+      <div class="list" id="recentList"></div>
+      <button class="big ghost mt" id="toHistory" hidden></button>
       <div class="foot">Part of <a href="https://bytuko.fun">bytuko.fun</a> · the crew from <a href="https://farmhop.fun">Farm Hop</a></div>
+    </section>
+
+    <!-- a session (or any past gym day): its exercises, and Add exercise -->
+    <section id="view-session" class="view" hidden>
+      <div class="ab wide mt" id="sessionBtns">
+        <button class="big ghost" id="finish">Finish</button>
+        <button class="big" id="addEx"></button>
+      </div>
+      <h2 id="dayTitle">This session</h2>
+      <div class="list" id="dayList"></div>
     </section>
 
     <!-- set up: weight and reps, then Start -->

@@ -248,3 +248,4 @@ dialog.sheet[open]{animation:rise .3s cubic-bezier(.2,.8,.2,1)}
 .cast button{color:inherit}
 @keyframes rise{from{transform:translateY(40px);opacity:0}}
 .panel .note{margin:6px 4px 14px}
+.lcd .say:not([hidden]) + .tag{display:none}

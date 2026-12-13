@@ -18,7 +18,8 @@ export const DIFF = [
   { n: 5, name: 'Very hard / fail', col: '#d62f3a' },
 ];
 
-export const blank = () => ({ v: 1, units: 'imperial', buddy: 'betty', sets: [] });
+// sessions: finished gym sessions, { date, t0, end } (ms), for how long each one took.
+export const blank = () => ({ v: 1, units: 'imperial', buddy: 'betty', sets: [], sessions: [] });
 
 export function load() {
   try {
@@ -54,7 +55,8 @@ export function fromV1(old) {
       for (let k = 0; k < Math.max(1, it.sets || 1); k++) sets.push({ ...base, id: uid(), kg: it.w || 0, reps: it.reps || 0, t: base.t + k });
     }
   }
-  return { ...blank(), units: old.units === 'kg' ? 'metric' : 'imperial', buddy: old.hopper || 'betty', sets: sets.filter(x => x.reps > 0) };
+  const sessions = (old.sessions || []).filter(s => !old.tomb?.[s.id] && s.end && s.t0 > 1e12).map(s => ({ date: s.date, t0: s.t0, end: s.end }));
+  return { ...blank(), units: old.units === 'kg' ? 'metric' : 'imperial', buddy: old.hopper || 'betty', sets: sets.filter(x => x.reps > 0), sessions };
 }
 export function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { } }
 
