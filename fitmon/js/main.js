@@ -139,6 +139,18 @@ function feelPicker(box, nameEl, get, set) {
 
 // ---------- the device ----------
 const hopper = new Hopper($('#spr'), buddy(state.buddy).id);
+// The small one pinned to the top when the big one scrolls away: same hopper, same move, same HUD.
+const miniHopper = new Hopper($('#miniSpr'), buddy(state.buddy).id);
+const noIds = h => h.replace(/ id="[^"]*"/g, '');
+function mirror() { $('#mL').innerHTML = noIds($('#hudL').innerHTML); $('#mR').innerHTML = noIds($('#hudR').innerHTML); }
+function pinMini() {
+  const d = $('#device'), spr = $('#spr').getBoundingClientRect();
+  const show = !d.hidden && spr.top + spr.height * 0.6 < 80;   // the hopper is mostly under the strip, or gone
+  $('#minidev').classList.toggle('show', show);
+}
+addEventListener('scroll', pinMini, { passive: true });
+addEventListener('resize', pinMini);
+setInterval(() => { if ($('#minidev').classList.contains('show')) mirror(); }, 250);   // the clocks tick in both
 let sayT = 0, sayDefault = '', flashing = false;
 function say(msg, ms = 3200) {
   const s = $('#say');
@@ -154,6 +166,8 @@ function device({ hudL = '', hudR = '', line = '', tag = '', move = 'idle', diff
   if (!flashing) { $('#say').textContent = sayDefault; $('#say').hidden = !sayDefault; }
   $('#tag').textContent = tag.toUpperCase(); $('#tag').hidden = !tag;
   hopper.set(buddy(state.buddy).id, move, diff);
+  miniHopper.set(buddy(state.buddy).id, move, diff);
+  mirror();
   const L = level(xpOf(state.sets));
   $('#capText').textContent = 'LV ' + L.lv;
   $('#xpFill').style.width = Math.round(100 * L.into / L.need) + '%';
@@ -223,6 +237,7 @@ function render() {
   ({ home: renderHome, session: renderSession, setup: renderSetup, active: renderActive, history: renderHistory, progress: renderProgress, me: renderMe }[view])();
   renderDock();
   updateWake();
+  requestAnimationFrame(pinMini);
 }
 
 function renderDock() {

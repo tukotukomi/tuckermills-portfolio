@@ -277,3 +277,21 @@ dialog.sheet[open]{animation:rise .3s cubic-bezier(.2,.8,.2,1)}
 .calview.slide-r .calgrid{animation:calR .22s ease-out}
 @keyframes calL{from{transform:translateX(30%);opacity:0}}
 @keyframes calR{from{transform:translateX(-30%);opacity:0}}
+
+/* ---- the small device, pinned to the top while scrolling ---- */
+.minidev{position:fixed;left:0;right:0;top:0;z-index:30;padding:calc(env(safe-area-inset-top) + 6px) 14px 8px;pointer-events:none;
+  background:linear-gradient(var(--bg) 70%,rgba(22,20,58,0));transform:translateY(-110%);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.minidev.show{transform:none}
+.minilcd{position:relative;max-width:452px;margin:0 auto;height:62px;display:grid;grid-template-columns:1fr 54px 1fr;align-items:center;gap:8px;padding:0 12px;
+  border-radius:12px;overflow:hidden;color:var(--lcd-ink);font-family:var(--pixel);
+  background:linear-gradient(180deg,#e9ffa8 0%,var(--lcd) 74%,var(--lcd-d) 74%,#c9e878 100%);
+  box-shadow:0 0 0 4px var(--bezel),0 0 0 6px var(--shell),0 10px 24px rgba(5,3,25,.5)}
+.minilcd::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;
+  background:linear-gradient(rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px}
+.minilcd canvas.spr{width:48px;height:55px;align-self:end;image-rendering:pixelated;image-rendering:crisp-edges}
+.mhud{font-size:10px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
+.mhud b{display:block;font-weight:400;font-size:22px;line-height:1}
+.mhud b small,.mhud b[style]{font-size:15px!important}
+.mhud span{font-size:11px!important;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.mhud.r{text-align:right}
+@media (prefers-reduced-motion:reduce){.minidev{transition:none}}

@@ -24,6 +24,8 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
 - **Recent / Calendar** on the home screen: the last few sessions, or a week you swipe through
   (or the whole month) with a dot for each session, coloured by its hardest set, and the chosen
   day's sessions underneath. **Progress ›** sits beside it. The app remembers which view you used.
+- **Pinned LCD**: scroll down and a small LCD stays at the top, with the same hopper still
+  animating and the same HUD (clocks keep ticking).
 - **History**: every session, with each set's difficulty colour.
 - **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
 - **Your hopper**: any of the 13 Farm Hop hoppers, as rigged pixel sprites (`js/hoppers.js`, from
