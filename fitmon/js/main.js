@@ -268,6 +268,78 @@ function renderHome() {
   else $('#recentList').innerHTML = '<div class="empty">No sessions yet. Tap Start session at the gym.</div>';
   $('#toHistory').hidden = done.length <= 5;
   $('#toHistory').textContent = `All ${done.length} sessions`;
+  $$('[data-hv]').forEach(b => { b.classList.toggle('on', b.dataset.hv === homeView); b.setAttribute('aria-selected', String(b.dataset.hv === homeView)); });
+  $('#recentWrap').hidden = homeView !== 'recent';
+  $('#calWrap').hidden = homeView !== 'cal';
+  if (homeView === 'cal') renderCal(all);
+}
+
+// ---------- home: the calendar ----------
+// A week you can swipe through (or the whole month), dots on days with sessions, and the chosen
+// day's sessions underneath. Weeks start on Sunday.
+const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
+let homeView = pref('fitmon-homeview', 'recent');
+let calMonth = pref('fitmon-calmonth', '') === '1';
+let calSel = today();
+const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return ymd(x); };
+const weekStart = d => addDays(d, -new Date(d + 'T12:00').getDay());
+function calDays() {   // the days on screen
+  if (!calMonth) { const w = weekStart(calSel); return [...Array(7)].map((_, i) => addDays(w, i)); }
+  const first = calSel.slice(0, 8) + '01', start = weekStart(first);
+  const days = [...Array(42)].map((_, i) => addDays(start, i));
+  return days[35].slice(0, 7) === calSel.slice(0, 7) ? days : days.slice(0, 35);   // 5 or 6 rows
+}
+function renderCal(all = allSessions().filter(x => x.sets.length || !x.end)) {
+  const byDay = new Map();
+  for (const x of all) (byDay.get(x.date) || byDay.set(x.date, []).get(x.date)).push(x);
+  const days = calDays(), t = today(), month = calSel.slice(0, 7);
+  const sel = new Date(calSel + 'T12:00');
+  $('#calTitle').textContent = sel.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase();
+  $('#calToday').hidden = calSel === t;
+  $('#calExpand').textContent = calMonth ? '▴' : '▾';
+  $('#calExpand').setAttribute('aria-label', calMonth ? 'Show one week' : 'Show the whole month');
+  $('#calPrev').setAttribute('aria-label', calMonth ? 'Previous month' : 'Previous week');
+  $('#calNext').setAttribute('aria-label', calMonth ? 'Next month' : 'Next week');
+  const grid = $('#calGrid');
+  grid.className = 'calgrid' + (calMonth ? ' month' : '');
+  grid.innerHTML = days.map(d => {
+    const ss = byDay.get(d) || [];
+    const cls = ['d', d === t && 'today', d === calSel && 'sel', calMonth && d.slice(0, 7) !== month && 'out', d > t && 'future'].filter(Boolean).join(' ');
+    const dots = ss.slice(0, 3).map(x => `<i style="background:${x.sets.length ? DIFF[Math.max(...x.sets.map(y => y.diff || 3))].col : 'var(--pink)'}"></i>`).join('');
+    return `<button type="button" class="${cls}" data-day="${d}" aria-label="${esc(nice(d))}${ss.length ? ', ' + ss.length + ' session' + (ss.length > 1 ? 's' : '') : ''}">${+d.slice(8)}<span class="dots">${dots}</span></button>`;
+  }).join('');
+  $('#calDayTitle').textContent = calSel === t ? 'Today' : nice(calSel);
+  const mine = byDay.get(calSel) || [];
+  if (mine.length) $('#calList').replaceChildren(...mine.map(x => sessRow(x, all)));
+  else $('#calList').innerHTML = `<div class="empty">${calSel === t ? 'No session yet today.' : calSel > t ? 'Nothing here yet.' : 'No sessions this day.'}</div>`;
+}
+function calShift(dir) {   // a week (or a month) earlier or later, keeping the same weekday (or date)
+  if (calMonth) {
+    const d = new Date(calSel + 'T12:00'), day = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + dir);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    calSel = ymd(d);
+  } else calSel = addDays(calSel, 7 * dir);
+  const v = $('#calView'); v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; v.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
+  renderCal();
+}
+$$('[data-hv]').forEach(b => b.onclick = () => { homeView = b.dataset.hv; setPref('fitmon-homeview', homeView); renderHome(); });
+$('#calPrev').onclick = () => calShift(-1);
+$('#calNext').onclick = () => calShift(1);
+$('#calToday').onclick = () => { calSel = today(); renderCal(); };
+$('#calExpand').onclick = () => { calMonth = !calMonth; setPref('fitmon-calmonth', calMonth ? '1' : ''); renderCal(); };
+$('#calGrid').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { calSel = b.dataset.day; renderCal(); } };
+{   // swipe left or right on the days
+  let x0 = null, y0 = 0;
+  const v = $('#calView');
+  v.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  v.addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) calShift(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 $('#startSession').onclick = () => {
   let o = openSess();

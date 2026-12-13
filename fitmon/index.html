@@ -50,9 +50,30 @@
     <section id="view-home" class="view">
       <button class="big mt" id="startSession"></button>
       <div id="importCard"></div>
-      <h2>Recent<span class="sp"></span><button class="lnk" id="toProgress">Progress ›</button></h2>
-      <div class="list" id="recentList"></div>
-      <button class="big ghost mt" id="toHistory" hidden></button>
+      <div class="homebar">
+        <div class="minitabs" role="tablist"><button role="tab" data-hv="recent">Recent</button><button role="tab" data-hv="cal">Calendar</button></div>
+        <span class="sp"></span><button class="lnk" id="toProgress">Progress ›</button>
+      </div>
+      <div id="recentWrap">
+        <div class="list" id="recentList"></div>
+        <button class="big ghost mt" id="toHistory" hidden></button>
+      </div>
+      <div id="calWrap" hidden>
+        <div class="calbox">
+          <div class="calhead">
+            <button class="calnav" id="calPrev" aria-label="Earlier">‹</button>
+            <b id="calTitle"></b>
+            <button class="calnav" id="calNext" aria-label="Later">›</button>
+            <span class="sp"></span>
+            <button class="lnk" id="calToday">Today</button>
+            <button class="calnav" id="calExpand" aria-label="Show the whole month"></button>
+          </div>
+          <div class="calgrid wd"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+          <div class="calview" id="calView"><div class="calgrid" id="calGrid"></div></div>
+        </div>
+        <h2 id="calDayTitle">Today</h2>
+        <div class="list" id="calList"></div>
+      </div>
       <div class="foot">Part of <a href="https://bytuko.fun">bytuko.fun</a> · the crew from <a href="https://farmhop.fun">Farm Hop</a></div>
     </section>
 

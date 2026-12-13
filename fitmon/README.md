@@ -21,7 +21,10 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
   **Log It** asks how it felt (5 colours, dark green very easy to dark red very hard / fail) and
   lets you fix weight, reps and time. Then it's ready for the next set. Tap any logged set to edit
   or delete it; past gym days can be added to from History.
-- **History**: every day, with each set's difficulty colour.
+- **Recent / Calendar** on the home screen: the last few sessions, or a week you swipe through
+  (or the whole month) with a dot for each session, coloured by its hardest set, and the chosen
+  day's sessions underneath. **Progress ›** sits beside it. The app remembers which view you used.
+- **History**: every session, with each set's difficulty colour.
 - **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
 - **Your hopper**: any of the 13 Farm Hop hoppers, as rigged pixel sprites (`js/hoppers.js`, from
   the first FitMon) that act out each exercise on the lime LCD. Every set gives experience;
