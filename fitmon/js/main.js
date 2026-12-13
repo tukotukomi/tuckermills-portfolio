@@ -62,8 +62,11 @@ try {
     $('#syncLabel').textContent = !s.user ? 'Local' : ({ syncing: 'Saving', saved: 'Saved', error: 'Retry', conflict: 'Choose' }[s.status] || 'Saved');
     $('#signIn').hidden = !!s.user;
     $('#signOut').hidden = !s.user;
+    const why = s.status === 'error' && s.error ? (/permission/i.test(s.error)
+      ? ` Saving was refused (${s.error}): the Firestore rules in the Firebase console need 'fitmon' in their app list, then Publish.`
+      : ` Saving failed: ${s.error}.`) : '';
     $('#acctText').textContent = s.user
-      ? `Signed in as ${s.user.email || s.user.name}. Your log is copied to your account a few seconds after each change.`
+      ? `Signed in as ${s.user.email || s.user.name}. Your log is copied to your account a few seconds after each change.${why}`
       : 'Sign in to keep your log on every device. Same account as Farm Hop and the other Fun by Tuko games. Without it, FitMon saves on this phone.';
     if (s.status === 'conflict' && s.conflict && !$('#conflict').open) {
       const a = unpack(s.conflict.account), dv = unpack(s.conflict.device);
@@ -73,7 +76,7 @@ try {
   });
 } catch (e) { console.warn(e); $('#syncBtn').hidden = true; }
 $('#conflict').addEventListener('close', () => { const v = $('#conflict').returnValue; if (v === 'account' || v === 'device') acct.keep(v); });
-$('#syncBtn').onclick = () => { go('me'); acct?.prepare(); };
+$('#syncBtn').onclick = () => { go('me'); acct?.prepare(); if (acct?.state.status === 'error') { toast('Saving failed: ' + (acct.state.error || 'unknown') + ' · retrying'); acct.flush(); } };
 $('#signIn').onclick = () => acct?.signIn().catch(() => toast('Google sign-in didn’t finish'));
 $('#signIn').onpointerenter = () => acct?.prepare();
 $('#signOut').onclick = () => acct?.signOut();

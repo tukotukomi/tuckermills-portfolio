@@ -1,4 +1,5 @@
-// Tuko account (FitMon's copy of farmhop/account/tuko-account.js; adds 'fitmon').
+// Tuko account (FitMon's copy of farmhop/account/tuko-account.js; adds 'fitmon', and keeps the last
+// error in state.error so the app can say why a save failed).
 // Tuko account: Google sign-in and cloud saves, shared by Tucker's sites (Farm Hop,
 // Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, which keeps a copy:
 // tuckermills portfolio/highlands/tuko-account.js). Firebase does the security: Google
@@ -58,7 +59,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
     auth = U.getAuth(fbApp);
     db = F.getFirestore(fbApp);
     fb = { U, F };
-    U.getRedirectResult(auth).catch(err => { console.warn('tuko-account', err); state.status = 'error'; emit(); });   // back from Google's page
+    U.getRedirectResult(auth).catch(err => { console.warn('tuko-account', err); state.status = 'error'; state.error = err.code || err.message || String(err); emit(); });   // back from Google's page
     U.onAuthStateChanged(auth, u => {
       state.ready = true;
       state.user = u ? { uid: u.uid, name: u.displayName || '', email: u.email || '', photo: u.photoURL || '' } : null;
@@ -69,8 +70,8 @@ export function createAccount({ app, config, read, write, fresh = () => false })
     return fb;
   }
   const ref = () => fb.F.doc(db, 'users', state.user.uid, 'apps', app);
-  const queue = job => (busy = busy.then(job).catch(err => { console.warn('tuko-account', err); state.status = 'error'; emit(); }));
-  const agree = (at, h) => { lsSet(META, { uid: state.user.uid, at, hash: h }); state.savedAt = at; state.status = 'saved'; state.conflict = null; emit(); };
+  const queue = job => (busy = busy.then(job).catch(err => { console.warn('tuko-account', err); state.status = 'error'; state.error = err.code || err.message || String(err); emit(); }));
+  const agree = (at, h) => { lsSet(META, { uid: state.user.uid, at, hash: h }); state.savedAt = at; state.status = 'saved'; state.error = null; state.conflict = null; emit(); };
 
   // Bring this device and the account together: whichever moved on wins; if both
   // did, ask.
