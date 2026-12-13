@@ -3,238 +3,228 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14123a">
+<title>FitMon</title>
+<meta name="description" content="FitMon: a pocket gym log with the Farm Hop crew. Part of .fun by tuko.">
+<meta name="theme-color" content="#16143a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FitMon">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="A pocket workout tracker with a pixel buddy who levels up as you lift. Fun by Tuko.">
-<title>FitMon</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="assets/icon-192.png">
+<link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Silkscreen&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="app">
-  <header id="topbar">
-    <div class="brand"><canvas id="brandSprite" width="16" height="16" aria-hidden="true"></canvas><span>FitMon</span></div>
-    <button id="syncBtn" class="plain sync" title="Account" aria-label="Account"><span class="dot"></span><span id="syncLabel">Sign in</span></button>
+<div class="app" id="app">
+
+  <!-- top bar: the wordmark at home, a Back button everywhere else -->
+  <header class="top">
+    <div class="word" id="word"><b>FitMon</b><i>by tuko</i></div>
+    <button class="back" id="back" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span id="backLabel">Home</span></button>
+    <div class="sp"></div>
+    <button class="pillbtn" id="syncBtn"><span class="led"></span><b id="syncLabel">Local</b></button>
+    <button class="roundbtn" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="#f6f4ff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></svg></button>
   </header>
 
-  <!-- The "device": a little LCD with your buddy, like a pocket monster on your belt. -->
-  <section id="device" aria-label="Your buddy">
-    <div class="lcd">
-      <canvas id="buddy" width="128" height="128" aria-hidden="true"></canvas>
-      <div class="lcdInfo">
-        <div class="lcdName"><span id="buddyName">Betty Lou</span> <span class="lv">Lv <b id="buddyLv">1</b></span></div>
-        <div class="xp" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100"><i id="xpFill"></i></div>
-        <div class="lcdStats">
-          <div><b id="statSets">0</b><span>sets today</span></div>
-          <div><b id="statVol">0</b><span id="statVolUnit">lb moved</span></div>
-          <div><b id="statStreak">0</b><span>day streak</span></div>
-        </div>
+  <!-- the device: bezel, lime LCD with the hopper, HUD corners, a speech line -->
+  <section class="device" id="device">
+    <div class="bezel">
+      <div class="cap"><span class="pwr"></span><span id="capText">LV 1</span><span class="bar"><i id="xpFill"></i></span></div>
+      <div class="lcd">
+        <div class="floor"></div>
+        <div class="hud"><div id="hudL"></div><div class="r" id="hudR"></div></div>
+        <div class="say" id="say" hidden></div>
+        <div class="tag" id="tag" hidden></div>
+        <canvas class="spr" id="spr"></canvas>
       </div>
-      <div id="bubble" class="bubble" role="status" aria-live="polite"></div>
     </div>
+    <div class="brand"><span class="fm">Fit<span>Mon</span></span><span>.fun by tuko</span></div>
   </section>
 
   <main id="main">
-    <!-- Log: the day's sets, then + Add exercise → set up → Start → working → Log It -->
-    <section id="view-log" class="view">
-      <div id="logHome">
-        <div class="dateRow">
-          <button id="dayPrev" class="icon" aria-label="Previous day">&lsaquo;</button>
-          <input id="logDate" type="date" aria-label="Day">
-          <button id="dayNext" class="icon" aria-label="Next day">&rsaquo;</button>
-          <button id="dayToday" class="small">Today</button>
-        </div>
-        <button id="addEx" class="primary big">+ Add exercise</button>
-        <div id="dayList"></div>
+    <!-- home: one day's sets -->
+    <section id="view-home" class="view">
+      <div class="dayrow">
+        <button class="roundbtn" id="dayPrev" aria-label="Previous day">&lsaquo;</button>
+        <label class="daypick"><span id="dayLabel">Today</span><input id="logDate" type="date" aria-label="Day"></label>
+        <button class="roundbtn" id="dayNext" aria-label="Next day">&rsaquo;</button>
       </div>
-
-      <form id="setForm" class="card" autocomplete="off" hidden>
-        <div class="formTop"><button type="button" id="setupBack" class="plain small">&lsaquo; Back</button><span id="setupDay" class="muted small"></span></div>
-        <label class="field">
-          <span>Exercise</span>
-          <input id="exInput" list="exList" placeholder="e.g. Bench Press" required enterkeyhint="next">
-          <datalist id="exList"></datalist>
-        </label>
-        <div id="lastTime" class="lastTime" hidden></div>
-        <div class="nums">
-          <label class="field num">
-            <span>Weight (<i class="unit">lb</i>)</span>
-            <div class="stepper">
-              <button type="button" class="icon" data-step="w:-1" aria-label="Less weight">&minus;</button>
-              <input id="wInput" type="number" inputmode="decimal" step="any" min="0" placeholder="0">
-              <button type="button" class="icon" data-step="w:1" aria-label="More weight">+</button>
-            </div>
-          </label>
-          <label class="field num">
-            <span>Reps</span>
-            <div class="stepper">
-              <button type="button" class="icon" data-step="r:-1" aria-label="Fewer reps">&minus;</button>
-              <input id="rInput" type="number" inputmode="numeric" step="1" min="0" placeholder="0" required>
-              <button type="button" class="icon" data-step="r:1" aria-label="More reps">+</button>
-            </div>
-          </label>
-        </div>
-        <button id="startSet" class="primary big" type="submit">Start</button>
-        <div id="exToday"></div>
-      </form>
-
-      <div id="active" class="card active" hidden>
-        <div class="activeTop"><b id="actEx"></b><span id="actTarget" class="muted"></span></div>
-        <canvas id="stage" width="192" height="160" aria-hidden="true"></canvas>
-        <div id="timer" class="timer" role="timer" aria-live="off">0:00</div>
-        <button id="logIt" class="primary big">Log It</button>
-        <button id="cancelSet" class="plain small">Cancel this set</button>
-      </div>
+      <button class="big mt" id="addEx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg>Add exercise</button>
+      <div id="importCard"></div>
+      <h2><span id="dayTitle">Today</span><span class="sp"></span><button class="lnk" id="toHistory">History ›</button><button class="lnk" id="toProgress">Progress ›</button></h2>
+      <div class="list" id="dayList"></div>
+      <div class="foot">Part of <a href="https://bytuko.fun">bytuko.fun</a> · the crew from <a href="https://farmhop.fun">Farm Hop</a></div>
     </section>
 
-    <!-- History -->
+    <!-- set up: weight and reps, then Start -->
+    <section id="view-setup" class="view" hidden>
+      <div class="lastline" id="lastTime"></div>
+      <div class="ctl">
+        <div class="stepper" id="wRow"><button class="pm" data-step="w" data-dir="-1" aria-label="Less weight">−</button>
+          <div class="mini"><input id="wInput" inputmode="decimal" aria-label="Weight"><label class="unit">lb</label></div>
+          <button class="pm plus" data-step="w" data-dir="1" aria-label="More weight">+</button></div>
+        <div class="stepper"><button class="pm" data-step="r" data-dir="-1" aria-label="Fewer reps">−</button>
+          <div class="mini"><input id="rInput" inputmode="numeric" aria-label="Reps"><label>reps</label></div>
+          <button class="pm plus" data-step="r" data-dir="1" aria-label="More reps">+</button></div>
+      </div>
+      <h2 id="exTodayHead" hidden>Done today</h2>
+      <div class="list" id="exToday"></div>
+    </section>
+
+    <!-- doing it: the hopper acts it out, the clock runs -->
+    <section id="view-active" class="view" hidden>
+      <div class="target" id="actTarget"></div>
+      <button class="big ghost mt" id="cancelSet">Cancel this set</button>
+    </section>
+
     <section id="view-history" class="view" hidden>
-      <h2>History</h2>
-      <div id="historyList"></div>
+      <h2>History<span class="sp"></span><span id="histCount"></span></h2>
+      <div class="list" id="historyList"></div>
     </section>
 
-    <!-- Progress -->
     <section id="view-progress" class="view" hidden>
       <h2>Progress</h2>
-      <p class="muted small">Best set and estimated one-rep max for each exercise. The line is your heaviest set each day.</p>
-      <div id="progressList"></div>
+      <p class="note">Best set and estimated one-rep max for each exercise. The line is your heaviest set each day. Tap one for its history.</p>
+      <div class="list" id="progressList"></div>
     </section>
 
-    <!-- Buddy & settings -->
     <section id="view-me" class="view" hidden>
-      <h2>Buddy</h2>
-      <div id="buddyPick" class="buddyPick" role="radiogroup" aria-label="Choose your buddy"></div>
+      <h2>Your hopper</h2>
+      <div class="cast" id="buddyPick" role="radiogroup" aria-label="Choose your hopper"></div>
 
       <h2>Units</h2>
       <div class="seg" role="radiogroup" aria-label="Units">
-        <button data-units="imperial">Pounds (lb)</button>
-        <button data-units="metric">Kilograms (kg)</button>
+        <button data-units="imperial">Imperial · lb</button>
+        <button data-units="metric">Metric · kg</button>
       </div>
 
       <h2>Your spreadsheet</h2>
-      <p class="muted small">Bring in your old log from Excel, Google Sheets (download as .xlsx or .csv) or Numbers. The file stays on this phone; FitMon keeps only the sets it reads.</p>
-      <div class="row">
-        <button id="importBtn" class="primary">Import spreadsheet&hellip;</button>
-        <input id="importFile" type="file" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" hidden>
+      <div class="card">
+        <div class="note" style="margin:0">Your Planet Fitness tracker (.xlsx) comes straight in. Other sheets from Excel, Google Sheets or Numbers (.xlsx, .csv) let you match the columns. Read on this phone only.</div>
+        <button class="big ghost" id="importBtn">Import spreadsheet</button>
       </div>
+      <input id="importFile" type="file" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" hidden>
 
       <h2>Backup</h2>
-      <div class="row">
-        <button id="exportCsv">Download CSV</button>
-        <button id="exportJson">Download backup</button>
-        <button id="restoreBtn">Restore backup&hellip;</button>
-        <input id="restoreFile" type="file" accept=".json" hidden>
+      <div class="ab">
+        <button class="big ghost" id="exportCsv">CSV</button>
+        <button class="big ghost" id="exportJson">Backup</button>
       </div>
+      <button class="big ghost mt" id="restoreBtn">Restore a backup</button>
+      <input id="restoreFile" type="file" accept=".json" hidden>
 
       <h2>Account</h2>
-      <p id="acctText" class="muted small">Sign in with Google to keep your log safe and see it on every device. Same account as Farm Hop and the other Fun by Tuko games.</p>
-      <div class="row">
-        <button id="signIn" class="primary">Sign in with Google</button>
-        <button id="signOut" hidden>Sign out</button>
+      <div class="card">
+        <div id="acctText" style="font-size:15px">Sign in to keep your log on every device. Without it, FitMon saves on this phone.</div>
+        <button class="gbtn" id="signIn"><svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button>
+        <button class="big ghost" id="signOut" hidden>Sign out</button>
       </div>
 
       <h2>Start over</h2>
-      <div class="row"><button id="wipe" class="danger">Delete everything on this device</button></div>
-
-      <p class="foot muted small"><a href="https://bytuko.fun">Fun by Tuko</a> &middot; FitMon</p>
+      <button class="big ghost danger" id="wipe">Delete everything on this phone</button>
+      <div class="foot">Part of <a href="https://bytuko.fun">bytuko.fun</a> · the crew from <a href="https://farmhop.fun">Farm Hop</a></div>
     </section>
   </main>
 
-  <nav id="tabs" role="tablist">
-    <button role="tab" data-tab="log" class="on"><span class="ti">&#9998;</span>Log</button>
-    <button role="tab" data-tab="history"><span class="ti">&#9776;</span>History</button>
-    <button role="tab" data-tab="progress"><span class="ti">&#9650;</span>Progress</button>
-    <button role="tab" data-tab="me"><span class="ti">&#9733;</span>Buddy</button>
-  </nav>
+  <!-- the big button at the bottom: Start, or Log It -->
+  <div class="dock" id="dock" hidden><div class="in"><button class="big" id="dockBtn"></button></div></div>
 </div>
 
+<div class="toast" id="toast" role="status"><span></span><button type="button"></button></div>
+
+<!-- Add exercise: pick a machine -->
+<dialog id="picker" class="sheet">
+  <form method="dialog" class="panel">
+    <div class="grab"></div>
+    <h3>Add exercise<span class="sp"></span><button class="roundbtn" value="close" aria-label="Close">✕</button></h3>
+    <input class="search" id="q" placeholder="Search or name a new one" autocomplete="off" enterkeyhint="go">
+    <div class="scroll" id="pickList"></div>
+  </form>
+</dialog>
+
+<!-- Log It: how did it feel, and a last look at the numbers -->
+<dialog id="confirm" class="sheet">
+  <form method="dialog" class="panel">
+    <div class="grab"></div>
+    <h3 id="cfTitle">Log it</h3>
+    <div class="fl"><span>How did it feel?</span><b id="cfDiffName"></b></div>
+    <div class="feel" id="cfDiff"></div>
+    <div class="feelnames"><span>Very easy</span><span>Easy</span><span>Moderate</span><span>Hard</span><span>Very hard / fail</span></div>
+    <div class="trio mt">
+      <label class="mini"><input id="cfW" inputmode="decimal"><span class="unit">lb</span></label>
+      <label class="mini"><input id="cfR" inputmode="numeric"><span>reps</span></label>
+      <label class="mini"><input id="cfT" inputmode="numeric" placeholder="0:00"><span>time</span></label>
+    </div>
+    <div class="ab wide mt">
+      <button class="big ghost" value="back">Keep going</button>
+      <button class="big" value="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>Log It</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit a logged set -->
+<dialog id="editor" class="sheet">
+  <form method="dialog" class="panel">
+    <div class="grab"></div>
+    <h3><span id="edTitle">Edit set</span><span class="sp"></span><button class="roundbtn" value="cancel" aria-label="Close">✕</button></h3>
+    <input class="search" id="edEx" list="exList" aria-label="Exercise">
+    <datalist id="exList"></datalist>
+    <div class="fl"><span>How did it feel?</span><b id="edDiffName"></b></div>
+    <div class="feel" id="edDiff"></div>
+    <div class="trio mt">
+      <label class="mini"><input id="edW" inputmode="decimal"><span class="unit">lb</span></label>
+      <label class="mini"><input id="edR" inputmode="numeric"><span>reps</span></label>
+      <label class="mini"><input id="edT" inputmode="numeric" placeholder="0:00"><span>time</span></label>
+    </div>
+    <div class="ab wide mt">
+      <button class="big ghost danger" value="delete">Delete</button>
+      <button class="big" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- First open -->
-<dialog id="welcome">
-  <form method="dialog" class="sheet">
-    <canvas id="welcomeSprite" width="96" height="96" aria-hidden="true"></canvas>
-    <h2>Welcome to FitMon</h2>
-    <p>Log your sets, rate how each one felt, and your buddy levels up as you train.</p>
-    <p class="muted small">Have a workout spreadsheet already? Bring it in now or any time later from the Buddy tab.</p>
-    <div class="row col">
-      <button id="welcomeImport" value="import" class="primary big">Import my spreadsheet</button>
-      <button value="fresh" class="big">Start fresh</button>
-    </div>
+<dialog id="welcome" class="sheet">
+  <form method="dialog" class="panel center">
+    <div class="grab"></div>
+    <div class="lcd mini-lcd"><div class="floor"></div><canvas class="spr" id="welcomeSpr"></canvas></div>
+    <h3 style="justify-content:center">Welcome to FitMon</h3>
+    <p class="note">Log your sets, rate how each one felt, and your hopper levels up as you train.</p>
+    <button class="big" id="welcomeImport" value="import">Bring in my spreadsheet</button>
+    <button class="big ghost mt" value="fresh">Start fresh</button>
   </form>
 </dialog>
 
-<!-- Spreadsheet columns -->
-<dialog id="mapper">
-  <form method="dialog" class="sheet wide">
-    <h2>Match your columns</h2>
-    <p class="muted small">FitMon guessed which column is which. Fix anything that's off, then import. Blank dates and exercise names carry down from the row above, and "8/8/6" in one cell becomes three sets.</p>
-    <label class="field" id="sheetRow"><span>Sheet</span><select id="mapSheet"></select></label>
-    <div id="mapFields" class="mapFields"></div>
-    <label class="field"><span>Weights in the file are in</span>
-      <select id="mapUnits"><option value="imperial">Pounds (lb)</option><option value="metric">Kilograms (kg)</option></select>
-    </label>
-    <label class="check"><input id="mapReplace" type="checkbox"> Replace what's already in FitMon (otherwise add to it)</label>
-    <div id="mapPreview" class="preview"></div>
-    <div class="row end">
-      <button value="cancel">Cancel</button>
-      <button id="mapGo" value="go" class="primary">Import</button>
+<!-- Match a spreadsheet's columns -->
+<dialog id="mapper" class="sheet">
+  <form method="dialog" class="panel">
+    <div class="grab"></div>
+    <h3>Match your columns<span class="sp"></span><button class="roundbtn" value="cancel" aria-label="Close">✕</button></h3>
+    <div class="scroll">
+      <p class="note" style="margin:0 2px">FitMon guessed which column is which. Blank dates and names carry down from the row above, and "8/8/6" in one cell is three sets.</p>
+      <label class="field" id="sheetRow"><span>Sheet</span><select id="mapSheet"></select></label>
+      <div id="mapFields" class="mapFields"></div>
+      <label class="field"><span>Weights in the file are in</span>
+        <select id="mapUnits"><option value="imperial">Pounds (lb)</option><option value="metric">Kilograms (kg)</option></select></label>
+      <label class="check"><input id="mapReplace" type="checkbox"> Replace what's already in FitMon</label>
+      <div id="mapPreview" class="preview"></div>
     </div>
+    <button class="big mt" id="mapGo" value="go">Import</button>
   </form>
 </dialog>
 
-<!-- Edit a set -->
-<dialog id="editor">
-  <form method="dialog" class="sheet">
-    <h2 id="edTitle">Edit set</h2>
-    <label class="field"><span>Exercise</span><input id="edEx" list="exList"></label>
-    <div class="nums three">
-      <label class="field num"><span>Weight (<i class="unit">lb</i>)</span><input id="edW" type="number" inputmode="decimal" step="any" min="0"></label>
-      <label class="field num"><span>Reps</span><input id="edR" type="number" inputmode="numeric" min="0"></label>
-      <label class="field num"><span>Time</span><input id="edT" inputmode="numeric" placeholder="0:00"></label>
-    </div>
-    <fieldset class="diff"><legend>How did it feel?</legend><div id="edDiff" class="diffPick" role="radiogroup"></div></fieldset>
-    <div class="row end">
-      <button value="delete" class="danger">Delete</button>
-      <span class="grow"></span>
-      <button value="cancel">Cancel</button>
-      <button value="save" class="primary">Save</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Finishing a set -->
-<dialog id="confirm">
-  <form method="dialog" class="sheet">
-    <h2 id="cfTitle">Log it</h2>
-    <fieldset class="diff">
-      <legend>How did it feel? <b id="cfDiffName">Moderate</b></legend>
-      <div id="cfDiff" class="diffPick" role="radiogroup"></div>
-    </fieldset>
-    <div class="nums three">
-      <label class="field num"><span>Weight (<i class="unit">lb</i>)</span><input id="cfW" type="number" inputmode="decimal" step="any" min="0"></label>
-      <label class="field num"><span>Reps</span><input id="cfR" type="number" inputmode="numeric" min="0"></label>
-      <label class="field num"><span>Time</span><input id="cfT" inputmode="numeric" placeholder="0:00" pattern="[0-9]{0,3}(:[0-5]?[0-9])?"></label>
-    </div>
-    <div class="row end">
-      <button value="back">Keep going</button>
-      <button value="save" class="primary">Log It</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="conflict">
-  <form method="dialog" class="sheet">
-    <h2>Two different logs</h2>
-    <p>This phone and your account both changed since they last matched. Which log do you want to keep?</p>
-    <p id="conflictInfo" class="muted small"></p>
-    <div class="row col">
-      <button value="account" class="primary big">Keep the account's log</button>
-      <button value="device" class="big">Keep this phone's log</button>
-    </div>
+<dialog id="conflict" class="sheet">
+  <form method="dialog" class="panel">
+    <div class="grab"></div>
+    <h3>Two different logs</h3>
+    <p class="note">This phone and your account both changed since they last matched. Which log do you want to keep?</p>
+    <p class="note" id="conflictInfo"></p>
+    <button class="big" value="account">Keep the account's log</button>
+    <button class="big ghost mt" value="device">Keep this phone's log</button>
   </form>
 </dialog>
 

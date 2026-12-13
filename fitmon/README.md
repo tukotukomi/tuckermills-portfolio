@@ -16,10 +16,13 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
   exercise while a timer runs; **Log It** asks how it felt (5 colours, dark green very easy to
   dark red very hard / fail) and lets you fix weight, reps and time. Then it's ready for the
   next set. The timer survives a reload or a locked phone. Tap any logged set to edit or delete it.
-- **History**: every day, with each set's difficulty colour and the top set.
+- **Add exercise** opens a picker with the Planet Fitness machines, what you did last gym day
+  first.
+- **History**: every day, with each set's difficulty colour.
 - **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
-- **Buddy**: Betty Lou, Tuko, Catstar, Axolotl Princess, DJ Ribbit or Moonbun, drawn as
-  16x16 sprites from their Farm Hop colours. Every set gives experience; harder sets give more.
+- **Your hopper**: any of the 13 Farm Hop hoppers, as rigged pixel sprites (`js/hoppers.js`, from
+  the first FitMon) that act out each exercise on the lime LCD. Every set gives experience;
+  harder sets give more.
 - Pounds or kilograms (weights are kept in kg, so switching never loses anything).
 - CSV export, JSON backup and restore.
 
@@ -53,7 +56,7 @@ Before sign-in works:
 ## Files
 - `index.html`, `css/style.css`
 - `js/main.js`: screens and saving · `js/data.js`: the save, units, levels
-- `js/sprites.js`: the buddies · `js/import.js`: general spreadsheet import ·
+- `js/hoppers.js`: the hoppers and their exercise moves · `js/sprites.js`: animates them · `js/import.js`: general spreadsheet import ·
   `js/tracker-sheet.js`: the Planet Fitness tracker layout
 - `account/`: Tuko account, Firebase settings, Firestore rules
 - `assets/`: icons · `sw.js`, `manifest.webmanifest`: offline and Home Screen

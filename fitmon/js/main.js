@@ -1,5 +1,5 @@
-import { BUDDIES, buddy, spriteCanvas } from './sprites.js';
-import { DIFF, LB, blank, load, fromV1, save, uid, today, ymd, shown, toKg, unitLabel, step, e1rm, xpOf, level, streak, byDate, exercises, canonical } from './data.js';
+import { BUDDIES, buddy, Hopper, moveFor } from './sprites.js';
+import { DIFF, LB, V1_NAMES, blank, load, fromV1, save, uid, today, ymd, shown, toKg, unitLabel, step, e1rm, xpOf, level, streak, byDate, exercises, canonical } from './data.js';
 import { readFile, guess, convert, FIELDS } from './import.js';
 import { readTrackerSheet } from './tracker-sheet.js';
 import { createAccount } from '../account/tuko-account.js';
@@ -12,19 +12,19 @@ const el = (tag, props = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null) n.append(k);
   return n;
 };
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg>',
+};
 
 let state = load();
 let logDate = today();
-let diff = 3;
-let tab = 'log';
+let view = 'home';
 
 // ---------- saving ----------
-function commit() {
-  save(state);
-  acct?.changed();
-  renderAll();
-}
+function commit() { save(state); acct?.changed(); render(); }
 
 // The account copy is packed small (a Firestore document holds 1 MB, about 40,000 sets this way):
 // exercise names once, then each set as [day, exercise, kg x 100, reps, difficulty, seconds?].
@@ -49,133 +49,31 @@ try {
   acct = createAccount({
     app: 'fitmon', config: FIREBASE,
     read: () => pack(state),
-    write: d => { state = unpack(d); save(state); renderAll(); say('Log loaded from your account'); },
+    write: d => { state = unpack(d); save(state); render(); toast('Log loaded from your account'); },
     fresh: d => !d.s?.length,
   });
   acct.on(s => {
-    const b = $('#syncBtn');
-    b.className = 'plain sync ' + (s.user ? s.status : '');
-    $('#syncLabel').textContent = !s.user ? 'Sign in' : s.status === 'syncing' ? 'Saving…' : s.status === 'error' ? 'Not saved' : s.status === 'conflict' ? 'Choose a log' : 'Saved';
+    $('#syncBtn').className = 'pillbtn ' + (s.user ? s.status : '');
+    $('#syncLabel').textContent = !s.user ? 'Local' : ({ syncing: 'Saving', saved: 'Saved', error: 'Retry', conflict: 'Choose' }[s.status] || 'Saved');
     $('#signIn').hidden = !!s.user;
     $('#signOut').hidden = !s.user;
     $('#acctText').textContent = s.user
       ? `Signed in as ${s.user.email || s.user.name}. Your log is copied to your account a few seconds after each change.`
-      : 'Sign in with Google to keep your log safe and see it on every device. Same account as Farm Hop and the other Fun by Tuko games.';
+      : 'Sign in to keep your log on every device. Same account as Farm Hop and the other Fun by Tuko games. Without it, FitMon saves on this phone.';
     if (s.status === 'conflict' && s.conflict && !$('#conflict').open) {
       const a = unpack(s.conflict.account), dv = unpack(s.conflict.device);
       $('#conflictInfo').textContent = `Account: ${a.sets.length} sets. This phone: ${dv.sets.length} sets.`;
       $('#conflict').showModal();
     }
   });
-} catch (e) { console.warn(e); }
+} catch (e) { console.warn(e); $('#syncBtn').hidden = true; }
 $('#conflict').addEventListener('close', () => { const v = $('#conflict').returnValue; if (v === 'account' || v === 'device') acct.keep(v); });
-$('#syncBtn').onclick = () => { switchTab('me'); $('#signIn').scrollIntoView({ block: 'center', behavior: 'smooth' }); acct?.prepare(); };
-$('#signIn').onclick = () => acct?.signIn().catch(e => say('Sign-in didn’t work: ' + (e.code || e.message)));
+$('#syncBtn').onclick = () => { go('me'); acct?.prepare(); };
+$('#signIn').onclick = () => acct?.signIn().catch(() => toast('Google sign-in didn’t finish'));
 $('#signIn').onpointerenter = () => acct?.prepare();
 $('#signOut').onclick = () => acct?.signOut();
 
-// ---------- the buddy on the LCD ----------
-const bcv = $('#buddy'), bg = bcv.getContext('2d');
-let frame = 0;
-function drawBuddy() {
-  frame++;
-  const blink = frame % 14 === 0, bob = frame % 2 ? 0 : 1;
-  bg.clearRect(0, 0, 128, 128);
-  bg.drawImage(spriteCanvas(state.buddy, 7, blink), 8, 10 + bob * 4);
-}
-setInterval(drawBuddy, 450);
-
-let bubbleT = 0;
-function say(msg) {
-  const b = $('#bubble');
-  b.textContent = msg;
-  b.classList.add('show');
-  clearTimeout(bubbleT);
-  bubbleT = setTimeout(() => b.classList.remove('show'), 3200);
-}
-function hop() { bcv.classList.remove('hop'); void bcv.offsetWidth; bcv.classList.add('hop'); }
-
-function renderDevice() {
-  const b = buddy(state.buddy);
-  document.documentElement.style.setProperty('--lcd', b.bg);
-  $('#buddyName').textContent = b.name;
-  const L = level(xpOf(state.sets));
-  $('#buddyLv').textContent = L.lv;
-  $('#xpFill').style.width = Math.round(100 * L.into / L.need) + '%';
-  const t = state.sets.filter(s => s.date === today());
-  $('#statSets').textContent = t.length;
-  $('#statVol').textContent = big(t.reduce((a, s) => a + s.kg * s.reps, 0));
-  $('#statVolUnit').textContent = unitLabel(state.units) + ' moved';
-  $('#statStreak').textContent = streak(state.sets);
-  const bc = $('#brandSprite').getContext('2d');
-  bc.clearRect(0, 0, 16, 16); bc.drawImage(spriteCanvas(state.buddy, 1), 0, 0);
-  drawBuddy();
-}
-const big = kg => { const v = +shown(kg, state.units); return v >= 10000 ? (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(v)); };
-
-// ---------- log ----------
-function diffButtons(box, get, set) {
-  box.replaceChildren(...DIFF.slice(1).map(d => {
-    const b = el('button', { type: 'button', title: d.name, ariaLabel: d.name }, el('span', { textContent: d.n }));
-    b.setAttribute('role', 'radio');
-    b.style.background = d.col;
-    b.onclick = () => { set(d.n); paint(); };
-    return b;
-  }));
-  const paint = () => [...box.children].forEach((b, i) => b.setAttribute('aria-checked', String(get() === i + 1)));
-  paint();
-  return paint;
-}
-
-function chip(s, onclick) {
-  const c = el(onclick ? 'button' : 'span', { className: 'chip', type: 'button', textContent: label(s) });
-  c.style.setProperty('--d', DIFF[s.diff]?.col || DIFF[3].col);
-  c.title = (DIFF[s.diff]?.name || '') + (s.secs ? ' · ' + clock(s.secs) : '');
-  if (onclick) c.onclick = onclick;
-  return c;
-}
-const timed = s => !s.kg && s.secs && s.reps <= 1;   // cardio: just a time
-const label = s => timed(s) ? clock(s.secs) : (s.kg ? shown(s.kg, state.units) + ' × ' : '') + s.reps;
-
-function previous(ex, before) {   // the last day you did this exercise before `before`
-  const past = state.sets.filter(s => s.ex === ex && s.date < before);
-  if (!past.length) return null;
-  const d = past.reduce((m, s) => s.date > m ? s.date : m, '');
-  return past.filter(s => s.date === d).sort(byDate);
-}
-
-function showLastTime() {
-  const ex = canonical(state.sets, $('#exInput').value), box = $('#lastTime');
-  const prev = ex && previous(ex, logDate);
-  if (!prev) { box.hidden = true; return; }
-  box.hidden = false;
-  box.replaceChildren(el('span', { textContent: 'Last time (' + nice(prev[0].date, true) + '):' }),
-    ...prev.map(s => chip(s, () => fill(s))));
-}
-function fill(s) {
-  $('#wInput').value = s.kg ? shown(s.kg, state.units) : '';
-  $('#rInput').value = s.reps;
-  diff = s.diff;
-}
-$('#exInput').addEventListener('input', () => {
-  renderLog();
-  const ex = canonical(state.sets, $('#exInput').value);
-  const last = [...state.sets].filter(s => s.ex === ex && s.date <= logDate).sort(byDate).pop();
-  if (last && !$('#wInput').value && !$('#rInput').value) fill(last);
-});
-$$('[data-step]').forEach(b => b.onclick = () => {
-  const [k, d] = b.dataset.step.split(':'), inp = k === 'w' ? $('#wInput') : $('#rInput');
-  const v = Math.max(0, (+inp.value || 0) + +d * (k === 'w' ? step(state.units) : 1));
-  inp.value = Math.round(v * 10) / 10;
-});
-
-// ---------- + Add exercise → Start → Log It ----------
-// The set being done right now, kept so a reload or a locked phone doesn't lose the timer.
-const ACTIVE = 'fitmon-active';
-let active = (() => { try { return JSON.parse(localStorage.getItem(ACTIVE)); } catch { return null; } })();
-let logScreen = active ? 'active' : 'home';
-const keepActive = () => { try { active ? localStorage.setItem(ACTIVE, JSON.stringify(active)) : localStorage.removeItem(ACTIVE); } catch { } };
-
+// ---------- little helpers ----------
 function clock(secs) { secs = Math.max(0, Math.round(secs)); return Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'); }
 function unclock(v) {
   v = String(v).trim();
@@ -184,191 +82,341 @@ function unclock(v) {
   if (!m) return null;
   return m[2] == null ? +m[1] : +m[1] * 60 + +m[2];   // "90" is 90 seconds, "1:30" too
 }
-
-function showLog(screen) {
-  logScreen = screen;
-  renderLog();
-  window.scrollTo({ top: 0 });
+const timed = s => !s.kg && s.secs && s.reps <= 1;   // cardio: just a time
+const label = s => timed(s) ? clock(s.secs) : (s.kg ? shown(s.kg, state.units) + unitLabel(state.units) + ' × ' : '') + s.reps;
+const big = kg => Math.round(+shown(kg, state.units)).toLocaleString();
+const colOf = s => DIFF[s.diff]?.col || DIFF[3].col;
+function nice(d, short) {
+  const dt = new Date(d + 'T12:00'), y = new Date(); y.setDate(y.getDate() - 1);
+  if (d === today()) return 'Today';
+  if (d === ymd(y)) return 'Yesterday';
+  const yr = dt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return dt.toLocaleDateString(undefined, short ? { month: 'short', day: 'numeric', year: yr } : { weekday: 'short', month: 'short', day: 'numeric', year: yr });
 }
-$('#addEx').onclick = () => {
-  $('#exInput').value = ''; $('#wInput').value = ''; $('#rInput').value = '';
-  showLog('setup');
-  $('#exInput').focus();
-};
-$('#setupBack').onclick = () => showLog('home');
+function toast(msg, action, fn) {
+  const t = $('#toast');
+  t.querySelector('span').textContent = msg;
+  const b = t.querySelector('button'); b.textContent = action || ''; b.onclick = () => { t.classList.remove('on'); fn?.(); };
+  t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), action ? 5000 : 2200);
+}
+// Pixel faces for the five feelings, on an 8x8 grid (from the first FitMon).
+function feelIcon(d) {
+  const px = [], on = (x, y) => px.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+  if (d === 5) [[1, 2], [3, 2], [2, 3], [1, 4], [3, 4], [4, 2], [6, 2], [5, 3], [4, 4], [6, 4]].forEach(p => on(...p));
+  else if (d === 4) [[1, 2], [2, 3], [1, 4], [6, 2], [5, 3], [6, 4]].forEach(p => on(...p));
+  else [[2, 2], [2, 3], [5, 2], [5, 3]].forEach(p => on(...p));
+  ({ 1: [[1, 5], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5]], 2: [[2, 5], [3, 6], [4, 6], [5, 5]], 3: [[2, 6], [3, 6], [4, 6], [5, 6]], 4: [[2, 6], [3, 5], [4, 6], [5, 5]], 5: [[3, 6], [4, 6], [3, 7], [4, 7]] }[d]).forEach(p => on(...p));
+  return `<svg viewBox="0 0 8 8" fill="#2e2230" shape-rendering="crispEdges">${px.join('')}</svg>`;
+}
+function feelPicker(box, nameEl, get, set) {
+  box.innerHTML = [1, 2, 3, 4, 5].map(d => `<button type="button" data-feel="${d}" style="background:${DIFF[d].col}" aria-label="${DIFF[d].name}">${feelIcon(d)}</button>`).join('');
+  const paint = () => {
+    box.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.feel === get()));
+    nameEl.textContent = get() ? DIFF[get()].name.toUpperCase() : '';
+  };
+  box.onclick = e => { const b = e.target.closest('[data-feel]'); if (b) { set(+b.dataset.feel); paint(); } };
+  paint();
+  return paint;
+}
 
-$('#setForm').onsubmit = e => {
+// ---------- the device ----------
+const hopper = new Hopper($('#spr'), buddy(state.buddy).id);
+let sayT = 0, sayDefault = '', flashing = false;
+function say(msg, ms = 3200) {
+  const s = $('#say');
+  s.textContent = msg.toUpperCase(); s.hidden = false; flashing = true;
+  clearTimeout(sayT);
+  sayT = setTimeout(() => { flashing = false; s.textContent = sayDefault; s.hidden = !sayDefault; }, ms);
+}
+function hop() { const l = $('#device .lcd'); l.classList.remove('hop'); void l.offsetWidth; l.classList.add('hop'); }
+function device({ hudL = '', hudR = '', line = '', tag = '', move = 'idle', diff = 0 }) {
+  $('#hudL').innerHTML = hudL;
+  $('#hudR').innerHTML = hudR;
+  sayDefault = line.toUpperCase();
+  if (!flashing) { $('#say').textContent = sayDefault; $('#say').hidden = !sayDefault; }
+  $('#tag').textContent = tag.toUpperCase(); $('#tag').hidden = !tag;
+  hopper.set(buddy(state.buddy).id, move, diff);
+  const L = level(xpOf(state.sets));
+  $('#capText').textContent = 'LV ' + L.lv;
+  $('#xpFill').style.width = Math.round(100 * L.into / L.need) + '%';
+}
+
+// ---------- the set in progress ----------
+// Kept so a reload or a locked phone doesn't lose the timer.
+const ACTIVE = 'fitmon-active';
+let active = (() => { try { return JSON.parse(localStorage.getItem(ACTIVE)); } catch { return null; } })();
+const keepActive = () => { try { active ? localStorage.setItem(ACTIVE, JSON.stringify(active)) : localStorage.removeItem(ACTIVE); } catch { } };
+if (active) { view = 'active'; logDate = active.date; }
+let draft = null;   // the set being set up: { ex, kg, reps }
+
+// ---------- views ----------
+function go(v) {
+  if (v === 'active' && !active) v = 'home';
+  view = v;
+  render();
+  scrollTo(0, 0);
+}
+$('#back').onclick = () => go(view === 'setup' && active ? 'active' : 'home');
+$('#gear').onclick = () => go('me');
+$('#toHistory').onclick = () => go('history');
+$('#toProgress').onclick = () => go('progress');
+
+function render() {
+  $$('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
+  const top = view === 'home';
+  $('#word').hidden = !top; $('#back').hidden = top;
+  $('#backLabel').textContent = view === 'active' ? 'Today' : 'Home';
+  $('#device').hidden = !['home', 'setup', 'active'].includes(view);
+  $('#gear').hidden = view === 'me';
+  $$('.unit').forEach(u => u.textContent = unitLabel(state.units));
+  $('#exList').replaceChildren(...exercises(state.sets).map(x => el('option', { value: x })));
+  ({ home: renderHome, setup: renderSetup, active: renderActive, history: renderHistory, progress: renderProgress, me: renderMe }[view])();
+  renderDock();
+  updateWake();
+}
+
+function renderDock() {
+  const b = $('#dockBtn');
+  $('#dock').hidden = !(view === 'setup' || view === 'active');
+  if (view === 'setup') { b.innerHTML = ICON.play + ' Start'; b.className = 'big'; }
+  if (view === 'active') { b.innerHTML = ICON.check + ' Log It'; b.className = 'big pink'; }
+}
+$('#dockBtn').onclick = () => view === 'setup' ? start() : view === 'active' ? openConfirm() : null;
+
+// ---------- home: the day ----------
+const open = new Set();   // exercises expanded in the day list
+function renderHome() {
+  const sets = state.sets.filter(s => s.date === logDate).sort(byDate);
+  const isToday = logDate === today(), st = streak(state.sets);
+  const name = buddy(state.buddy).name;
+  let line = sets.length ? (isToday ? 'Nice work today!' : '') : isToday ? `${name} is ready to lift!` : 'Nothing logged this day.';
+  if (active) line = `Mid-set: ${active.ex}! Jump back in.`;
+  device({
+    hudL: `${isToday ? 'TODAY' : nice(logDate, true).toUpperCase()}<b>${sets.length}</b>`,
+    hudR: `STREAK<b>${st}</b>`, line, move: active ? moveFor(active.ex) : sets.length && isToday ? 'cheer' : 'idle',
+  });
+  $('#logDate').value = logDate;
+  $('#logDate').max = today();
+  $('#dayLabel').textContent = nice(logDate).toUpperCase();
+  $('#dayTitle').textContent = isToday ? 'Today' : nice(logDate, true);
+  $('#dayNext').disabled = isToday;
+  const add = $('#addEx');
+  if (active) { add.innerHTML = ICON.play + ' Back to your set'; add.className = 'big pink mt'; }
+  else { add.innerHTML = ICON.plus + ' Add exercise'; add.className = 'big mt'; }
+
+  $('#importCard').innerHTML = !state.sets.length ? `<div class="card mt"><div style="font-size:17px;font-weight:600">Bring in your Planet Fitness sheet?</div>
+    <div style="color:var(--muted);font-size:14px">Pick your old tracker (.xlsx) and every gym day comes in, so last time's weights are filled in for you. It's read on this phone only.</div>
+    <button class="big ghost" data-import>Choose spreadsheet</button></div>` : '';
+
+  const groups = new Map();
+  for (const s of sets) (groups.get(s.ex) || groups.set(s.ex, []).get(s.ex)).push(s);
+  const box = $('#dayList');
+  if (!groups.size) { box.innerHTML = `<div class="empty">${isToday ? 'Nothing yet. Tap Add exercise at a machine.' : 'Nothing logged on this day.'}</div>`; return; }
+  box.replaceChildren(...[...groups].reverse().flatMap(([ex, list]) => {
+    const vol = list.reduce((a, s) => a + s.kg * s.reps, 0), secs = list.reduce((a, s) => a + (s.secs || 0), 0);
+    const topSet = list.reduce((m, s) => s.kg > m.kg ? s : m, list[0]);
+    const row = el('button', { className: 'row' + (open.has(ex) ? ' open' : ''), type: 'button' });
+    row.innerHTML = `<span class="sw" style="background:${colOf(list[list.length - 1])}"></span>
+      <div class="main"><div class="t">${esc(ex)}</div>
+        <div class="s">${list.length} ${list.length === 1 ? 'set' : 'sets'}${vol ? ' · ' + big(vol) + ' ' + unitLabel(state.units) : ''}${secs ? ' · ' + clock(secs) : ''}</div>
+        <div class="sets">${list.map(s => `<i style="background:${colOf(s)}"></i>`).join('')}</div></div>
+      <div class="v">${esc(topSet.kg ? label(topSet) : list.every(timed) ? clock(secs) : list.map(s => s.reps).join(' '))}</div>`;
+    row.onclick = () => { open.has(ex) ? open.delete(ex) : open.add(ex); renderHome(); };
+    const hist = el('div', { className: 'hist' }, list.map((s, i) => {
+      const b = el('button', { type: 'button' });
+      b.innerHTML = `<i style="background:${colOf(s)}"></i><span>Set ${i + 1}${s.secs && !timed(s) ? ` · ${clock(s.secs)}` : ''}</span><b>${esc(label(s))}</b>`;
+      b.onclick = () => edit(s);
+      return b;
+    }), Object.assign(el('button', { type: 'button', className: 'again', textContent: '+ Another set' }), { onclick: () => active ? go('active') : setup(ex) }));
+    return [row, hist];
+  }));
+}
+function moveDay(n) { const d = new Date(logDate + 'T12:00'); d.setDate(d.getDate() + n); if (ymd(d) <= today()) { logDate = ymd(d); render(); } }
+$('#dayPrev').onclick = () => moveDay(-1);
+$('#dayNext').onclick = () => moveDay(1);
+$('#logDate').onchange = e => { if (e.target.value) { logDate = e.target.value > today() ? today() : e.target.value; render(); } };
+$('#addEx').onclick = () => active ? go('active') : openPicker();
+document.addEventListener('click', e => { if (e.target.closest('[data-import]')) $('#importFile').click(); });
+
+// ---------- Add exercise: the picker ----------
+function lastOf(ex) {
+  const xs = state.sets.filter(s => s.ex === ex).sort(byDate);
+  return xs[xs.length - 1] || null;
+}
+function openPicker() {
+  $('#q').value = '';
+  fillPicker();
+  $('#picker').showModal();
+}
+function fillPicker() {
+  const q = $('#q').value.trim(), ql = q.toLowerCase();
+  const used = {}; for (const s of state.sets) if (!used[s.ex] || s.date > used[s.ex]) used[s.ex] = s.date;
+  const doneToday = new Set(state.sets.filter(s => s.date === logDate).map(s => s.ex));
+  // Up next: what you did on your last gym day before this one, not done yet today.
+  const prevDay = state.sets.filter(s => s.date < logDate).reduce((m, s) => s.date > m ? s.date : m, '');
+  const upNext = prevDay ? [...new Set(state.sets.filter(s => s.date === prevDay).sort(byDate).map(s => s.ex))].filter(x => !doneToday.has(x)) : [];
+  const known = new Map();
+  for (const n of [...V1_NAMES, ...exercises(state.sets)]) known.set(n.toLowerCase(), canonical(state.sets, n));
+  const all = [...known.values()].filter(n => !upNext.includes(n))
+    .sort((a, b) => (used[b] || '').localeCompare(used[a] || '') || a.localeCompare(b));
+  const match = n => !ql || n.toLowerCase().includes(ql);
+  const row = n => {
+    const p = lastOf(n);
+    return `<button class="row pickrow" type="button" data-pick="${esc(n)}">${p ? `<span class="sw" style="background:${colOf(p)}"></span>` : ''}
+      <div class="main"><div class="t">${esc(n)}</div></div><div class="v">${p ? esc(label(p)) : ''}</div></button>`;
+  };
+  let html = '';
+  if (q && !known.has(ql)) html += `<button class="row new" type="button" data-pick="${esc(q.replace(/\s+/g, ' '))}"><div class="main"><div class="t">+ Add “${esc(q)}”</div><div class="s">A new exercise</div></div></button>`;
+  const un = upNext.filter(match), al = all.filter(match);
+  if (un.length) html += `<div class="sec">Up next · like last time</div>` + un.map(row).join('');
+  if (al.length) html += (un.length ? `<div class="sec">Everything</div>` : '') + al.map(row).join('');
+  $('#pickList').innerHTML = html || '<div class="empty">No match.</div>';
+}
+$('#q').oninput = fillPicker;
+$('#q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pickList [data-pick]')?.click(); } };
+$('#pickList').onclick = e => {
+  const b = e.target.closest('[data-pick]');
+  if (!b) return;
   e.preventDefault();
-  const ex = canonical(state.sets, $('#exInput').value);
-  const reps = Math.round(+$('#rInput').value);
-  if (!ex || !(reps > 0)) return;
-  const last = [...state.sets].filter(s => s.ex === ex).sort(byDate).pop();
-  active = { ex, kg: toKg(+$('#wInput').value || 0, state.units), reps, date: logDate, start: Date.now(), diff: last?.diff || 3 };
-  keepActive();
-  showLog('active');
-  say(`Go! ${ex}`);
+  $('#picker').close();
+  setup(canonical(state.sets, b.dataset.pick));
 };
 
+// ---------- set up ----------
+function setup(ex) {
+  const last = lastOf(ex);
+  draft = { ex, kg: last ? last.kg : 0, reps: last ? last.reps : 12 };
+  go('setup');
+}
+function previousDay(ex, before) {   // the last day you did this before `before`, all its sets
+  const past = state.sets.filter(s => s.ex === ex && s.date < before);
+  if (!past.length) return null;
+  const d = past.reduce((m, s) => s.date > m ? s.date : m, '');
+  return past.filter(s => s.date === d).sort(byDate);
+}
+function renderSetup() {
+  if (!draft) { view = 'home'; return renderHome(); }
+  const prev = previousDay(draft.ex, logDate), last = lastOf(draft.ex);
+  device({ hudL: `<span style="font-size:13px">${esc(draft.ex.toUpperCase())}</span>`, hudR: last ? '' : 'NEW!', move: moveFor(draft.ex), diff: last?.diff || 0 });
+  $('#wInput').value = draft.kg ? shown(draft.kg, state.units) : '0';
+  $('#rInput').value = draft.reps;
+  const box = $('#lastTime');
+  if (prev) {
+    box.replaceChildren(el('span', { textContent: `Last time · ${nice(prev[0].date, true)}` }), ...prev.map(s => {
+      const b = el('button', { type: 'button' }); b.innerHTML = `<i style="background:${colOf(s)}"></i>${esc(label(s))}`;
+      b.onclick = () => { draft.kg = s.kg; draft.reps = s.reps; renderSetup(); };
+      return b;
+    }));
+  } else box.textContent = 'First time logging this one';
+  const done = state.sets.filter(s => s.date === logDate && s.ex === draft.ex).sort(byDate);
+  $('#exTodayHead').hidden = !done.length;
+  $('#exTodayHead').textContent = logDate === today() ? 'Done today' : 'Done on ' + nice(logDate, true);
+  $('#exToday').replaceChildren(...done.map((s, i) => {
+    const b = el('button', { className: 'row', type: 'button' });
+    b.innerHTML = `<span class="sw" style="background:${colOf(s)}"></span><div class="main"><div class="t">Set ${i + 1}</div><div class="s">${DIFF[s.diff].name}${s.secs ? ' · ' + clock(s.secs) : ''}</div></div><div class="v">${esc(label(s))}</div>`;
+    b.onclick = () => edit(s);
+    return b;
+  }));
+}
+function bump(k, dir) {
+  if (!draft) return;
+  if (k === 'w') draft.kg = Math.max(0, toKg(Math.round((+shown(draft.kg, state.units) + dir * step(state.units)) * 2) / 2, state.units));
+  else draft.reps = Math.max(0, draft.reps + dir);
+  $('#wInput').value = draft.kg ? shown(draft.kg, state.units) : '0';
+  $('#rInput').value = draft.reps;
+  navigator.vibrate?.(8);
+}
+// steppers: tap to step, hold to keep going
+let hold = null;
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('[data-step]'); if (!b) return;
+  e.preventDefault();
+  const k = b.dataset.step, d = +b.dataset.dir; bump(k, d);
+  let n = 0; hold = setTimeout(function rep() { bump(k, d); n++; hold = setTimeout(rep, n > 6 ? 70 : 140); }, 420);
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, () => { clearTimeout(hold); hold = null; });
+for (const id of ['#wInput', '#rInput']) {
+  $(id).addEventListener('focus', e => e.target.select());
+  $(id).addEventListener('change', e => {
+    const v = parseFloat(e.target.value.replace(',', '.'));
+    if (!isNaN(v) && draft) { if (id === '#wInput') draft.kg = Math.max(0, toKg(v, state.units)); else draft.reps = Math.max(0, Math.round(v)); }
+    renderSetup();
+  });
+}
+
+// ---------- Start → doing it → Log It ----------
+function start() {
+  document.activeElement?.blur?.();
+  if (!draft || !(draft.reps > 0)) { say('Reps need to be more than 0'); return; }
+  const last = lastOf(draft.ex);
+  active = { ex: draft.ex, kg: draft.kg, reps: draft.reps, date: logDate, start: Date.now(), diff: last?.diff || 3 };
+  keepActive();
+  go('active');
+  say(`Go! ${draft.ex}`, 1800);
+}
+let clockT = 0;
+function renderActive() {
+  const n = state.sets.filter(s => s.date === active.date && s.ex === active.ex).length + 1;
+  device({ hudL: `TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, tag: active.ex, move: moveFor(active.ex), diff: 0 });
+  $('#actTarget').textContent = (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' REPS';
+  tick();
+}
+function tick() {
+  clearTimeout(clockT);
+  const c = document.getElementById('clock');
+  if (!c || view !== 'active' || !active) return;
+  c.textContent = clock((Date.now() - active.start) / 1000);
+  clockT = setTimeout(tick, 1000 - (Date.now() - active.start) % 1000);
+}
 $('#cancelSet').onclick = () => {
   if (!confirm('Cancel this set? Nothing gets logged.')) return;
+  draft = { ex: active.ex, kg: active.kg, reps: active.reps };
   active = null; keepActive();
-  showLog('setup');
+  go('setup');
 };
 
-// Log It: how did it feel, and a last chance to fix weight, reps and time.
 let cfDiff = 3;
-const paintCf = diffButtons($('#cfDiff'), () => cfDiff, n => { cfDiff = n; $('#cfDiffName').textContent = DIFF[n].name; });
-$('#logIt').onclick = () => {
+const paintCf = feelPicker($('#cfDiff'), $('#cfDiffName'), () => cfDiff, n => { cfDiff = n; });
+function openConfirm() {
   if (!active) return;
   active.secs = Math.round((Date.now() - active.start) / 1000);
   $('#cfTitle').textContent = active.ex;
-  $('#cfW').value = active.kg ? shown(active.kg, state.units) : '';
+  $('#cfW').value = active.kg ? shown(active.kg, state.units) : '0';
   $('#cfR').value = active.reps;
   $('#cfT').value = clock(active.secs);
-  cfDiff = active.diff || 3; $('#cfDiffName').textContent = DIFF[cfDiff].name; paintCf();
+  cfDiff = active.diff || 3; paintCf();
   $('#confirm').showModal();
-};
+}
 $('#confirm').addEventListener('close', () => {
   if ($('#confirm').returnValue !== 'save' || !active) return;
   const reps = Math.round(+$('#cfR').value), secs = unclock($('#cfT').value);
-  if (!(reps > 0) || secs == null) { say(!(reps > 0) ? 'Reps need to be more than 0' : 'Time looks like 1:30'); return; }
-  const ex = active.ex, kg = toKg(+$('#cfW').value || 0, state.units);
+  if (!(reps > 0) || secs == null) { toast(!(reps > 0) ? 'Reps need to be more than 0' : 'Time looks like 1:30'); return; }
+  const ex = active.ex, kg = toKg(+$('#cfW').value.replace(',', '.') || 0, state.units);
   const before = level(xpOf(state.sets)).lv;
   const bestBefore = Math.max(0, ...state.sets.filter(s => s.ex === ex).map(s => e1rm(s.kg, s.reps)));
   const set = { id: uid(), date: active.date, ex, kg, reps, diff: cfDiff, t: Date.now(), ...(secs ? { secs } : {}) };
   state.sets.push(set);
   active = null; keepActive();
   logDate = set.date;
-  // Ready for the next set of the same exercise.
-  $('#exInput').value = ex; $('#wInput').value = kg ? shown(kg, state.units) : ''; $('#rInput').value = reps;
-  logScreen = 'setup';
+  draft = { ex, kg, reps };   // ready for the next set
+  view = 'setup';
   commit();
   hop();
+  toast(`Logged ${ex}`, 'Undo', () => { state.sets = state.sets.filter(x => x.id !== set.id); commit(); });
   const after = level(xpOf(state.sets)).lv;
-  if (after > before) say(`Level up! ${buddy(state.buddy).name} is Lv ${after}`);
-  else if (kg && bestBefore && e1rm(kg, reps) > bestBefore) say(`New best ${ex}: ${label(set)}!`);
-  else say(cfDiff <= 2 ? 'Smooth. Add a little weight next time?' : cfDiff === 5 ? 'Gave it everything. Rest up!' : 'Nice set!');
+  if (after > before) say(`Level up! ${buddy(state.buddy).name} is LV ${after}`);
+  else if (kg && bestBefore && e1rm(kg, reps) > bestBefore) say(`New best: ${label(set)}!`);
+  else say(cfDiff <= 2 ? 'Smooth! More weight next time?' : cfDiff === 5 ? 'Gave it everything. Rest up!' : 'Nice set!');
 });
 
-// ---------- the exercise, animated ----------
-// The buddy does a rough version of the lift, one rep about every 1.8 seconds.
-function motion(ex) {
-  const n = ex.toLowerCase();
-  if (/squat|lunge|leg press|split/.test(n)) return 'squat';
-  if (/dead|rdl|clean|swing|row(?!ing)/.test(n) && !/upright/.test(n)) return /row/.test(n) ? 'row' : 'dead';
-  if (/pull|chin|lat|hang/.test(n)) return 'pull';
-  if (/curl|raise|fly|extension|tricep|bicep|shrug/.test(n)) return 'curl';
-  if (/run|jog|walk|bike|cycl|row(ing)?\b|jump|burpee|cardio|plank|sit|crunch|push.?up|dip/.test(n)) return 'hop';
-  return 'press';
-}
-const stage = $('#stage'), sg = stage.getContext('2d');
-sg.imageSmoothingEnabled = false;
-function bar(cx, y, w = 136) {
-  sg.fillStyle = '#7d8296'; sg.fillRect(cx - w / 2, y - 2, w, 4);          // the bar
-  for (const s of [-1, 1]) {
-    const x = cx + s * (w / 2 - 12);
-    sg.fillStyle = '#2e2230'; sg.fillRect(x - 6, y - 15, 12, 30);           // plates
-    sg.fillStyle = '#3e6fd8'; sg.fillRect(x - 6 + (s > 0 ? 12 : -6), y - 10, 6, 20);
-    sg.fillStyle = '#ffd678'; sg.fillRect(x - s * 9 - 2, y - 4, 4, 8);      // collars
-  }
-}
-function dumbbell(x, y) {
-  sg.fillStyle = '#7d8296'; sg.fillRect(x - 9, y - 2, 18, 4);
-  sg.fillStyle = '#2e2230'; sg.fillRect(x - 12, y - 7, 6, 14); sg.fillRect(x + 6, y - 7, 6, 14);
-}
-let raf = 0;
-function animate(now) {
-  raf = 0;
-  if (tab !== 'log' || logScreen !== 'active' || !active) return;
-  const S = 6, W = 192, H = 160, ground = 146, cx = W / 2;
-  const ph = ((now % 1800) / 1800), e = (1 - Math.cos(ph * Math.PI * 2)) / 2;   // 0 → 1 → 0 each rep
-  const snap = v => Math.round(v / 3) * 3;                                    // move in chunky pixel steps
-  const spr = spriteCanvas(state.buddy, S, Math.floor(now / 450) % 14 === 0), sx = cx - 48;
-  let top = ground - 96;
-  sg.clearRect(0, 0, W, H);
-  sg.fillStyle = 'rgba(46,34,48,.18)'; sg.fillRect(20, ground, W - 40, 4);  // the floor
-  const m = motion(active.ex);
-  if (m === 'squat') {
-    const d = snap(e * 24);                                                   // down 24px, legs fold
-    sg.drawImage(spr, 0, 0, 96, 60, sx, top + d, 96, 60);
-    sg.drawImage(spr, 0, 60, 96, 36, sx, top + 60 + d, 96, 36 - d);
-    bar(cx, top + 54 + d);
-  } else if (m === 'dead' || m === 'row') {
-    sg.drawImage(spr, sx, top);
-    bar(cx, m === 'dead' ? snap(ground - 15 - e * 50) : snap(top + 84 - e * 24));
-  } else if (m === 'pull') {
-    const u = snap(e * 30);
-    bar(cx, 26, 150);
-    sg.drawImage(spr, sx, top - u + 8);
-  } else if (m === 'curl') {
-    sg.drawImage(spr, sx, top);
-    const y = snap(top + 76 - e * 26);
-    dumbbell(sx + 8, y); dumbbell(sx + 88, y);
-  } else if (m === 'hop') {
-    sg.drawImage(spr, sx, top - snap(Math.sin(ph * Math.PI * 2 * 2) ** 2 * 18));
-  } else {                                                                     // press: from the chest to overhead
-    sg.drawImage(spr, sx, top);
-    bar(cx, snap(top + 56 - e * 70));
-  }
-  $('#timer').textContent = clock((Date.now() - active.start) / 1000);
-  raf = requestAnimationFrame(animate);
-}
-
-function renderLog() {
-  if (logScreen === 'active' && !active) logScreen = 'setup';
-  $('#logHome').hidden = logScreen !== 'home';
-  $('#setForm').hidden = logScreen !== 'setup';
-  $('#active').hidden = logScreen !== 'active';
-  $('#logDate').value = logDate;
-  $('#setupDay').textContent = nice(logDate);
-  if (logScreen === 'active') {
-    $('#actEx').textContent = active.ex;
-    $('#actTarget').textContent = (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' reps';
-    if (!raf) raf = requestAnimationFrame(animate);
-  }
-  const ex = canonical(state.sets, $('#exInput').value);
-  const done = state.sets.filter(s => s.date === logDate && s.ex === ex).sort(byDate);
-  $('#exToday').replaceChildren(...(logScreen === 'setup' && done.length ? [el('div', { className: 'chips' }, el('span', { className: 'muted small', textContent: (logDate === today() ? 'Today' : nice(logDate, true)) + ':' }), done.map(s => chip(s, () => edit(s))))] : []));
-  $('#dayToday').hidden = logDate === today();
-  $('#exList').replaceChildren(...exercises(state.sets).map(x => el('option', { value: x })));
-  $$('.unit').forEach(u => u.textContent = unitLabel(state.units));
-  showLastTime();
-  const sets = state.sets.filter(s => s.date === logDate).sort(byDate), box = $('#dayList');
-  if (!sets.length) {
-    const cv = el('canvas', { width: 64, height: 64 });
-    cv.getContext('2d').drawImage(spriteCanvas(state.buddy, 4), 0, 0);
-    box.replaceChildren(el('div', { className: 'empty' }, cv, el('p', { textContent: logDate === today() ? 'Nothing logged yet today.' : 'Nothing logged on ' + nice(logDate) + '.' })));
-    return;
-  }
-  const groups = new Map();
-  for (const s of sets) (groups.get(s.ex) || groups.set(s.ex, []).get(s.ex)).push(s);
-  box.replaceChildren(el('div', { className: 'day' }, [...groups].map(([ex, list]) =>
-    el('div', { className: 'exBlock' },
-      el('div', { className: 'exHead' }, el('b', { textContent: ex }),
-        el('span', { textContent: list.length + (list.length === 1 ? ' set' : ' sets') + (list.some(s => s.kg) ? ' · ' + big(list.reduce((a, s) => a + s.kg * s.reps, 0)) + ' ' + unitLabel(state.units) : '') + (list.some(s => s.secs) ? ' · ' + clock(list.reduce((a, s) => a + (s.secs || 0), 0)) : '') })),
-      el('div', { className: 'chips' }, list.map(s => chip(s, () => edit(s))),
-        Object.assign(el('button', { type: 'button', className: 'chip addSet', textContent: '+ set' }), { onclick: () => {
-          const last = list[list.length - 1];
-          $('#exInput').value = ex; $('#wInput').value = last.kg ? shown(last.kg, state.units) : ''; $('#rInput').value = last.reps;
-          showLog('setup');
-        } })),
-    ))));
-}
-
-function moveDay(n) { const d = new Date(logDate + 'T12:00'); d.setDate(d.getDate() + n); logDate = ymd(d); renderLog(); }
-$('#dayPrev').onclick = () => moveDay(-1);
-$('#dayNext').onclick = () => moveDay(1);
-$('#dayToday').onclick = () => { logDate = today(); renderLog(); };
-$('#logDate').onchange = e => { if (e.target.value) { logDate = e.target.value; renderLog(); } };
-
-// ---------- edit a set ----------
+// ---------- edit a logged set ----------
 let editing = null, edDiff = 3;
-const paintEd = diffButtons($('#edDiff'), () => edDiff, n => { edDiff = n; });
+const paintEd = feelPicker($('#edDiff'), $('#edDiffName'), () => edDiff, n => { edDiff = n; });
 function edit(s) {
   editing = s;
-  $('#edTitle').textContent = nice(s.date);
+  $('#edTitle').textContent = nice(s.date, true);
   $('#edEx').value = s.ex;
-  $('#edW').value = s.kg ? shown(s.kg, state.units) : '';
+  $('#edW').value = s.kg ? shown(s.kg, state.units) : '0';
   $('#edR').value = s.reps;
   $('#edT').value = s.secs ? clock(s.secs) : '';
   edDiff = s.diff; paintEd();
@@ -378,12 +426,14 @@ $('#editor').addEventListener('close', () => {
   const v = $('#editor').returnValue, s = editing;
   editing = null;
   if (!s) return;
-  if (v === 'delete') { state.sets = state.sets.filter(x => x.id !== s.id); commit(); say('Set deleted'); }
+  if (v === 'delete') {
+    state.sets = state.sets.filter(x => x.id !== s.id); commit();
+    toast('Set deleted', 'Undo', () => { state.sets.push(s); commit(); });
+  }
   if (v === 'save') {
-    const ex = canonical(state.sets.filter(x => x !== s), $('#edEx').value), reps = Math.round(+$('#edR').value);
+    const ex = canonical(state.sets.filter(x => x !== s), $('#edEx').value), reps = Math.round(+$('#edR').value), secs = unclock($('#edT').value);
     if (!ex || !(reps > 0)) return;
-    const secs = unclock($('#edT').value);
-    Object.assign(s, { ex, reps, kg: toKg(+$('#edW').value || 0, state.units), diff: edDiff });
+    Object.assign(s, { ex, reps, kg: toKg(+$('#edW').value.replace(',', '.') || 0, state.units), diff: edDiff });
     if (secs) s.secs = secs; else if (secs === 0) delete s.secs;
     commit();
   }
@@ -394,79 +444,87 @@ let historyShown = 30;
 function renderHistory() {
   const days = new Map();
   for (const s of [...state.sets].sort(byDate).reverse()) (days.get(s.date) || days.set(s.date, []).get(s.date)).push(s);
+  $('#histCount').textContent = days.size || '';
   const box = $('#historyList');
-  if (!days.size) { box.replaceChildren(el('p', { className: 'empty', textContent: 'Your workouts will show up here.' })); return; }
-  const list = [...days].slice(0, historyShown).map(([d, sets]) => {
-    const byEx = new Map();
-    for (const s of sets.sort(byDate)) (byEx.get(s.ex) || byEx.set(s.ex, []).get(s.ex)).push(s);
-    const b = el('button', { className: 'hDay', type: 'button' },
-      el('div', { className: 'hTop' }, el('b', { textContent: nice(d) }), el('span', { textContent: sets.length + ' sets · ' + big(sets.reduce((a, s) => a + s.kg * s.reps, 0)) + ' ' + unitLabel(state.units) })),
-      [...byEx].map(([ex, xs]) => {
-        const top = xs.reduce((m, s) => s.kg > m.kg ? s : m, xs[0]);
-        return el('div', { className: 'hEx' }, el('span', { className: 'name', textContent: ex }),
-          el('span', { className: 'dots' }, xs.map(s => { const i = el('i'); i.style.setProperty('--d', DIFF[s.diff].col); return i; })),
-          el('span', { className: 'muted', textContent: top.kg ? 'top ' + label(top) : xs.every(timed) ? xs.map(label).join(', ') : xs.map(s => s.reps).join(', ') + ' reps' }));
-      }));
-    b.onclick = () => { logDate = d; if (!active) logScreen = 'home'; switchTab('log'); };
+  if (!days.size) { box.innerHTML = '<div class="empty">Your gym days will show up here.</div>'; return; }
+  const rows = [...days].slice(0, historyShown).map(([d, sets]) => {
+    const b = el('button', { className: 'row', type: 'button' });
+    const exs = new Set(sets.map(s => s.ex));
+    b.innerHTML = `<div class="main"><div class="t">${esc(nice(d))}</div><div class="s">${esc([...exs].slice(0, 3).join(' · '))}${exs.size > 3 ? ' …' : ''}</div>
+      <div class="pips">${sets.sort(byDate).map(s => `<i style="background:${colOf(s)}"></i>`).join('')}</div></div><div class="v">${exs.size} EX</div>`;
+    b.onclick = () => { logDate = d; go('home'); };
     return b;
   });
   if (days.size > historyShown) {
-    const more = el('button', { className: 'more', type: 'button', textContent: 'Show more' });
+    const more = el('button', { className: 'big ghost', type: 'button', textContent: `Show more (${days.size - historyShown})` });
     more.onclick = () => { historyShown += 30; renderHistory(); };
-    list.push(more);
+    rows.push(more);
   }
-  box.replaceChildren(...list);
+  box.replaceChildren(...rows);
 }
 
 // ---------- progress ----------
 function renderProgress() {
-  const box = $('#progressList');
-  const names = exercises(state.sets);
-  if (!names.length) { box.replaceChildren(el('p', { className: 'empty', textContent: 'Log a few sets and your progress shows up here.' })); return; }
+  const box = $('#progressList'), names = exercises(state.sets);
+  if (!names.length) { box.innerHTML = '<div class="empty">Log a few sets and your progress shows up here.</div>'; return; }
   const rows = names.map(ex => {
     const xs = state.sets.filter(s => s.ex === ex);
-    const last = xs.reduce((m, s) => s.date > m ? s.date : m, '');
+    const lastD = xs.reduce((m, s) => s.date > m ? s.date : m, '');
     const best = xs.reduce((m, s) => e1rm(s.kg, s.reps) > e1rm(m.kg, m.reps) ? s : m, xs[0]);
     const days = new Map();
-    for (const s of xs) days.set(s.date, Math.max(days.get(s.date) || 0, timed(s) ? s.secs : s.kg || s.reps));
-    return { ex, xs, last, best, series: [...days].sort((a, b) => a[0] < b[0] ? -1 : 1).slice(-24).map(d => d[1]) };
-  }).sort((a, b) => a.last < b.last ? 1 : -1);
-  box.replaceChildren(...rows.map(r => {
-    const cv = el('canvas', { width: 220, height: 80 });
-    spark(cv, r.series);
-    const u = unitLabel(state.units);
-    return el('div', { className: 'prog' }, el('b', { textContent: r.ex }),
-      el('div', { className: 'meta', textContent: r.best.kg
-        ? `Best ${label(r.best)} · est. 1RM ${shown(e1rm(r.best.kg, r.best.reps), state.units)} ${u} · ${r.xs.length} ${r.xs.length === 1 ? 'set' : 'sets'}`
-        : r.xs.every(timed) ? `Longest ${clock(Math.max(...r.xs.map(x => x.secs)))} · ${r.xs.length} ${r.xs.length === 1 ? 'time' : 'times'}`
-        : `Best ${r.best.reps} reps · ${r.xs.length} ${r.xs.length === 1 ? 'set' : 'sets'}` }), cv);
+    for (const s of xs) { const v = timed(s) ? s.secs : s.kg || s.reps; const p = days.get(s.date); if (!p || v > p.v) days.set(s.date, { v, s }); }
+    const series = [...days].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    return { ex, xs, lastD, best, series };
+  }).sort((a, b) => a.lastD < b.lastD ? 1 : -1);
+  const u = unitLabel(state.units);
+  box.replaceChildren(...rows.flatMap(r => {
+    const b = el('button', { className: 'row prog', type: 'button' });
+    const meta = r.best.kg ? `Best ${label(r.best)} · 1RM ~${Math.round(+shown(e1rm(r.best.kg, r.best.reps), state.units))}${u}`
+      : r.xs.every(timed) ? `Longest ${clock(Math.max(...r.xs.map(x => x.secs)))}` : `Best ${r.best.reps} reps`;
+    b.innerHTML = `<span class="sw" style="background:${colOf(r.xs[r.xs.length - 1])}"></span><div class="main"><div class="t">${esc(r.ex)}</div><div class="s">${esc(meta)}</div></div>`;
+    const cv = el('canvas', { className: 'spark' });
+    spark(cv, r.series.slice(-24).map(d => d[1].v));
+    b.append(cv);
+    b.onclick = () => b.classList.toggle('open');
+    const hist = el('div', { className: 'hist' }, r.series.slice(-8).reverse().map(([d, { s }]) => {
+      const h = el('button', { type: 'button' });
+      h.innerHTML = `<i style="background:${colOf(s)}"></i><span>${esc(nice(d, true))}</span><b>${esc(label(s))}</b>`;
+      h.onclick = () => { logDate = d; go('home'); };
+      return h;
+    }));
+    return [b, hist];
   }));
 }
-function spark(cv, ys) {
-  const g = cv.getContext('2d'), W = cv.width, H = cv.height, p = 8;
-  if (ys.length < 2) { g.fillStyle = '#9aa0d0'; g.font = '22px system-ui'; g.fillText(ys.length ? 'one day so far' : '', 6, H / 2 + 8); return; }
-  const lo = Math.min(...ys), hi = Math.max(...ys), sx = i => p + i * (W - 2 * p) / (ys.length - 1), sy = v => H - p - (hi === lo ? .5 : (v - lo) / (hi - lo)) * (H - 2 * p);
-  g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = '#6c7cff';
-  g.beginPath(); ys.forEach((v, i) => i ? g.lineTo(sx(i), sy(v)) : g.moveTo(sx(i), sy(v))); g.stroke();
-  g.fillStyle = '#ffd678'; g.beginPath(); g.arc(sx(ys.length - 1), sy(ys[ys.length - 1]), 6, 0, 7); g.fill();
+function spark(cv, ys) {   // chunky lime pixels, like the LCD
+  const W = 48, H = 18; cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#e6ff9a';
+  if (ys.length < 2) { g.fillRect(W - 4, H / 2 - 1, 3, 3); return; }
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  const pt = i => [Math.round(1 + i * (W - 3) / (ys.length - 1)), Math.round(H - 2 - (hi === lo ? .5 : (ys[i] - lo) / (hi - lo)) * (H - 4))];
+  for (let i = 1; i < ys.length; i++) {
+    const [x0, y0] = pt(i - 1), [x1, y1] = pt(i), n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let k = 0; k <= n; k++) g.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), 1, 1);
+  }
+  const [x, y] = pt(ys.length - 1); g.fillStyle = '#ff7fb8'; g.fillRect(x - 1, y - 1, 3, 3);
 }
 
-// ---------- buddy & settings ----------
+// ---------- settings ----------
 function renderMe() {
+  const mount = [];
   $('#buddyPick').replaceChildren(...BUDDIES.map(b => {
-    const cv = el('canvas', { width: 64, height: 64 });
-    cv.style.background = b.bg;
-    cv.getContext('2d').drawImage(spriteCanvas(b.id, 4), 0, 0);
-    const btn = el('button', { type: 'button' }, cv, el('span', { textContent: b.name }));
-    btn.setAttribute('role', 'radio');
-    btn.setAttribute('aria-checked', String(state.buddy === b.id));
-    btn.onclick = () => { state.buddy = b.id; commit(); hop(); say(`Hi! I'm ${b.name}. Let's train!`); };
+    const btn = el('button', { type: 'button', className: state.buddy === b.id ? 'on' : '' });
+    btn.setAttribute('role', 'radio'); btn.setAttribute('aria-checked', String(state.buddy === b.id)); btn.setAttribute('aria-label', b.name);
+    const cv = el('canvas');
+    btn.append(cv, el('span', { textContent: b.name }));
+    mount.push(() => new Hopper(cv, b.id, state.buddy === b.id ? 'cheer' : 'idle'));   // once it's on the page
+    btn.onclick = () => { state.buddy = b.id; commit(); toast(`${b.name} is your hopper`); };
     return btn;
   }));
+  mount.forEach(f => f());
   $$('[data-units]').forEach(b => {
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(state.units === b.dataset.units));
-    b.onclick = () => { state.units = b.dataset.units; $('#wInput').value = ''; commit(); };
+    b.classList.toggle('on', state.units === b.dataset.units);
+    b.onclick = () => { state.units = b.dataset.units; commit(); };
   });
 }
 
@@ -484,11 +542,10 @@ $('#importFile').onchange = async e => {
     } catch (err) { console.warn('not the tracker layout', err); }
   }
   try { tables = await readFile(f); }
-  catch (err) { console.warn(err); say('Couldn’t read that file'); return; }
-  if (!tables.length) { say('That file looks empty'); return; }
+  catch (err) { console.warn(err); toast('Couldn’t read that file'); return; }
+  if (!tables.length) { toast('That file looks empty'); return; }
   $('#mapSheet').replaceChildren(...tables.map((t, i) => el('option', { value: i, textContent: t.name })));
   $('#sheetRow').hidden = tables.length < 2;
-  // Start on the sheet whose columns look most like a workout log.
   const scored = tables.map((t, i) => [Object.keys(guess(t).map).length, i]).sort((a, b) => b[0] - a[0]);
   pickSheet(scored[0][1]);
   $('#mapReplace').checked = false;
@@ -500,7 +557,8 @@ function pickSheet(i) {
   $('#mapSheet').value = i;
   plan = guess(cur);
   $('#mapUnits').value = plan.units;
-  const opts = (key) => {
+  const colName = j => 'Column ' + String.fromCharCode(65 + (j % 26));
+  const opts = key => {
     const o = [el('option', { value: '', textContent: '— none —' }), ...plan.columns.map((c, j) => el('option', { value: j, textContent: c || colName(j) }))];
     if (key === 'diff') plan.columns.forEach((c, j) => o.push(el('option', { value: 'fill:' + j, textContent: 'Cell colour of ' + (c || colName(j)) })));
     return o;
@@ -513,16 +571,15 @@ function pickSheet(i) {
   }));
   preview();
 }
-const colName = j => 'Column ' + String.fromCharCode(65 + (j % 26));
 $('#mapUnits').onchange = e => { plan.units = e.target.value; preview(); };
 function preview() {
   const { sets, skipped } = convert(cur, plan), box = $('#mapPreview');
   $('#mapGo').disabled = !sets.length;
   if (!sets.length) { box.innerHTML = 'No sets found yet. Pick at least the <b>Date</b>, <b>Exercise</b> and <b>Reps</b> columns.'; return; }
   const dates = sets.map(s => s.date).sort();
-  box.replaceChildren(
-    el('div', { innerHTML: `<b>${sets.length}</b> sets, ${new Set(sets.map(s => s.ex)).size} exercises, ${nice(dates[0], true)} to ${nice(dates[dates.length - 1], true)}` + (skipped.length ? `<br><span class="muted">${skipped.length} rows skipped (no date, exercise or reps): row ${esc(skipped.slice(0, 6).join(', '))}${skipped.length > 6 ? '…' : ''}</span>` : '') }),
-    el('div', {}, sets.slice(0, 12).map(s => { const c = chip(s); c.textContent = s.ex + ' ' + label(s); return c; })));
+  box.innerHTML = `<b>${sets.length}</b> sets, ${new Set(sets.map(s => s.ex)).size} exercises, ${esc(nice(dates[0], true))} to ${esc(nice(dates[dates.length - 1], true))}`
+    + (skipped.length ? `<br><span style="color:var(--muted)">${skipped.length} rows skipped (no date, exercise or reps)</span>` : '')
+    + '<br>' + sets.slice(0, 10).map(s => `<span class="chip"><i style="background:${colOf(s)}"></i>${esc(s.ex)} ${esc(label(s))}</span>`).join('');
 }
 function trackerSets(days) {   // its weights are in lb
   const out = [];
@@ -552,9 +609,10 @@ function importSets(sets, replace) {
       else { state.sets.push(s); added++; }
     }
   }
+  const days = new Set(sets.map(s => s.date)).size;
   commit();
   hop();
-  say(added ? `Imported ${added} sets!` : 'Everything in that file was already here');
+  toast(added ? `Imported ${added} sets from ${days} gym days` : 'Those days are already here');
 }
 
 // ---------- backup ----------
@@ -566,8 +624,8 @@ function download(name, text, type) {
 $('#exportJson').onclick = () => download(`fitmon-backup-${today()}.json`, JSON.stringify(state), 'application/json');
 $('#exportCsv').onclick = () => {
   const u = unitLabel(state.units), q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-  const lines = [`Date,Exercise,Weight (${u}),Reps,Difficulty,Difficulty name`,
-    ...[...state.sets].sort(byDate).map(s => [s.date, q(s.ex), shown(s.kg, state.units), s.reps, s.diff, DIFF[s.diff].name].join(','))];
+  const lines = [`Date,Exercise,Weight (${u}),Reps,Difficulty,Difficulty name,Time (s)`,
+    ...[...state.sets].sort(byDate).map(s => [s.date, q(s.ex), shown(s.kg, state.units), s.reps, s.diff, DIFF[s.diff].name, s.secs || ''].join(','))];
   download(`fitmon-${today()}.csv`, lines.join('\n'), 'text/csv');
 };
 $('#restoreBtn').onclick = () => $('#restoreFile').click();
@@ -576,49 +634,32 @@ $('#restoreFile').onchange = async e => {
   if (!f) return;
   try {
     const d = JSON.parse(await f.text());
-    if (!Array.isArray(d.sets)) throw new Error('not a FitMon backup');
-    if (!confirm(`Replace this log with the backup (${d.sets.length} sets)?`)) return;
-    state = { ...blank(), ...d }; commit(); say('Backup restored');
-  } catch { say('That isn’t a FitMon backup'); }
+    const next = Array.isArray(d.sets) ? { ...blank(), ...d } : Array.isArray(d.sessions) ? fromV1(d) : null;
+    if (!next) throw new Error('not a FitMon backup');
+    if (!confirm(`Replace this log with the backup (${next.sets.length} sets)?`)) return;
+    state = next; commit(); toast('Backup restored');
+  } catch { toast('That isn’t a FitMon backup'); }
 };
 $('#wipe').onclick = () => {
-  if (!confirm('Delete every set on this device? If you’re signed in, your account copy is replaced too. Download a backup first if you might want it.')) return;
-  state = { ...blank(), units: state.units, buddy: state.buddy }; commit(); say('Fresh start!');
+  if (!confirm('Delete every set on this phone? If you’re signed in, your account copy is replaced too. Download a backup first if you might want it.')) return;
+  state = { ...blank(), units: state.units, buddy: state.buddy }; commit(); toast('Fresh start!');
 };
 
-// ---------- tabs ----------
-function switchTab(t) {
-  if (t === 'log' && tab !== 'log' && logScreen === 'setup') logScreen = 'home';
-  tab = t;
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  $$('.view').forEach(v => v.hidden = v.id !== 'view-' + t);
-  renderAll();
-  window.scrollTo({ top: 0 });
+// ---------- keep the screen on mid-set ----------
+let wake = null;
+async function updateWake() {
+  const want = view === 'active' && active;
+  try {
+    if (want && !wake && 'wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); }
+    if (!want && wake) { wake.release(); wake = null; }
+  } catch { }
 }
-$$('#tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
-
-function renderAll() {
-  renderDevice();
-  if (tab === 'log') renderLog();
-  if (tab === 'history') renderHistory();
-  if (tab === 'progress') renderProgress();
-  if (tab === 'me') renderMe();
-}
-
-function nice(d, short) {
-  const dt = new Date(d + 'T12:00'), t = today();
-  const y = new Date(); y.setDate(y.getDate() - 1);
-  if (d === t) return 'Today';
-  if (d === ymd(y)) return 'Yesterday';
-  return dt.toLocaleDateString(undefined, short
-    ? { month: 'short', day: 'numeric', year: dt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }
-    : { weekday: 'short', month: 'short', day: 'numeric', year: dt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateWake(); if (view === 'active') tick(); } });
 
 // ---------- start ----------
-renderAll();
+render();
 if (!state.sets.length && !localStorage.getItem('fitmon-welcomed')) {
-  $('#welcomeSprite').getContext('2d').drawImage(spriteCanvas(state.buddy, 6), 0, 0);
+  new Hopper($('#welcomeSpr'), buddy(state.buddy).id, 'cheer');
   $('#welcome').showModal();
   $('#welcome').addEventListener('close', () => localStorage.setItem('fitmon-welcomed', '1'), { once: true });
   $('#welcomeImport').addEventListener('click', () => $('#importFile').click());   // in the tap itself, or the file picker is blocked

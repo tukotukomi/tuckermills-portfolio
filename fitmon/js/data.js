@@ -11,11 +11,11 @@ export const LB = 0.45359237;
 
 export const DIFF = [
   null,
-  { n: 1, name: 'Very easy', col: '#1b7a3a' },
-  { n: 2, name: 'Easy', col: '#5fbf4a' },
-  { n: 3, name: 'Moderate', col: '#f2c94c' },
-  { n: 4, name: 'Hard', col: '#f2873a' },
-  { n: 5, name: 'Very hard / fail', col: '#a4161a' },
+  { n: 1, name: 'Very easy', col: '#1f9d55' },
+  { n: 2, name: 'Easy', col: '#8fe07a' },
+  { n: 3, name: 'Moderate', col: '#ffd93b' },
+  { n: 4, name: 'Hard', col: '#ff9a9a' },        // pink, like the tracker sheet
+  { n: 5, name: 'Very hard / fail', col: '#d62f3a' },
 ];
 
 export const blank = () => ({ v: 1, units: 'imperial', buddy: 'betty', sets: [] });
@@ -34,7 +34,8 @@ export function load() {
 
 // The first FitMon's save: sessions of items, each { ex: slug, w (kg), reps, sets, d } or
 // cardio { ex, min, km }. Every set becomes its own set here; cardio keeps its minutes as time.
-const V1_NAMES = ['Chest Press', 'Pec Fly', 'Shoulder Press', 'Lateral Raise', 'Rear Delt', 'Lat Pulldown', 'Seated Row',
+// The Planet Fitness floor: the picker's built-in machines, and the first FitMon's names.
+export const V1_NAMES = ['Chest Press', 'Pec Fly', 'Shoulder Press', 'Lateral Raise', 'Rear Delt', 'Lat Pulldown', 'Seated Row',
   'Biceps Curl', 'Triceps Press', 'Triceps Extension', 'Dumbbell Curl', 'Dumbbell Shoulder Press', 'Abdominal Crunch',
   'Rotary Torso', 'Back Extension', 'Leg Press', 'Leg Extension', 'Seated Leg Curl', 'Calf Extension', 'Hip Abduction',
   'Hip Adduction', 'Glute Kickback', 'Smith Machine Squat', 'Assisted Pull Up / Dip', 'Pull Ups', 'Push Ups', 'Sit Ups',
