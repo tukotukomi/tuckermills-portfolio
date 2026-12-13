@@ -1,16 +1,61 @@
 # FitMon
 
-A pocket gym log for bytuko.fun, served at tuckermills.com/fitmon. Static files only: drop this
-folder into the tuckermills portfolio repo as `fitmon/`.
+A pocket workout tracker from [Fun by Tuko](https://bytuko.fun): log your sets, rate how
+each one felt, and a pixel buddy from Farm Hop levels up as you train.
+Lives at **tuckermills.com/fitmon**.
 
-- `index.html`: the app (views, storage, Tuko account wiring)
-- `sprites.js`: the Farm Hop cast as pixel sprites, and the exercise moves
-- `tuko-account.js`: copy of farmhop/account/tuko-account.js with `fitmon` added to KNOWN_APPS
-- `sheet-import.js`: reads an old tracker spreadsheet (.xlsx) on the device, when one is picked in Import
+Plain HTML, CSS and JavaScript with no build step. It lives in the tuckermills portfolio repo
+as `fitmon/`, so GitHub Pages serves it there. Works offline at the gym (`sw.js`) and can be added
+to the Home Screen.
 
-## Before Google sign-in works for FitMon
+This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: the old
+`fitmon.v1` save on a phone, and the old format in the account, are turned into sets on first open.
 
-1. Add `'fitmon'` to the app list in Firestore's rules (`firestore.rules` in this folder has it
-   already) and Publish them in the Firebase console.
-2. Add `'fitmon'` to KNOWN_APPS in the other copies of tuko-account.js too (Farm Hop's and
-   Highlands'), so "Delete my cloud saves" there also removes FitMon's.
+## What it does
+- **Log**: + Add exercise → exercise, weight and reps → **Start**. Your buddy does the
+  exercise while a timer runs; **Log It** asks how it felt (5 colours, dark green very easy to
+  dark red very hard / fail) and lets you fix weight, reps and time. Then it's ready for the
+  next set. The timer survives a reload or a locked phone. Tap any logged set to edit or delete it.
+- **History**: every day, with each set's difficulty colour and the top set.
+- **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
+- **Buddy**: Betty Lou, Tuko, Catstar, Axolotl Princess, DJ Ribbit or Moonbun, drawn as
+  16x16 sprites from their Farm Hop colours. Every set gives experience; harder sets give more.
+- Pounds or kilograms (weights are kept in kg, so switching never loses anything).
+- CSV export, JSON backup and restore.
+
+## Your spreadsheet
+Never commit it: `.gitignore` blocks `.xlsx`, `.xls`, `.csv` and `.ods`. Import it in
+the app instead (Buddy tab, or on first open).
+
+The Planet Fitness tracker layout (dates across row 1, exercises down column A, cells like
+`70lb / 16x2` or `25m`, fill colour = how it felt) is read by `js/tracker-sheet.js` with no library.
+Anything else goes through the general importer, which guesses the columns and lets you fix them:
+- Date, Exercise, Weight, Reps, Sets, Difficulty
+- blank dates and exercise names carry down from the row above
+- `8/8/6` in one Reps cell becomes three sets (with `135/155/165` as their weights)
+- Difficulty can be 1–5, RPE 6–10, words (easy, hard, fail…), or the **cell colour**
+  of any column in an .xlsx (green, yellow, orange, red)
+- importing the same file twice adds nothing twice
+
+.xlsx/.xls/.ods are read with SheetJS, loaded from cdn.sheetjs.com only when you import.
+
+## Account
+Google sign-in and cloud saves through the shared Tuko account (`account/tuko-account.js`,
+FitMon's copy of Farm Hop's, with `'fitmon'` added to `KNOWN_APPS`). The save is packed
+small for Firestore: `users/{uid}/apps/fitmon`.
+
+Before sign-in works:
+1. Firebase console → **fun-by-tuko** → Firestore Database → Rules: add `'fitmon'` to the
+   app list (see `account/firestore.rules`) and Publish.
+2. Authentication → Settings → Authorized domains: `tuckermills.com` must be listed. Sign-in
+   uses the site's own `/__/` helper on tuckermills.com (see `account/config.js`).
+
+## Files
+- `index.html`, `css/style.css`
+- `js/main.js`: screens and saving · `js/data.js`: the save, units, levels
+- `js/sprites.js`: the buddies · `js/import.js`: general spreadsheet import ·
+  `js/tracker-sheet.js`: the Planet Fitness tracker layout
+- `account/`: Tuko account, Firebase settings, Firestore rules
+- `assets/`: icons · `sw.js`, `manifest.webmanifest`: offline and Home Screen
+
+Run locally with any static server from the portfolio root, then open `/fitmon/`.

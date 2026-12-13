@@ -2,730 +2,242 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FitMon</title>
-<meta name="claude:search" content="FitMon is a phone-first gym workout tracker styled like a pocket virtual pet or Game Boy, with a lime pixel LCD screen. A pixel-art Farm Hop character acts out each exercise while you log weight, reps, sets and how hard it felt on a five-colour scale. It has start session, add exercise from built-in Planet Fitness machines, big plus and minus buttons, lb or kg, and progress history.">
-<meta name="description" content="FitMon: a pocket gym log with the Farm Hop crew. Part of .fun by tuko.">
-<meta name="theme-color" content="#16143a">
-<link rel="manifest" href="manifest.webmanifest">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14123a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FitMon">
-<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Silkscreen&display=swap">
-<style>
-/* FitMon: a pocket gym pet. One "device" per screen: an indigo shell, a lime LCD with the
-   hopper and big pixel numbers, and chunky A/B-style buttons below. bytuko.fun palette. */
-:root{
-  --bg:#16143a; --bg-top:#2a2468; --shell:#221f55; --shell-hi:#2e2a6e; --bezel:#120f30;
-  --plum:#3a2340; --ink:#2e2230; --text:#f6f4ff; --muted:#a9a4d6; --hair:rgba(255,255,255,.1);
-  --lime:#e6ff9a; --lcd:#d9f58c; --lcd-d:#b9dc66; --lcd-ink:#2e3a12;
-  --butter:#ffd36b; --sky:#8fc2ff; --pink:#ff7fb8; --violet:#9b6bff;
-  --rainbow:linear-gradient(90deg,#ff8a3d,#ffc93c 22%,#c6dc45 40%,#55cc6a 55%,#45a9f5 75%,#9b6bff);
-  --d1:#1f9d55; --d2:#8fe07a; --d3:#ffd93b; --d4:#ff9a9a; --d5:#d62f3a;
-  --round:'Fredoka',system-ui,sans-serif; --pixel:'Silkscreen',ui-monospace,monospace;
-  --safe-b:env(safe-area-inset-bottom,0px);
-  color-scheme:dark;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100%}
-body{font-family:var(--round);font-weight:500;color:var(--text);
-  background:radial-gradient(900px 480px at 50% -140px,var(--bg-top),transparent 70%) no-repeat,var(--bg);
-  -webkit-user-select:none;user-select:none;overscroll-behavior-y:none;-webkit-font-smoothing:antialiased}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;background:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M4 0h2v4h4v2H6v4H4V6H0V4h4z' fill='%23ffd36b'/%3E%3C/svg%3E") 7% 18%/10px no-repeat,
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M4 0h2v4h4v2H6v4H4V6H0V4h4z' fill='%238fc2ff'/%3E%3C/svg%3E") 94% 34%/12px no-repeat,
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M4 0h2v4h4v2H6v4H4V6H0V4h4z' fill='%238fc2ff'/%3E%3C/svg%3E") 4% 76%/9px no-repeat,
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M4 0h2v4h4v2H6v4H4V6H0V4h4z' fill='%23ffd36b'/%3E%3C/svg%3E") 96% 82%/8px no-repeat}
-button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
-button:focus-visible,input:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
-.app{max-width:480px;margin:0 auto;min-height:100dvh;padding:max(10px,env(safe-area-inset-top)) 14px calc(var(--safe-b) + 116px)}
-
-/* ---- top bar ---- */
-.top{display:flex;align-items:center;gap:10px;padding:6px 2px 12px}
-.word{white-space:nowrap;display:flex;align-items:baseline;gap:8px;line-height:1}
-.word b{font-weight:700;font-size:32px;letter-spacing:-.01em;background:var(--rainbow);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 var(--plum))}
-.word i{font-style:normal;font-family:var(--pixel);font-size:13px;color:var(--lime);text-shadow:0 0 10px rgba(230,255,154,.35)}
-.top .sp{flex:1}
-.pillbtn{white-space:nowrap;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--hair);font-size:14px;font-weight:600;color:var(--text)}
-.pillbtn .led{width:8px;height:8px;background:#6a6690;box-shadow:0 0 0 2px var(--plum)}
-.pillbtn.saved .led{background:#7dff8a;box-shadow:0 0 0 2px var(--plum),0 0 8px #7dff8a}
-.pillbtn.syncing .led{background:var(--sky);animation:blink .8s steps(2) infinite}
-.pillbtn.error .led,.pillbtn.conflict .led{background:var(--butter)}
-@keyframes blink{50%{opacity:.2}}
-.roundbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--hair)}
-.roundbtn svg{width:22px;height:22px}
-.back{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--muted);font-size:16px;font-weight:600;padding-right:10px}
-
-/* ---- the device ---- */
-.device{position:relative;background:linear-gradient(180deg,var(--shell-hi),var(--shell));border-radius:26px 26px 26px 26px;padding:14px 14px 16px;
-  box-shadow:0 14px 36px rgba(5,3,25,.55),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -3px 0 rgba(0,0,0,.25)}
-.bezel{background:var(--bezel);border-radius:14px 14px 30px 14px;padding:10px 12px 12px;box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
-.bezel .cap{display:flex;align-items:center;gap:8px;margin:0 2px 8px;font-family:var(--pixel);font-size:9px;letter-spacing:.06em;color:var(--muted)}
-.bezel .cap .bar{flex:1;height:3px;background:var(--rainbow);border-radius:2px;opacity:.9}
-.bezel .cap .pwr{width:7px;height:7px;border-radius:50%;background:#ff4b4b;box-shadow:0 0 6px #ff4b4b}
-.lcd{position:relative;height:214px;border-radius:6px;overflow:hidden;color:var(--lcd-ink);font-family:var(--pixel);
-  background:linear-gradient(180deg,#e9ffa8 0%,var(--lcd) 70%,var(--lcd-d) 70%,#c9e878 100%);
-  box-shadow:inset 0 0 0 2px rgba(46,58,18,.25),inset 0 6px 14px rgba(46,58,18,.12)}
-.lcd::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;
-  background:linear-gradient(rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px,linear-gradient(90deg,rgba(46,58,18,.35) 1px,transparent 1px) 0 0/4px 4px}
-.lcd canvas.spr{position:absolute;left:50%;bottom:10px;width:140px;height:161px;transform:translateX(-50%);image-rendering:pixelated;image-rendering:crisp-edges}
-.lcd .hud{position:absolute;left:10px;right:10px;top:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:11px;line-height:1.25;z-index:1}
-.lcd .hud b{display:block;font-weight:400;font-size:26px;line-height:1;letter-spacing:.02em}
-.lcd .hud .r{text-align:right}
-.lcd:has(.say) canvas.spr{bottom:40px;width:120px;height:138px}
-.lcd .say{position:absolute;left:8px;right:8px;bottom:8px;font-size:10px;line-height:1.35;background:#f6ffd8;border:2px solid var(--lcd-ink);padding:5px 7px;z-index:1}
-.lcd .tag{position:absolute;right:10px;bottom:10px;font-size:10px;background:var(--lcd-ink);color:var(--lcd);padding:3px 6px;z-index:1}
-.lcd .floor{position:absolute;left:0;right:0;bottom:0;height:30%;background:repeating-linear-gradient(90deg,transparent 0 16px,rgba(46,58,18,.12) 16px 20px)}
-.brand{display:flex;justify-content:space-between;align-items:center;margin:10px 4px 0;font-family:var(--pixel);font-size:10px;color:var(--muted)}
-.brand .fm{font-family:var(--round);font-weight:700;font-size:15px;color:var(--text);letter-spacing:.02em}
-.brand .fm span{color:var(--lime)}
-
-/* ---- buttons ---- */
-.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:999px;font-size:21px;font-weight:700;letter-spacing:.01em;
-  background:linear-gradient(#f4ffc4,var(--lime));color:var(--plum);box-shadow:0 5px 0 #9fb85a,0 10px 20px rgba(5,3,25,.35);transition:transform .08s,box-shadow .08s}
-.big:active{transform:translateY(4px);box-shadow:0 1px 0 #9fb85a}
-.big.pink{background:linear-gradient(#ffb3d6,var(--pink));box-shadow:0 5px 0 #c24f86,0 10px 20px rgba(5,3,25,.35)}
-.big.pink:active{box-shadow:0 1px 0 #c24f86}
-.big.ghost{background:rgba(255,255,255,.08);color:var(--text);box-shadow:inset 0 0 0 1px var(--hair);font-size:17px;min-height:52px}
-.big.ghost:active{transform:scale(.97)}
-.big svg{width:24px;height:24px}
-.ab{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.ab.wide{grid-template-columns:1fr 1.7fr}
-.ab.wide .big{font-size:19px}
-.mt{margin-top:16px}
-
-/* ---- lists ---- */
-h2{display:flex;align-items:center;gap:8px;margin:24px 4px 10px;font-size:13px;font-family:var(--pixel);font-weight:400;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
-h2::before{content:"";width:8px;height:8px;background:var(--lime);box-shadow:0 0 0 2px var(--plum)}
-h2 .sp{flex:1}
-h2 .lnk{font-family:var(--round);text-transform:none;letter-spacing:0;font-size:14px;color:var(--sky);font-weight:600;padding:6px 0}
-.list{display:grid;gap:8px}
-.row{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px 10px 18px;border-radius:18px;text-align:left;
-  background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--hair);overflow:hidden}
-.row:active{background:rgba(255,255,255,.1)}
-.row .sw{position:absolute;left:0;top:0;bottom:0;width:6px}
-.row .main{flex:1;min-width:0}
-.row .t{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .s{font-size:13px;color:var(--muted);margin-top:2px}
-.row .v{font-family:var(--pixel);font-size:13px;text-align:right;white-space:nowrap;color:var(--lime)}
-.pips{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
-.pips i{width:10px;height:10px;background:#4a4680;box-shadow:0 0 0 1.5px var(--plum)}
-.empty{color:var(--muted);text-align:center;padding:18px 10px;font-size:15px}
-
-/* ---- logger ---- */
-.ctl{display:grid;gap:10px;margin-top:14px}
-.stepper{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;gap:10px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--hair);border-radius:24px;padding:8px}
-.stepper .mini{background:var(--bezel);border-radius:10px;padding:6px 4px 5px;text-align:center;box-shadow:inset 0 2px 5px rgba(0,0,0,.6)}
-.stepper input{width:100%;border:0;background:transparent;font-family:var(--pixel);font-size:34px;line-height:1.05;text-align:center;color:var(--lime);padding:0;-webkit-user-select:text;user-select:text;text-shadow:0 0 12px rgba(230,255,154,.35)}
-.stepper label{display:block;font-family:var(--pixel);font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
-.pm{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;font-size:36px;font-weight:700;line-height:1;touch-action:manipulation;color:#fff;
-  background:radial-gradient(circle at 35% 30%,#b58cff,#7a4fe0);box-shadow:0 5px 0 #4b2f9a,0 8px 16px rgba(5,3,25,.4);transition:transform .07s,box-shadow .07s}
-.pm.plus{background:radial-gradient(circle at 35% 30%,#ffb8d8,#ff5fa2);box-shadow:0 5px 0 #b23a74,0 8px 16px rgba(5,3,25,.4)}
-.pm:active{transform:translateY(4px);box-shadow:0 1px 0 #4b2f9a}
-.pm.plus:active{box-shadow:0 1px 0 #b23a74}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pair .stepper{grid-template-columns:52px 1fr 52px;gap:6px;padding:7px}
-.pair .pm{width:52px;height:52px;font-size:28px}
-.pair input{font-size:28px}
-.fl{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 8px;font-size:15px;font-weight:600}
-.fl b{font-family:var(--pixel);font-weight:400;font-size:12px;color:var(--lime)}
-.feel{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-.feel button{aspect-ratio:1;border-radius:16px;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 0 0 2px rgba(0,0,0,.15);transition:transform .08s}
-.feel button:active{transform:translateY(3px)}
-.feel button.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--lime)}
-.feel svg{width:60%;height:60%;image-rendering:pixelated}
-.feelnames{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px;text-align:center;font-size:11px;color:var(--muted);line-height:1.15}
-.lastline{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px;font-size:14px;color:var(--muted)}
-.lastline i{width:10px;height:10px;box-shadow:0 0 0 1.5px var(--plum)}
-.lastline b{color:var(--text);font-weight:600}
-
-/* ---- dock ---- */
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:16px 14px calc(var(--safe-b) + 14px);background:linear-gradient(rgba(22,20,58,0),rgba(22,20,58,.94) 38%)}
-.dock .in{max-width:452px;margin:0 auto;display:grid;gap:10px}
-
-/* ---- sheet ---- */
-.sheet{position:fixed;inset:0;z-index:40;display:none}
-.sheet.open{display:block}
-.scrim{position:absolute;inset:0;background:rgba(10,8,34,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.panel{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:480px;max-height:88dvh;display:flex;flex-direction:column;background:#201d4d;border-radius:24px 24px 0 0;
-  padding:8px 14px calc(var(--safe-b) + 14px);border-top:3px solid transparent;border-image:var(--rainbow) 1;animation:rise .3s cubic-bezier(.2,.8,.2,1)}
-@keyframes rise{from{transform:translateY(40px);opacity:0}}
-.grab{width:42px;height:5px;border-radius:9px;background:rgba(255,255,255,.25);margin:6px auto 10px}
-.panel h3{display:flex;align-items:center;margin:0 2px 10px;font-size:22px;font-weight:600}
-.panel h3 .sp{flex:1}
-.scroll{overflow:auto;-webkit-overflow-scrolling:touch;display:grid;gap:8px;padding:2px 0 8px}
-.search{width:100%;font:inherit;font-size:17px;border:0;border-radius:14px;padding:13px 14px;background:var(--bezel);color:var(--text);margin-bottom:10px;box-shadow:inset 0 2px 5px rgba(0,0,0,.5);-webkit-user-select:text;user-select:text}
-.search::placeholder{color:#6f6aa0}
-.sec{font-family:var(--pixel);font-size:10px;letter-spacing:.08em;color:var(--lime);margin:8px 4px 0;text-transform:uppercase}
-.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
-.kinds button{min-height:52px;border-radius:14px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--hair);font-size:15px;font-weight:600}
-.kinds button.on{background:var(--lime);color:var(--plum)}
-
-/* ---- settings ---- */
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;background:var(--bezel)}
-.seg button{min-height:48px;border-radius:999px;font-size:16px;font-weight:600;color:var(--muted)}
-.seg button.on{background:var(--lime);color:var(--plum)}
-.cast{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.cast button{position:relative;border-radius:14px;padding:6px 4px 26px;background:linear-gradient(#e9ffa8,var(--lcd) 72%,var(--lcd-d) 72%);box-shadow:inset 0 0 0 2px rgba(46,58,18,.25)}
-.cast button.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--pink)}
-.cast canvas{display:block;width:80px;height:92px;margin:0 auto;image-rendering:pixelated}
-.cast span{position:absolute;left:4px;right:4px;bottom:5px;font-family:var(--pixel);font-size:9px;color:var(--lcd-ink);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card{border-radius:20px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--hair);padding:16px;display:grid;gap:12px}
-.acct{display:flex;align-items:center;gap:12px}
-.acct img,.acct .av{width:44px;height:44px;border-radius:50%;background:var(--violet);display:grid;place-items:center}
-.acct small{display:block;color:var(--muted);font-size:13px}
-.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:999px;background:#fff;color:#1f1f1f;font-size:16px;font-weight:600}
-.gbtn svg{width:20px;height:20px}
-.note{color:var(--muted);font-size:13px;line-height:1.45;margin:10px 4px 0}
-.spark{width:96px;height:36px;flex:none;image-rendering:pixelated}
-.hist{display:none;gap:4px;margin:-2px 0 6px;padding:0 6px}
-.row.open + .hist{display:grid}
-.hist div{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);padding:3px 8px}
-.hist i{width:9px;height:9px;flex:none;box-shadow:0 0 0 1.5px var(--plum);background:#4a4680}
-.hist span{flex:1}
-.hist b{color:var(--text);font-weight:600;font-family:var(--pixel);font-size:11px}
-.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:28px}
-.foot a{color:var(--muted)}
-
-/* ---- toast ---- */
-.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 104px);z-index:60;transform:translate(-50%,14px);opacity:0;pointer-events:none;transition:.2s;
-  display:flex;align-items:center;gap:12px;max-width:92vw;white-space:nowrap;padding:9px 9px 9px 16px;border-radius:999px;background:var(--bezel);box-shadow:0 0 0 2px var(--lime),0 10px 24px rgba(0,0,0,.4);font-size:15px;font-weight:600}
-.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.toast button{background:var(--lime);color:var(--plum);border-radius:999px;padding:6px 14px;font-weight:700}
-.toast button:empty{display:none}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="A pocket workout tracker with a pixel buddy who levels up as you lift. Fun by Tuko.">
+<title>FitMon</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="app" id="app"></div>
-<div class="sheet" id="sheet"><div class="scrim" data-close></div><div class="panel" id="panel"></div></div>
-<input type="file" id="file" accept=".xlsx,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-<div class="toast" id="toast" role="status"><span></span><button type="button"></button></div>
+<div id="app">
+  <header id="topbar">
+    <div class="brand"><canvas id="brandSprite" width="16" height="16" aria-hidden="true"></canvas><span>FitMon</span></div>
+    <button id="syncBtn" class="plain sync" title="Account" aria-label="Account"><span class="dot"></span><span id="syncLabel">Sign in</span></button>
+  </header>
 
-<script type="module">
-// FitMon: a quick gym log for bytuko.fun, at tuckermills.com/fitmon.
-// Saves on this device; signed in with the Tuko account (tuko-account.js) it also saves
-// to the same Google account as Farm Hop and Hearth & Highlands, as app "fitmon".
-import { drawHopper, pose, moveFor, HOPPERS, hopperName, SW, SH, PERIOD } from './sprites.js';
-import { createAccount } from './tuko-account.js';
-
-// The Tuko account's Firebase settings (same as Hearth & Highlands' config.js). Not secrets:
-// Firestore's rules decide who can read what. Set to null to hide sign-in.
-const TUKO_FIREBASE = {
-  apiKey: "AIzaSyDyj8JCrPoTyJ0aBVyftGmAp7RUD9-9UF8",
-  // www.tuckermills.com serves Firebase's sign-in helper itself (see /__/), so sign-in stays on this site.
-  authDomain: /(^|\.)tuckermills\.com$/.test(location.hostname) ? location.hostname : "fun-by-tuko.firebaseapp.com",
-  projectId: "fun-by-tuko",
-  storageBucket: "fun-by-tuko.firebasestorage.app",
-  messagingSenderId: "1017717662779",
-  appId: "1:1017717662779:web:e0ca54e2c124b5c5dea81e",
-};
-
-// ---------- data ----------
-const LB = 0.45359237;
-const DIFF = [null,
-  { c: 'var(--d1)', hex: '#1f9d55', name: 'Very easy' },
-  { c: 'var(--d2)', hex: '#8fe07a', name: 'Easy' },
-  { c: 'var(--d3)', hex: '#ffd93b', name: 'Moderate' },
-  { c: 'var(--d4)', hex: '#ff9a9a', name: 'Hard' },
-  { c: 'var(--d5)', hex: '#d62f3a', name: 'Very hard / fail' }];
-// The Planet Fitness floor, built in. kind: w = weight + reps, b = bodyweight reps, c = cardio.
-const BUILTIN = [
-  ['Chest Press', 'w'], ['Pec Fly', 'w'], ['Shoulder Press', 'w'], ['Lateral Raise', 'w'], ['Rear Delt', 'w'],
-  ['Lat Pulldown', 'w'], ['Seated Row', 'w'], ['Biceps Curl', 'w'], ['Triceps Press', 'w'], ['Triceps Extension', 'w'],
-  ['Dumbbell Curl', 'w'], ['Dumbbell Shoulder Press', 'w'], ['Abdominal Crunch', 'w'], ['Rotary Torso', 'w'], ['Back Extension', 'w'],
-  ['Leg Press', 'w'], ['Leg Extension', 'w'], ['Seated Leg Curl', 'w'], ['Calf Extension', 'w'], ['Hip Abduction', 'w'],
-  ['Hip Adduction', 'w'], ['Glute Kickback', 'w'], ['Smith Machine Squat', 'w'], ['Assisted Pull Up / Dip', 'w'],
-  ['Pull Ups', 'b'], ['Push Ups', 'b'], ['Sit Ups', 'b'],
-  ['Rowing', 'c'], ['Treadmill', 'c'], ['Elliptical', 'c'], ['Stair Climber', 'c'], ['Bike', 'c'],
-];
-const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const today = () => ymd(new Date());
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-const KEY = 'fitmon.v1';
-const blank = () => ({ v: 1, units: 'lb', hopper: 'betty', setU: 0, exercises: [], sessions: [], tomb: {}, seeded: false });
-const tidy = d => Object.assign(blank(), d && typeof d === 'object' ? d : {});
-let db;
-try { db = tidy(JSON.parse(localStorage.getItem(KEY))); } catch { db = blank(); }
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} }
-function save() { persist(); account?.changed(); }
-
-const allExercises = () => {
-  const m = new Map();
-  for (const [n, k] of BUILTIN) m.set(slug(n), { id: slug(n), name: n, kind: k });
-  for (const e of db.exercises) m.set(e.id, e);
-  return [...m.values()];
-};
-const exById = id => allExercises().find(e => e.id === id) || { id, name: id, kind: 'w' };
-const live = () => db.sessions.filter(s => !db.tomb[s.id]).sort((a, b) => (b.date + (b.t0 || 0)).localeCompare(a.date + (a.t0 || 0)));
-const activeSession = () => live().find(s => !s.end);
-const sessionById = id => db.sessions.find(s => s.id === id);
-
-// Two devices' logs together: every session from both (newest edit wins), deletions kept.
-function merge(a, b) {
-  a = tidy(a); b = tidy(b);
-  const out = blank();
-  out.tomb = { ...b.tomb, ...a.tomb };
-  const S = new Map();
-  for (const s of [...b.sessions, ...a.sessions]) { const p = S.get(s.id); if (!p || (s.u || 0) >= (p.u || 0)) S.set(s.id, s); }
-  out.sessions = [...S.values()].filter(s => !out.tomb[s.id]);
-  const E = new Map();
-  for (const e of [...b.exercises, ...a.exercises]) { const p = E.get(e.id); if (!p || (e.u || 0) >= (p.u || 0)) E.set(e.id, e); }
-  out.exercises = [...E.values()];
-  const n = (b.setU || 0) > (a.setU || 0) ? b : a;
-  Object.assign(out, { units: n.units, hopper: n.hopper, setU: n.setU || 0, seeded: a.seeded || b.seeded });
-  return out;
-}
-
-// ---------- units ----------
-const metric = () => db.units === 'kg';
-const wStep = () => metric() ? 2.5 : 5;
-const toW = kg => Math.round((metric() ? kg : kg / LB) * 2) / 2;
-const fromW = v => metric() ? v : v * LB;
-const toD = km => metric() ? km : km / 1.609344;
-const fromD = v => metric() ? v : v * 1.609344;
-const wU = () => metric() ? 'kg' : 'lb';
-const dU = () => metric() ? 'km' : 'mi';
-const n1 = n => String(Math.round(n * 10) / 10);
-function fmtItem(it) {
-  const k = exById(it.ex).kind;
-  if (k === 'c') return `${it.min || 0} min` + (it.km ? ` · ${n1(toD(it.km))} ${dU()}` : '');
-  const sr = `${it.reps}×${it.sets}`;
-  if (k === 'b') return it.w ? `+${n1(toW(it.w))}${wU()} · ${sr}` : sr;
-  return `${n1(toW(it.w))}${wU()} · ${sr}`;
-}
-function lastFor(ex, skip) {
-  for (const s of live()) for (let i = s.items.length - 1; i >= 0; i--) { const it = s.items[i]; if (it.ex === ex && it.id !== skip) return { it, s }; }
-  return null;
-}
-
-// ---------- the hopper on the screen ----------
-// A small canvas at sprite size, scaled up with crisp pixels. Ticks at 10 fps, like a pocket pet.
-class Hopper {
-  constructor(canvas, id, move = 'idle', diff = 0) {
-    Object.assign(this, { canvas, id, move, diff, t0: performance.now() });
-    canvas.width = SW; canvas.height = SH;
-    this.ctx = canvas.getContext('2d');
-    this.img = this.ctx.createImageData(SW, SH);
-    Hopper.all.add(this);
-    this.draw(performance.now());
-  }
-  setMove(m) { if (m !== this.move) { this.move = m; this.t0 = performance.now(); } }
-  draw(now) {
-    if (!this.canvas.isConnected) { Hopper.all.delete(this); return; }
-    const period = PERIOD[this.move] || 1600;
-    const t = (((now - this.t0) % period) / period);
-    this.img.data.set(drawHopper(this.id, pose(this.move, t), this.diff, t));
-    this.ctx.putImageData(this.img, 0, 0);
-  }
-}
-Hopper.all = new Set();
-let lastTick = 0;
-(function tick(now) {
-  if (now - lastTick > 95) { lastTick = now; for (const h of Hopper.all) h.draw(now); }
-  requestAnimationFrame(tick);
-})(0);
-function mountHopper(sel, id, move, diff = 0) { const c = document.querySelector(sel); return c ? new Hopper(c, id, move, diff) : null; }
-
-// ---------- account ----------
-let view = { name: 'home' };
-let acctState = { status: 'off', user: null };
-const account = TUKO_FIREBASE ? createAccount({
-  app: 'fitmon', config: TUKO_FIREBASE,
-  read: () => JSON.parse(JSON.stringify(db)),          // plain data for Firestore (no undefined)
-  write: data => { db = tidy(data); persist(); render(); },
-  fresh: data => !(data && data.sessions && data.sessions.length),
-}) : null;
-account?.on(s => {
-  acctState = s;
-  // A log only grows, so two devices that both moved on are simply put together.
-  if (s.status === 'conflict' && s.conflict) { db = merge(s.conflict.device, s.conflict.account); persist(); account.keep('device'); render(); return; }
-  const chip = document.getElementById('sync');
-  if (chip) { chip.className = 'pillbtn ' + (s.user ? s.status : ''); chip.querySelector('b').textContent = syncLabel(); }
-  if (view.name === 'settings' && !document.querySelector('.panel input:focus')) renderSettingsAcct();
-});
-const syncLabel = () => !acctState.user ? 'Local' : ({ syncing: 'Saving', saved: 'Saved', error: 'Retry', conflict: 'Merging' }[acctState.status] || 'Saved');
-
-// ---------- ui helpers ----------
-const $app = document.getElementById('app');
-function go(v) { view = v; render(); scrollTo(0, 0); }
-function toast(msg, action, fn) {
-  const t = document.getElementById('toast');
-  t.querySelector('span').textContent = msg;
-  const b = t.querySelector('button'); b.textContent = action || ''; b.onclick = () => { t.classList.remove('on'); fn?.(); };
-  t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), action ? 5000 : 2200);
-}
-const ICON = {
-  gear: `<svg viewBox="0 0 24 24" fill="none" stroke="#f6f4ff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></svg>`,
-  back: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`,
-  play: `<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
-  plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 4.5v15M4.5 12h15"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>`,
-  g: `<svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`,
-};
-// Pixel faces for the five feelings, drawn on an 8x8 grid.
-function feelIcon(d) {
-  const px = [];
-  const on = (x, y) => px.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
-  if (d === 5) [[1, 2], [3, 2], [2, 3], [1, 4], [3, 4], [4, 2], [6, 2], [5, 3], [4, 4], [6, 4]].forEach(p => on(...p));
-  else if (d === 4) [[1, 2], [2, 3], [1, 4], [6, 2], [5, 3], [6, 4]].forEach(p => on(...p));
-  else [[2, 2], [2, 3], [5, 2], [5, 3]].forEach(p => on(...p));
-  const M = { 1: [[1, 5], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5]], 2: [[2, 5], [3, 6], [4, 6], [5, 5]], 3: [[2, 6], [3, 6], [4, 6], [5, 6]], 4: [[2, 6], [3, 5], [4, 6], [5, 5]], 5: [[3, 6], [4, 6], [3, 7], [4, 7]] }[d];
-  M.forEach(p => on(...p));
-  return `<svg viewBox="0 0 8 8" fill="#2e2230" shape-rendering="crispEdges">${px.join('')}</svg>`;
-}
-const fmtDate = iso => { const d = new Date(iso + 'T12:00'); return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }); };
-const daysAgo = iso => Math.round((new Date(today() + 'T12:00') - new Date(iso + 'T12:00')) / 864e5);
-const pipColor = it => it.d ? DIFF[it.d].c : '#4a4680';
-
-function topBar() {
-  return `<div class="top"><div class="word"><b>FitMon</b><i>by tuko</i></div><div class="sp"></div>
-    ${account ? `<button class="pillbtn ${acctState.user ? acctState.status : ''}" id="sync" data-act="settings"><span class="led"></span><b>${syncLabel()}</b></button>` : ''}
-    <button class="roundbtn" data-act="settings" aria-label="Settings">${ICON.gear}</button></div>`;
-}
-function backBar(label, act) { return `<div class="top"><button class="back" data-act="${act}">${ICON.back} ${label}</button><div class="sp"></div></div>`; }
-// The device: bezel, lime LCD with the hopper, HUD corners and an optional speech line.
-function device({ hudL = '', hudR = '', say = '', tag = '' } = {}) {
-  return `<div class="device"><div class="bezel"><div class="cap"><span class="pwr"></span><span>DOT MATRIX WITH HOPPERS</span><span class="bar"></span></div>
-    <div class="lcd"><div class="floor"></div><div class="hud"><div>${hudL}</div><div class="r">${hudR}</div></div>
-      ${say ? `<div class="say">${say}</div>` : ''}${tag ? `<div class="tag">${tag}</div>` : ''}<canvas class="spr" id="spr"></canvas></div></div>
-    <div class="brand"><span class="fm">Fit<span>Mon</span></span><span>.fun by tuko</span></div></div>`;
-}
-
-// ---------- home ----------
-function renderHome() {
-  const act = activeSession(), done = live().filter(s => s.end), last = done[0];
-  const name = hopperName(db.hopper);
-  const weekAgo = ymd(new Date(Date.now() - 6 * 864e5));
-  const thisWeek = done.filter(s => s.date >= weekAgo).length;
-  let say = `${name.toUpperCase()} IS READY TO LIFT!`;
-  if (act) say = 'MID-WORKOUT! JUMP BACK IN.';
-  else if (last) { const n = daysAgo(last.date); say = n === 0 ? 'NICE WORK TODAY!' : n === 1 ? 'LAST GYM DAY: YESTERDAY' : `LAST GYM DAY: ${n} DAYS AGO`; }
-  $app.innerHTML = `${topBar()}
-    ${device({ hudL: `WEEK<b>${thisWeek}</b>`, hudR: `TOTAL<b>${done.length}</b>`, say })}
-    <div class="mt">${act ? `<button class="big pink" data-act="resume">${ICON.play} Back to session</button>` : `<button class="big" data-act="start">${ICON.play} Start session</button>`}</div>
-    ${!db.seeded && !done.length ? `<div class="card mt"><div style="font-size:17px;font-weight:600">Bring in your Planet Fitness sheet?</div>
-      <div style="color:var(--muted);font-size:14px">Pick your old tracker (.xlsx) and every gym day comes in, so last time's weights are filled in for you. It's read on this phone only.</div>
-      <button class="big ghost" data-act="import">Choose spreadsheet</button></div>` : ''}
-    <h2>Recent<span class="sp"></span>${done.length ? `<button class="lnk" data-act="progress">Progress ›</button>` : ''}</h2>
-    <div class="list">${done.slice(0, 5).map(sessionRow).join('') || `<div class="empty">No sessions yet. Tap Start session at the gym.</div>`}</div>
-    ${done.length > 5 ? `<button class="big ghost mt" data-act="all">All ${done.length} sessions</button>` : ''}
-    <div class="foot">Part of <a href="https://bytuko.fun">bytuko.fun</a> · the crew from <a href="https://farmhop.fun">Farm Hop</a></div>`;
-  mountHopper('#spr', db.hopper, act ? 'cheer' : 'idle');
-}
-const sessionRow = s => `<button class="row" data-act="open" data-id="${s.id}"><div class="main"><div class="t">${fmtDate(s.date)}</div>
-  <div class="pips">${s.items.map(it => `<i style="background:${pipColor(it)}"></i>`).join('')}</div></div><div class="v">${s.items.length} EX</div></button>`;
-function renderAll() {
-  const done = live().filter(s => s.end);
-  $app.innerHTML = `${backBar('Home', 'home')}<h2>All sessions<span class="sp"></span>${done.length}</h2><div class="list">${done.map(sessionRow).join('')}</div>`;
-}
-
-// ---------- session ----------
-function renderSession() {
-  const s = sessionById(view.id);
-  if (!s || db.tomb[s.id]) return go({ name: 'home' });
-  const on = !s.end, lastIt = s.items[s.items.length - 1];
-  const move = lastIt ? moveFor(exById(lastIt.ex).name) : 'idle';
-  $app.innerHTML = `${backBar('Home', 'home')}
-    ${device({ hudL: on ? `TIME<b id="clock">0:00</b>` : `${fmtDate(s.date).toUpperCase()}`, hudR: `DONE<b>${s.items.length}</b>`,
-      say: s.items.length ? '' : on ? 'TAP ADD EXERCISE AT A MACHINE.' : 'NOTHING LOGGED.', tag: lastIt ? esc(exById(lastIt.ex).name.toUpperCase()) : '' })}
-    <div class="ab wide mt">${on ? `<button class="big ghost" data-act="finish">Finish</button>` : `<button class="big ghost" data-act="delsession">Delete</button>`}
-      <button class="big" data-act="add">${ICON.plus} Add exercise</button></div>
-    <h2>${on ? 'This session' : 'Logged'}</h2>
-    <div class="list">${s.items.slice().reverse().map(it => `<button class="row" data-act="edit" data-id="${it.id}"><span class="sw" style="background:${pipColor(it)}"></span>
-      <div class="main"><div class="t">${esc(exById(it.ex).name)}</div><div class="s">${it.d ? DIFF[it.d].name : 'No rating'}</div></div><div class="v">${fmtItem(it)}</div></button>`).join('')}</div>`;
-  mountHopper('#spr', db.hopper, move, lastIt?.d || 0);
-  if (on) tickClock(s);
-}
-function tickClock(s) {
-  const el = document.getElementById('clock'); if (!el) return;
-  const sec = Math.max(0, Math.floor((Date.now() - s.t0) / 1000)), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, ss = String(sec % 60).padStart(2, '0');
-  el.textContent = h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
-  clearTimeout(tickClock.t); tickClock.t = setTimeout(() => tickClock(s), 1000);
-}
-
-// ---------- logger ----------
-let draft = null, logHopper = null;
-function openLogger(sid, ex, itemId) {
-  const s = sessionById(sid), e = exById(ex);
-  const existing = itemId && s.items.find(i => i.id === itemId);
-  const prev = lastFor(ex, itemId), base = existing || prev?.it || {};
-  draft = { sid, id: itemId || null, ex, w: base.w ?? (e.kind === 'w' ? fromW(metric() ? 20 : 45) : 0), reps: base.reps ?? 16, sets: base.sets ?? 2, min: base.min ?? 20, km: base.km ?? 0, d: existing?.d || 0 };
-  if (e.kind !== 'c') draft.w = fromW(toW(draft.w));
-  go({ name: 'log', prev });
-}
-function renderLog() {
-  const e = exById(draft.ex), prev = view.prev;
-  const st = (key, label, val) => `<div class="stepper"><button class="pm" data-step="${key}" data-dir="-1" aria-label="Less">−</button>
-    <div class="mini"><input id="in-${key}" inputmode="decimal" value="${val}" aria-label="${label}"><label>${label}</label></div>
-    <button class="pm plus" data-step="${key}" data-dir="1" aria-label="More">+</button></div>`;
-  const fields = e.kind === 'c'
-    ? `<div class="pair">${st('min', 'minutes', draft.min)}${st('km', dU(), n1(toD(draft.km)))}</div>`
-    : `${e.kind === 'w' || draft.w ? st('w', e.kind === 'b' ? 'added ' + wU() : wU(), n1(toW(draft.w))) : ''}
-       <div class="pair">${st('reps', 'reps', draft.reps)}${st('sets', 'sets', draft.sets)}</div>
-       ${e.kind === 'b' && !draft.w ? `<button class="big ghost" data-act="addweight">+ Add weight</button>` : ''}`;
-  $app.innerHTML = `${backBar('Session', 'back')}
-    ${device({ hudL: `<span style="font-size:13px">${esc(e.name.toUpperCase())}</span>`, hudR: prev ? '' : 'NEW!' })}
-    <div class="lastline">${prev ? `Last time <b>${fmtItem(prev.it)}</b>${prev.it.d ? `<i style="background:${DIFF[prev.it.d].c}"></i>` : ''} · ${daysAgo(prev.s.date) === 0 ? 'today' : fmtDate(prev.s.date)}` : 'First time logging this one'}</div>
-    <div class="ctl">${fields}</div>
-    <div class="fl"><span>How did it feel?</span><b id="dname">${draft.d ? DIFF[draft.d].name.toUpperCase() : ''}</b></div>
-    <div class="feel">${[1, 2, 3, 4, 5].map(d => `<button data-feel="${d}" class="${draft.d === d ? 'on' : ''}" style="background:${DIFF[d].c}" aria-label="${DIFF[d].name}">${feelIcon(d)}</button>`).join('')}</div>
-    <div class="feelnames"><span>Very easy</span><span>Easy</span><span>Moderate</span><span>Hard</span><span>Very hard / fail</span></div>
-    ${draft.id ? `<button class="big ghost mt" style="color:#ff9a9a" data-act="delitem">Remove from session</button>` : ''}
-    <div class="dock"><div class="in"><button class="big" data-act="logit">${ICON.check} ${draft.id ? 'Save' : 'Log it'}</button></div></div>`;
-  logHopper = mountHopper('#spr', db.hopper, moveFor(e.name), draft.d);
-  document.querySelectorAll('.stepper input').forEach(inp => {
-    inp.addEventListener('focus', () => inp.select());
-    inp.addEventListener('change', () => {
-      const k = inp.id.slice(3), v = parseFloat(inp.value.replace(',', '.'));
-      if (!isNaN(v)) { if (k === 'w') draft.w = Math.max(0, fromW(v)); else if (k === 'km') draft.km = Math.max(0, fromD(v)); else draft[k] = Math.max(k === 'sets' ? 1 : 0, Math.round(v)); }
-      syncInputs();
-    });
-  });
-}
-function bump(key, dir) {
-  if (key === 'w') draft.w = Math.max(0, fromW(toW(draft.w) + dir * wStep()));
-  else if (key === 'km') draft.km = Math.max(0, fromD(Math.round((toD(draft.km) + dir * (metric() ? 0.25 : 0.1)) * 100) / 100));
-  else if (key === 'min') draft.min = Math.max(0, draft.min + dir * (draft.min + (dir > 0 ? 0 : -1) >= 10 ? 5 : 1));
-  else draft[key] = Math.max(key === 'sets' ? 1 : 0, draft[key] + dir);
-  syncInputs();
-  navigator.vibrate?.(8);
-}
-function syncInputs() {
-  const set = (k, v) => { const el = document.getElementById('in-' + k); if (el) el.value = v; };
-  set('w', n1(toW(draft.w))); set('reps', draft.reps); set('sets', draft.sets); set('min', draft.min); set('km', n1(toD(draft.km)));
-}
-function commitLog() {
-  const s = sessionById(draft.sid), e = exById(draft.ex);
-  const it = { id: draft.id || uid(), ex: draft.ex, t: Date.now() };
-  if (e.kind === 'c') Object.assign(it, { min: draft.min, km: draft.km || 0 });
-  else Object.assign(it, { w: draft.w || 0, reps: draft.reps, sets: draft.sets });
-  if (draft.d) it.d = draft.d;
-  const isNew = !draft.id;
-  if (isNew) s.items.push(it); else s.items = s.items.map(x => x.id === it.id ? it : x);
-  s.u = Date.now(); save();
-  go({ name: 'session', id: s.id });
-  if (isNew) toast(`Logged ${e.name}`, 'Undo', () => { s.items = s.items.filter(x => x.id !== it.id); s.u = Date.now(); save(); render(); });
-}
-
-// ---------- picker ----------
-function openPicker() {
-  const s = sessionById(view.id), done = new Set(s.items.map(i => i.ex));
-  const prevS = live().find(x => x.end && x.id !== s.id);
-  const upNext = prevS ? [...new Set(prevS.items.map(i => i.ex))].filter(id => !done.has(id)).map(exById) : [];
-  const used = {}; live().slice().reverse().forEach(x => x.items.forEach(i => used[i.ex] = x.date));
-  const all = allExercises().filter(e => !upNext.includes(e)).sort((a, b) => (used[b.id] || '').localeCompare(used[a.id] || '') || a.name.localeCompare(b.name));
-  const row = e => { const p = lastFor(e.id); return `<button class="row" data-pick="${e.id}" data-name="${esc(e.name.toLowerCase())}">${p?.it.d ? `<span class="sw" style="background:${DIFF[p.it.d].c}"></span>` : ''}
-    <div class="main"><div class="t">${esc(e.name)}</div></div><div class="v">${p ? esc(fmtItem(p.it)) : ''}</div></button>`; };
-  openSheet(`<h3>Add exercise<span class="sp"></span><button class="roundbtn" data-close aria-label="Close">✕</button></h3>
-    <input class="search" id="q" placeholder="Search or name a new one" autocomplete="off" enterkeyhint="search">
-    <div class="scroll" id="plist">
-      ${upNext.length ? `<div class="sec">Up next · like ${fmtDate(prevS.date)}</div>${upNext.map(row).join('')}<div class="sec">Everything</div>` : ''}
-      ${all.map(row).join('')}
-      <button class="big ghost" data-act="newex" id="newb">+ New exercise</button>
-    </div>`);
-  const q = document.getElementById('q');
-  q.addEventListener('input', () => {
-    const v = q.value.trim().toLowerCase();
-    document.querySelectorAll('#plist [data-pick]').forEach(r => r.hidden = v && !r.dataset.name.includes(v));
-    document.querySelectorAll('#plist .sec').forEach(r => r.hidden = !!v);
-    document.getElementById('newb').textContent = v ? `+ Add “${q.value.trim()}”` : '+ New exercise';
-  });
-}
-let newKind = 'w';
-function openNewEx(name = '') {
-  newKind = 'w';
-  openSheet(`<h3>New exercise<span class="sp"></span><button class="roundbtn" data-close aria-label="Close">✕</button></h3>
-    <input class="search" id="nname" placeholder="Name, e.g. Cable Row" value="${esc(name)}" autocomplete="off">
-    <div class="kinds" id="kinds"><button class="on" data-kind="w">Weight + reps</button><button data-kind="b">Bodyweight</button><button data-kind="c">Cardio</button></div>
-    <button class="big" data-act="savenew">Add it</button>`);
-  setTimeout(() => document.getElementById('nname')?.focus(), 60);
-}
-function openSheet(html) { document.getElementById('panel').innerHTML = `<div class="grab"></div>${html}`; document.getElementById('sheet').classList.add('open'); }
-function closeSheet() { document.getElementById('sheet').classList.remove('open'); }
-
-// ---------- progress ----------
-function renderProgress() {
-  const by = {};
-  live().slice().reverse().forEach(s => s.items.forEach(it => (by[it.ex] ||= []).push({ it, date: s.date })));
-  const rows = Object.entries(by).sort((a, b) => b[1].at(-1).date.localeCompare(a[1].at(-1).date));
-  $app.innerHTML = `${backBar('Home', 'home')}<h2>Progress<span class="sp"></span>tap for history</h2>
-    <div class="list">${rows.map(([id, arr]) => {
-      const e = exById(id), pts = arr.slice(-12);
-      const val = p => e.kind === 'c' ? p.it.min || 0 : e.kind === 'b' ? p.it.reps * p.it.sets : p.it.w;
-      const vs = pts.map(val), lo = Math.min(...vs), hi = Math.max(...vs), sp = hi - lo || 1;
-      // a pixel sparkline: one 4x4 block per visit, coloured by how it felt
-      const svg = `<svg class="spark" viewBox="0 0 96 36" shape-rendering="crispEdges">${pts.map((p, i) => {
-        const x = pts.length > 1 ? Math.round(i * 88 / (pts.length - 1)) : 44, y = Math.round(28 - (vs[i] - lo) / sp * 24);
-        return `<rect x="${x}" y="${y}" width="8" height="8" fill="${p.it.d ? DIFF[p.it.d].hex : '#6f6aa0'}" stroke="#2e2230" stroke-width="2"/>`; }).join('')}</svg>`;
-      return `<button class="row" data-act="toggle"><div class="main"><div class="t">${esc(e.name)}</div><div class="s">${fmtItem(arr.at(-1).it)}</div></div>${svg}</button>
-        <div class="hist">${arr.slice().reverse().map(p => `<div><i style="background:${pipColor(p.it)}"></i><span>${fmtDate(p.date)}</span><b>${fmtItem(p.it)}</b></div>`).join('')}</div>`;
-    }).join('') || `<div class="empty">Log a session to see progress.</div>`}</div>`;
-}
-
-// ---------- settings ----------
-function renderSettings() {
-  account?.prepare();
-  $app.innerHTML = `${backBar('Home', 'home')}
-    <h2>Gym buddy</h2>
-    <div class="cast">${HOPPERS.map(h => `<button data-hopper="${h.id}" class="${db.hopper === h.id ? 'on' : ''}" aria-label="${esc(h.name)}"><canvas data-spr="${h.id}"></canvas><span>${esc(h.name)}</span></button>`).join('')}</div>
-    <h2>Units</h2>
-    <div class="seg"><button data-units="lb" class="${!metric() ? 'on' : ''}">Imperial · lb</button><button data-units="kg" class="${metric() ? 'on' : ''}">Metric · kg</button></div>
-    ${account ? `<h2>Tuko account</h2><div class="card" id="acct"></div>` : ''}
-    <h2>Your data</h2>
-    <div style="display:grid;gap:10px">
-      <div class="ab"><button class="big ghost" data-act="export">Export</button><button class="big ghost" data-act="import">Import</button></div>
+  <!-- The "device": a little LCD with your buddy, like a pocket monster on your belt. -->
+  <section id="device" aria-label="Your buddy">
+    <div class="lcd">
+      <canvas id="buddy" width="128" height="128" aria-hidden="true"></canvas>
+      <div class="lcdInfo">
+        <div class="lcdName"><span id="buddyName">Betty Lou</span> <span class="lv">Lv <b id="buddyLv">1</b></span></div>
+        <div class="xp" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100"><i id="xpFill"></i></div>
+        <div class="lcdStats">
+          <div><b id="statSets">0</b><span>sets today</span></div>
+          <div><b id="statVol">0</b><span id="statVolUnit">lb moved</span></div>
+          <div><b id="statStreak">0</b><span>day streak</span></div>
+        </div>
+      </div>
+      <div id="bubble" class="bubble" role="status" aria-live="polite"></div>
     </div>
-    <p class="note">Import takes your old tracker spreadsheet (.xlsx) or a FitMon export (.json). How it felt: dark green very easy, light green easy, yellow moderate, light red hard, dark red very hard or a fail.</p>
-    <div class="foot">FitMon · part of <a href="https://bytuko.fun">bytuko.fun</a></div>`;
-  document.querySelectorAll('[data-spr]').forEach(c => new Hopper(c, c.dataset.spr, db.hopper === c.dataset.spr ? 'flex' : 'idle'));
-  renderSettingsAcct();
-}
-function renderSettingsAcct() {
-  const el = document.getElementById('acct'); if (!el) return;
-  const u = acctState.user;
-  el.innerHTML = u
-    ? `<div class="acct">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<div class="av">★</div>`}<div>${esc(u.name || 'Signed in')}<small>${esc(u.email || '')}</small></div></div>
-       <div style="color:var(--muted);font-size:14px">${acctState.status === 'error' ? 'Couldn’t reach your account. FitMon keeps saving here and tries again.' : 'Your log is saved to your Tuko account, the same one as Farm Hop and Hearth & Highlands.'}</div>
-       <button class="big ghost" data-act="signout">Sign out</button>`
-    : `<div style="font-size:15px">Sign in to keep your log on every device. Without it, FitMon saves on this phone.</div>
-       <button class="gbtn" data-act="signin">${ICON.g} Sign in with Google</button>`;
-}
+  </section>
 
-// ---------- render ----------
-let wake = null;
-async function updateWake() {
-  const want = (view.name === 'session' || view.name === 'log') && activeSession();
-  try {
-    if (want && !wake && 'wakeLock' in navigator) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); }
-    if (!want && wake) { wake.release(); wake = null; }
-  } catch {}
-}
-function render() {
-  closeSheet();
-  ({ home: renderHome, session: renderSession, log: renderLog, progress: renderProgress, settings: renderSettings, all: renderAll }[view.name] || renderHome)();
-  updateWake();
-}
+  <main id="main">
+    <!-- Log: the day's sets, then + Add exercise → set up → Start → working → Log It -->
+    <section id="view-log" class="view">
+      <div id="logHome">
+        <div class="dateRow">
+          <button id="dayPrev" class="icon" aria-label="Previous day">&lsaquo;</button>
+          <input id="logDate" type="date" aria-label="Day">
+          <button id="dayNext" class="icon" aria-label="Next day">&rsaquo;</button>
+          <button id="dayToday" class="small">Today</button>
+        </div>
+        <button id="addEx" class="primary big">+ Add exercise</button>
+        <div id="dayList"></div>
+      </div>
 
-// The old tracker spreadsheet (.xlsx) or a FitMon export (.json), picked on this device.
-// Sheet weights are in lb; each gym day becomes a finished session.
-async function importFile(file) {
-  if (/\.json$/i.test(file.name) || file.type === 'application/json') {
-    try { db = merge(db, JSON.parse(await file.text())); save(); toast('Imported'); render(); }
-    catch { toast('That file isn’t a FitMon export'); }
-    return;
-  }
-  let days;
-  try { days = await (await import('./sheet-import.js')).readTrackerSheet(file); }
-  catch (err) { console.warn(err); toast('Couldn’t read that spreadsheet'); return; }
-  if (!days.length) { toast('No gym days found in that sheet'); return; }
-  const ids = new Set(allExercises().map(e => e.id));
-  let added = 0;
-  for (const day of days) {
-    const id = 'sheet-' + day.date;
-    if (db.sessions.some(x => x.id === id)) continue;
-    const t0 = new Date(day.date + 'T18:00').getTime();
-    const s = { id, date: day.date, t0, end: t0 + 36e5, u: Date.now(), items: [] };
-    for (const e of day.items) {
-      const ex = slug(e.name);
-      if (!ids.has(ex)) { db.exercises.push({ id: ex, name: e.name, kind: e.min != null ? 'c' : 'w', u: Date.now() }); ids.add(ex); }
-      const it = { id: uid(), ex, t: t0 };
-      if (e.min != null) Object.assign(it, { min: e.min, km: e.km || 0 });
-      else Object.assign(it, { w: (e.w || 0) * LB, reps: e.reps, sets: e.sets });
-      if (e.d) it.d = e.d;
-      s.items.push(it);
-    }
-    db.sessions.push(s); added++;
-  }
-  db.seeded = true; save(); toast(added ? `Imported ${added} gym days` : 'Those days are already here'); render();
-}
+      <form id="setForm" class="card" autocomplete="off" hidden>
+        <div class="formTop"><button type="button" id="setupBack" class="plain small">&lsaquo; Back</button><span id="setupDay" class="muted small"></span></div>
+        <label class="field">
+          <span>Exercise</span>
+          <input id="exInput" list="exList" placeholder="e.g. Bench Press" required enterkeyhint="next">
+          <datalist id="exList"></datalist>
+        </label>
+        <div id="lastTime" class="lastTime" hidden></div>
+        <div class="nums">
+          <label class="field num">
+            <span>Weight (<i class="unit">lb</i>)</span>
+            <div class="stepper">
+              <button type="button" class="icon" data-step="w:-1" aria-label="Less weight">&minus;</button>
+              <input id="wInput" type="number" inputmode="decimal" step="any" min="0" placeholder="0">
+              <button type="button" class="icon" data-step="w:1" aria-label="More weight">+</button>
+            </div>
+          </label>
+          <label class="field num">
+            <span>Reps</span>
+            <div class="stepper">
+              <button type="button" class="icon" data-step="r:-1" aria-label="Fewer reps">&minus;</button>
+              <input id="rInput" type="number" inputmode="numeric" step="1" min="0" placeholder="0" required>
+              <button type="button" class="icon" data-step="r:1" aria-label="More reps">+</button>
+            </div>
+          </label>
+        </div>
+        <button id="startSet" class="primary big" type="submit">Start</button>
+        <div id="exToday"></div>
+      </form>
 
-// ---------- events ----------
-document.addEventListener('click', e => {
-  if (e.target.closest('[data-close]')) return closeSheet();
-  const t = sel => e.target.closest(sel);
-  let b;
-  if ((b = t('[data-units]'))) { db.units = b.dataset.units; db.setU = Date.now(); save(); return render(); }
-  if ((b = t('[data-hopper]'))) { db.hopper = b.dataset.hopper; db.setU = Date.now(); save(); return render(); }
-  if ((b = t('[data-kind]'))) { newKind = b.dataset.kind; document.querySelectorAll('[data-kind]').forEach(x => x.classList.toggle('on', x === b)); return; }
-  if ((b = t('[data-feel]'))) {
-    const d = +b.dataset.feel; draft.d = draft.d === d ? 0 : d;
-    document.querySelectorAll('[data-feel]').forEach(x => x.classList.toggle('on', +x.dataset.feel === draft.d));
-    document.getElementById('dname').textContent = draft.d ? DIFF[draft.d].name.toUpperCase() : '';
-    if (logHopper) logHopper.diff = draft.d;
-    return;
-  }
-  if ((b = t('[data-pick]'))) { closeSheet(); return openLogger(view.id, b.dataset.pick); }
-  if (!(b = t('[data-act]'))) return;
-  const act = b.dataset.act, s = view.id && sessionById(view.id);
-  switch (act) {
-    case 'home': return go({ name: 'home' });
-    case 'settings': return go({ name: 'settings' });
-    case 'progress': return go({ name: 'progress' });
-    case 'all': return go({ name: 'all' });
-    case 'start': {
-      const n = { id: uid(), date: today(), t0: Date.now(), items: [], u: Date.now() };
-      db.sessions.push(n); save(); return go({ name: 'session', id: n.id });
-    }
-    case 'resume': return go({ name: 'session', id: activeSession().id });
-    case 'open': return go({ name: 'session', id: b.dataset.id });
-    case 'finish':
-      if (!s.items.length) { db.tomb[s.id] = Date.now(); save(); return go({ name: 'home' }); }
-      s.end = Date.now(); s.u = Date.now(); save(); account?.flush(); go({ name: 'home' });
-      return toast(`Session saved · ${s.items.length} exercises`);
-    case 'delsession':
-      db.tomb[s.id] = Date.now(); save(); go({ name: 'home' });
-      return toast('Session deleted', 'Undo', () => { delete db.tomb[s.id]; s.u = Date.now(); save(); render(); });
-    case 'add': return openPicker();
-    case 'edit': { const it = s.items.find(i => i.id === b.dataset.id); return openLogger(s.id, it.ex, it.id); }
-    case 'back': return go({ name: 'session', id: draft.sid });
-    case 'logit': return commitLog();
-    case 'addweight': draft.w = fromW(wStep()); return render();
-    case 'delitem': { const ss = sessionById(draft.sid); ss.items = ss.items.filter(i => i.id !== draft.id); ss.u = Date.now(); save(); return go({ name: 'session', id: ss.id }); }
-    case 'newex': return openNewEx(document.getElementById('q')?.value.trim() || '');
-    case 'savenew': {
-      const name = document.getElementById('nname').value.trim(); if (!name) return;
-      const id = slug(name) || uid();
-      if (!allExercises().some(x => x.id === id)) db.exercises.push({ id, name, kind: newKind, u: Date.now() });
-      save(); closeSheet(); return openLogger(view.id, id);
-    }
-    case 'toggle': return b.classList.toggle('open');
-    case 'signin': return account?.signIn().catch(err => { console.warn(err); toast('Google sign-in didn’t finish'); });
-    case 'signout': return account?.signOut();
-    case 'export': {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' }));
-      const a = document.createElement('a'); a.href = url; a.download = `fitmon-${today()}.json`; document.body.append(a); a.click(); a.remove();
-      return setTimeout(() => URL.revokeObjectURL(url), 2000);
-    }
-    case 'import': return document.getElementById('file').click();
-  }
-});
-document.addEventListener('change', e => {
-  if (e.target.id !== 'file' || !e.target.files[0]) return;
-  importFile(e.target.files[0]); e.target.value = '';
-});
-// steppers: tap to step, hold to keep going
-let hold = null;
-document.addEventListener('pointerdown', e => {
-  const b = e.target.closest('[data-step]'); if (!b) return;
-  e.preventDefault();
-  const k = b.dataset.step, d = +b.dataset.dir; bump(k, d);
-  let n = 0; hold = setTimeout(function rep() { bump(k, d); n++; hold = setTimeout(rep, n > 6 ? 70 : 140); }, 420);
-});
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, () => { clearTimeout(hold); hold = null; });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && document.activeElement?.id === 'nname') document.querySelector('[data-act=savenew]').click(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) updateWake(); });
+      <div id="active" class="card active" hidden>
+        <div class="activeTop"><b id="actEx"></b><span id="actTarget" class="muted"></span></div>
+        <canvas id="stage" width="192" height="160" aria-hidden="true"></canvas>
+        <div id="timer" class="timer" role="timer" aria-live="off">0:00</div>
+        <button id="logIt" class="primary big">Log It</button>
+        <button id="cancelSet" class="plain small">Cancel this set</button>
+      </div>
+    </section>
 
-render();
-</script>
+    <!-- History -->
+    <section id="view-history" class="view" hidden>
+      <h2>History</h2>
+      <div id="historyList"></div>
+    </section>
+
+    <!-- Progress -->
+    <section id="view-progress" class="view" hidden>
+      <h2>Progress</h2>
+      <p class="muted small">Best set and estimated one-rep max for each exercise. The line is your heaviest set each day.</p>
+      <div id="progressList"></div>
+    </section>
+
+    <!-- Buddy & settings -->
+    <section id="view-me" class="view" hidden>
+      <h2>Buddy</h2>
+      <div id="buddyPick" class="buddyPick" role="radiogroup" aria-label="Choose your buddy"></div>
+
+      <h2>Units</h2>
+      <div class="seg" role="radiogroup" aria-label="Units">
+        <button data-units="imperial">Pounds (lb)</button>
+        <button data-units="metric">Kilograms (kg)</button>
+      </div>
+
+      <h2>Your spreadsheet</h2>
+      <p class="muted small">Bring in your old log from Excel, Google Sheets (download as .xlsx or .csv) or Numbers. The file stays on this phone; FitMon keeps only the sets it reads.</p>
+      <div class="row">
+        <button id="importBtn" class="primary">Import spreadsheet&hellip;</button>
+        <input id="importFile" type="file" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" hidden>
+      </div>
+
+      <h2>Backup</h2>
+      <div class="row">
+        <button id="exportCsv">Download CSV</button>
+        <button id="exportJson">Download backup</button>
+        <button id="restoreBtn">Restore backup&hellip;</button>
+        <input id="restoreFile" type="file" accept=".json" hidden>
+      </div>
+
+      <h2>Account</h2>
+      <p id="acctText" class="muted small">Sign in with Google to keep your log safe and see it on every device. Same account as Farm Hop and the other Fun by Tuko games.</p>
+      <div class="row">
+        <button id="signIn" class="primary">Sign in with Google</button>
+        <button id="signOut" hidden>Sign out</button>
+      </div>
+
+      <h2>Start over</h2>
+      <div class="row"><button id="wipe" class="danger">Delete everything on this device</button></div>
+
+      <p class="foot muted small"><a href="https://bytuko.fun">Fun by Tuko</a> &middot; FitMon</p>
+    </section>
+  </main>
+
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-tab="log" class="on"><span class="ti">&#9998;</span>Log</button>
+    <button role="tab" data-tab="history"><span class="ti">&#9776;</span>History</button>
+    <button role="tab" data-tab="progress"><span class="ti">&#9650;</span>Progress</button>
+    <button role="tab" data-tab="me"><span class="ti">&#9733;</span>Buddy</button>
+  </nav>
+</div>
+
+<!-- First open -->
+<dialog id="welcome">
+  <form method="dialog" class="sheet">
+    <canvas id="welcomeSprite" width="96" height="96" aria-hidden="true"></canvas>
+    <h2>Welcome to FitMon</h2>
+    <p>Log your sets, rate how each one felt, and your buddy levels up as you train.</p>
+    <p class="muted small">Have a workout spreadsheet already? Bring it in now or any time later from the Buddy tab.</p>
+    <div class="row col">
+      <button id="welcomeImport" value="import" class="primary big">Import my spreadsheet</button>
+      <button value="fresh" class="big">Start fresh</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Spreadsheet columns -->
+<dialog id="mapper">
+  <form method="dialog" class="sheet wide">
+    <h2>Match your columns</h2>
+    <p class="muted small">FitMon guessed which column is which. Fix anything that's off, then import. Blank dates and exercise names carry down from the row above, and "8/8/6" in one cell becomes three sets.</p>
+    <label class="field" id="sheetRow"><span>Sheet</span><select id="mapSheet"></select></label>
+    <div id="mapFields" class="mapFields"></div>
+    <label class="field"><span>Weights in the file are in</span>
+      <select id="mapUnits"><option value="imperial">Pounds (lb)</option><option value="metric">Kilograms (kg)</option></select>
+    </label>
+    <label class="check"><input id="mapReplace" type="checkbox"> Replace what's already in FitMon (otherwise add to it)</label>
+    <div id="mapPreview" class="preview"></div>
+    <div class="row end">
+      <button value="cancel">Cancel</button>
+      <button id="mapGo" value="go" class="primary">Import</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit a set -->
+<dialog id="editor">
+  <form method="dialog" class="sheet">
+    <h2 id="edTitle">Edit set</h2>
+    <label class="field"><span>Exercise</span><input id="edEx" list="exList"></label>
+    <div class="nums three">
+      <label class="field num"><span>Weight (<i class="unit">lb</i>)</span><input id="edW" type="number" inputmode="decimal" step="any" min="0"></label>
+      <label class="field num"><span>Reps</span><input id="edR" type="number" inputmode="numeric" min="0"></label>
+      <label class="field num"><span>Time</span><input id="edT" inputmode="numeric" placeholder="0:00"></label>
+    </div>
+    <fieldset class="diff"><legend>How did it feel?</legend><div id="edDiff" class="diffPick" role="radiogroup"></div></fieldset>
+    <div class="row end">
+      <button value="delete" class="danger">Delete</button>
+      <span class="grow"></span>
+      <button value="cancel">Cancel</button>
+      <button value="save" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Finishing a set -->
+<dialog id="confirm">
+  <form method="dialog" class="sheet">
+    <h2 id="cfTitle">Log it</h2>
+    <fieldset class="diff">
+      <legend>How did it feel? <b id="cfDiffName">Moderate</b></legend>
+      <div id="cfDiff" class="diffPick" role="radiogroup"></div>
+    </fieldset>
+    <div class="nums three">
+      <label class="field num"><span>Weight (<i class="unit">lb</i>)</span><input id="cfW" type="number" inputmode="decimal" step="any" min="0"></label>
+      <label class="field num"><span>Reps</span><input id="cfR" type="number" inputmode="numeric" min="0"></label>
+      <label class="field num"><span>Time</span><input id="cfT" inputmode="numeric" placeholder="0:00" pattern="[0-9]{0,3}(:[0-5]?[0-9])?"></label>
+    </div>
+    <div class="row end">
+      <button value="back">Keep going</button>
+      <button value="save" class="primary">Log It</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="conflict">
+  <form method="dialog" class="sheet">
+    <h2>Two different logs</h2>
+    <p>This phone and your account both changed since they last matched. Which log do you want to keep?</p>
+    <p id="conflictInfo" class="muted small"></p>
+    <div class="row col">
+      <button value="account" class="primary big">Keep the account's log</button>
+      <button value="device" class="big">Keep this phone's log</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

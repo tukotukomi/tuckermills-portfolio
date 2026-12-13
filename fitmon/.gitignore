@@ -1,0 +1,14 @@
+# Personal workout data: upload in-app, never commit
+*.xlsx
+*.xls
+*.csv
+*.ods
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Dependencies / builds
+node_modules/
+dist/

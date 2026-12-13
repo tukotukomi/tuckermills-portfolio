@@ -1,3 +1,4 @@
+// Tucker's own Planet Fitness tracker layout (from the first FitMon, kept for its import).
 // Reads the old Planet Fitness tracker spreadsheet (.xlsx) in the browser, with no library:
 // an .xlsx is a zip of XML files, unzipped here with DecompressionStream. Nothing is uploaded;
 // the file is read on this device only.

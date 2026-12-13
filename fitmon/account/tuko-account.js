@@ -1,7 +1,7 @@
+// Tuko account (FitMon's copy of farmhop/account/tuko-account.js; adds 'fitmon').
 // Tuko account: Google sign-in and cloud saves, shared by Tucker's sites (Farm Hop,
-// Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, FitMon). A copy of
-// farmhop/account/tuko-account.js (the original, with firestore.rules beside it): keep
-// the two the same. Firebase does the security: Google
+// Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, which keeps a copy:
+// tuckermills portfolio/highlands/tuko-account.js). Firebase does the security: Google
 // signs people in, and Firestore's rules (firestore.rules, next to this file) let
 // each person read and write only their own saves, one document per site:
 //
