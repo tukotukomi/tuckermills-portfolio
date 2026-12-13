@@ -27,22 +27,25 @@ let view = 'home';
 function commit() { save(state); acct?.changed(); render(); }
 
 // The account copy is packed small (a Firestore document holds 1 MB, about 40,000 sets this way):
-// exercise names once, then each set as [day, exercise, kg x 100, reps, difficulty, seconds?].
+// exercise names once, then each set as one line of text "day,exercise,kg x 100,reps,difficulty[,seconds]",
+// and each finished session as "day,start (s),length (s)". Text, because Firestore can't hold a list
+// inside a list.
 const EPOCH = Date.UTC(2000, 0, 1);
 const dayNum = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - EPOCH) / 864e5);
 const numDay = n => new Date(EPOCH + n * 864e5).toISOString().slice(0, 10);
 function pack(s) {
   const names = exercises(s.sets), ix = new Map(names.map((n, i) => [n, i]));
   return { v: 1, units: s.units, buddy: s.buddy, ex: names,
-    g: (s.sessions || []).map(x => [dayNum(x.date), Math.round(x.t0 / 1000), Math.round((x.end - x.t0) / 1000)]),
-    s: [...s.sets].sort(byDate).map(x => x.secs ? [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff, x.secs] : [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff]) };
+    g: (s.sessions || []).map(x => [dayNum(x.date), Math.round(x.t0 / 1000), Math.round((x.end - x.t0) / 1000)].join(',')),
+    s: [...s.sets].sort(byDate).map(x => [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff, ...(x.secs ? [x.secs] : [])].join(',')) };
 }
+const row = r => Array.isArray(r) ? r : String(r).split(',').map(Number);
 function unpack(d) {
   if (d && Array.isArray(d.sessions)) return fromV1(d);   // saved by the first FitMon
   if (!d || !Array.isArray(d.s)) return blank();
   return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'betty',
-    sessions: (d.g || []).map(([n, t0, len]) => ({ date: numDay(n), t0: t0 * 1000, end: (t0 + len) * 1000 })),
-    sets: d.s.map(([n, e, kg, reps, df, secs], i) => ({ id: 'c' + i.toString(36), date: numDay(n), ex: d.ex[e], kg: kg / 100, reps, diff: df, t: i, ...(secs ? { secs } : {}) })) };
+    sessions: (d.g || []).map(row).map(([n, t0, len]) => ({ date: numDay(n), t0: t0 * 1000, end: (t0 + len) * 1000 })),
+    sets: d.s.map(row).map(([n, e, kg, reps, df, secs], i) => ({ id: 'c' + i.toString(36), date: numDay(n), ex: d.ex[e], kg: kg / 100, reps, diff: df, t: i, ...(secs ? { secs } : {}) })) };
 }
 
 // ---------- account ----------
