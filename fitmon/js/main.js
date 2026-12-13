@@ -1,4 +1,5 @@
 import { BUDDIES, buddy, Hopper, moveFor } from './sprites.js';
+import { applyTheme, themeFor } from './theme.js';
 import { DIFF, LB, V1_NAMES, blank, load, fromV1, save, uid, today, ymd, shown, toKg, unitLabel, step, e1rm, xpOf, level, streak, byDate, exercises, canonical } from './data.js';
 import { readFile, guess, convert, FIELDS } from './import.js';
 import { readTrackerSheet } from './tracker-sheet.js';
@@ -217,7 +218,7 @@ function go(v) {
   if (v === 'active' && !active) v = 'home';
   view = v;
   render();
-  scrollTo(0, 0);
+  $('#main').scrollTo(0, 0);
 }
 const PARENT = { session: 'home', setup: 'session', active: 'session', history: 'home', progress: 'home', me: 'home' };
 $('#back').onclick = () => go(view === 'setup' && active ? 'active' : PARENT[view] || 'home');
@@ -226,6 +227,7 @@ $('#toHistory').onclick = () => go('history');
 $('#toProgress').onclick = () => go('progress');
 
 function render() {
+  applyTheme(buddy(state.buddy).id);   // the whole device takes its hopper's colours
   $$('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
   const top = view === 'home';
   $('#word').hidden = !top; $('#back').hidden = top;
@@ -242,12 +244,11 @@ function render() {
   requestAnimationFrame(pinMini);
 }
 
-function renderDock() {
+function renderDock() {   // Start and Log It, in the device's button slot
   const b = $('#dockBtn');
-  $('#dock').hidden = !['home', 'session', 'setup', 'active'].includes(view);
-  b.hidden = !(view === 'setup' || view === 'active');
-  if (view === 'setup') { b.innerHTML = ICON.play + ' Start'; b.className = 'big'; }
-  if (view === 'active') { b.innerHTML = ICON.check + ' Log It'; b.className = 'big pink'; }
+  $('#devDock').hidden = !(view === 'setup' || view === 'active');
+  if (view === 'setup') { b.innerHTML = ICON.play + ' Start'; b.className = 'lcdbtn'; }
+  if (view === 'active') { b.innerHTML = ICON.check + ' Log It'; b.className = 'lcdbtn ink'; }
 }
 $('#dockBtn').onclick = () => view === 'setup' ? start() : view === 'active' ? openConfirm() : null;
 
@@ -604,7 +605,7 @@ $('#confirm').addEventListener('close', () => {
   draft = null;
   open.add(ex);   // back on the session, with this exercise's sets showing
   view = 'session';
-  scrollTo(0, 0);
+  $('#main').scrollTo(0, 0);
   commit();
   hop();
   toast(`Logged ${ex}`, 'Undo', () => { state.sets = state.sets.filter(x => x.id !== set.id); commit(); });
@@ -694,8 +695,8 @@ function renderProgress() {
 }
 function spark(cv, ys) {   // chunky lime pixels, like the LCD
   const W = 48, H = 18; cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
-  g.fillStyle = '#e6ff9a';
+  const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+  g.fillStyle = css.getPropertyValue('--lime').trim() || '#e6ff9a';
   if (ys.length < 2) { g.fillRect(W - 4, H / 2 - 1, 3, 3); return; }
   const lo = Math.min(...ys), hi = Math.max(...ys);
   const pt = i => [Math.round(1 + i * (W - 3) / (ys.length - 1)), Math.round(H - 2 - (hi === lo ? .5 : (ys[i] - lo) / (hi - lo)) * (H - 4))];
@@ -703,7 +704,7 @@ function spark(cv, ys) {   // chunky lime pixels, like the LCD
     const [x0, y0] = pt(i - 1), [x1, y1] = pt(i), n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     for (let k = 0; k <= n; k++) g.fillRect(Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n), 1, 1);
   }
-  const [x, y] = pt(ys.length - 1); g.fillStyle = '#ff7fb8'; g.fillRect(x - 1, y - 1, 3, 3);
+  const [x, y] = pt(ys.length - 1); g.fillStyle = css.getPropertyValue('--pink').trim() || '#ff7fb8'; g.fillRect(x - 1, y - 1, 3, 3);
 }
 
 // ---------- settings ----------
@@ -714,6 +715,9 @@ function renderMe() {
     btn.setAttribute('role', 'radio'); btn.setAttribute('aria-checked', String(state.buddy === b.id)); btn.setAttribute('aria-label', b.name);
     const cv = el('canvas');
     btn.append(cv, el('span', { textContent: b.name }));
+    const t = themeFor(b.id);   // each tile is a little window onto that hopper's own device
+    for (const k of ['--wall', '--wall-d', '--stripe', '--stripe2', '--floor', '--floor-d', '--lcd-ink']) btn.style.setProperty(k, t[k]);
+    btn.style.setProperty('--tile-shell', t['--shell']);
     mount.push(() => new Hopper(cv, b.id, state.buddy === b.id ? 'cheer' : 'idle'));   // once it's on the page
     btn.onclick = () => { state.buddy = b.id; commit(); toast(`${b.name} is your hopper`); };
     return btn;

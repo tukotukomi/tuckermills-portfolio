@@ -28,8 +28,11 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
   block wall with a pink and butter stripe, rubber floor), everything under it sits on a dark
   bytuko-purple LCD, lists are flat rows, and what used to pop up takes the whole screen.
   Buttons are lit like the LCD's own.
-- **Pinned LCD**: scroll down and a small LCD stays at the top, with the same hopper still
-  animating and the same HUD (clocks keep ticking).
+- **Your own device**: the whole interface takes the chosen hopper's Hearth & Highlands colours
+  (`js/theme.js`): the shell is its primary, the buttons its secondary, the dark below and the lit
+  screen are derived third and fourth colours. Every text pairing is contrast-checked (4.5:1).
+  The "How did it feel?" faces and difficulty colours are the same on every device.
+- **Locked screen**: the top bar, LCD and its buttons stay put; only the lists and pages below scroll.
 - **History**: every session, with each set's difficulty colour.
 - **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
 - **Your hopper**: any of the 13 Farm Hop hoppers, as rigged pixel sprites (`js/hoppers.js`, from

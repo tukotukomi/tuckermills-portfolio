@@ -573,3 +573,86 @@ dialog.sheet::backdrop{background:var(--bg) linear-gradient(rgba(214,206,255,.04
 .dock .lcdbtn.ink{box-shadow:inset 0 3px 0 rgba(255,211,107,.18)}
 .dock .lcdbtn:active{transform:none;filter:brightness(.94)}
 .dock .devbtns.two .lcdbtn + .lcdbtn{border-left:3px solid #2a2150}
+
+/* =====================================================================
+   Locked: the top bar, the LCD and its buttons stay put; only the
+   lists and pages below them scroll.
+   ===================================================================== */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.app{height:100dvh;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
+.app > .top,.app > .device{flex:none}
+#main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--safe-b) + 24px)}
+.app.docked #main{padding-bottom:calc(var(--safe-b) + 92px)}
+.lcd{height:clamp(190px,32vh,300px)}
+.device .devbtns{margin:0}
+.device .lcdbtn{min-height:56px;padding-bottom:0;font-size:16px}
+.brand{margin:8px 16px 4px}
+.minidev{display:none}   /* the LCD never scrolls away now */
+
+/* =====================================================================
+   Each hopper's own device. Colours come from js/theme.js (from the
+   hopper's Hearth & Highlands colours): the shell is its primary, the
+   buttons its secondary, the dark below and the lit screen are its third
+   and fourth. Nothing here names a colour of its own.
+   ===================================================================== */
+body{background:radial-gradient(900px 520px at 50% -120px,var(--bg-top),transparent 70%) no-repeat,var(--bg)}
+body::before{background:
+  linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px) 0 0/4px 4px,
+  linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px) 0 0/4px 4px}
+
+/* the shell: the top bar, the strip above the screen, the frame round the buttons */
+.top{background:linear-gradient(180deg,var(--shell-hi),var(--shell));color:var(--shell-on);
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.08)}
+.top .back,.top .pillbtn,.top .roundbtn{color:var(--shell-on)}
+.top .pillbtn,.top .roundbtn{background:rgba(0,0,0,.12);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.14)}
+.top .roundbtn svg{stroke:currentColor}
+.top .word b{filter:drop-shadow(0 2px 0 var(--shell-ink)) drop-shadow(0 0 1px var(--shell-ink))}
+.top .word i{color:var(--shell-on);text-shadow:none;opacity:.85}
+.pillbtn .led{box-shadow:0 0 0 2px var(--shell-ink)}
+.bezel .cap{background:var(--shell-lo);color:var(--shell-on)}
+.bezel .cap .bar{background:rgba(0,0,0,.25)}
+.bezel{background:var(--shell)}
+.lcd{border-top:4px solid var(--shell-ink);border-bottom:4px solid var(--shell-ink);box-shadow:inset 0 0 0 2px rgba(0,0,0,.1),inset 0 8px 16px rgba(0,0,0,.08)}
+
+/* the device's buttons: real, rounded, pressable, sitting in the shell */
+.device .devbtns{background:var(--shell);padding:10px 12px 8px;gap:10px}
+.device .devbtns.two{grid-template-columns:1fr 1.7fr}
+.device .devbtns.two .lcdbtn + .lcdbtn{border-left:0}
+.device .lcdbtn{min-height:52px;border-radius:14px;font-size:15px;padding-bottom:0;color:var(--btn-on);
+  background:linear-gradient(180deg,var(--btn-hi),var(--btn) 70%);
+  box-shadow:inset 0 -3px 0 var(--btn-lo),0 4px 0 var(--shell-ink),0 7px 12px rgba(0,0,0,.22)}
+.device .lcdbtn:active{transform:translateY(3px);filter:none;box-shadow:inset 0 -1px 0 var(--btn-lo),0 1px 0 var(--shell-ink)}
+.device .lcdbtn.dim{color:var(--btn2-on);background:linear-gradient(180deg,var(--btn2-hi),var(--btn2) 70%);
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 4px 0 var(--shell-ink),0 7px 12px rgba(0,0,0,.22)}
+.device .lcdbtn.ink{color:var(--lime);background:var(--lcd-ink);
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,.4),0 4px 0 var(--shell-ink),0 7px 12px rgba(0,0,0,.22)}
+.lcdbtn::after,.big::after{opacity:.12}
+/* the bottom lip of the shell, with a little speaker grille */
+.lip{height:18px;background:linear-gradient(180deg,var(--shell),var(--shell-lo));border-radius:0 0 26px 26px;
+  display:flex;justify-content:flex-end;align-items:flex-start;gap:5px;padding:2px 26px 0;box-shadow:0 6px 14px rgba(0,0,0,.3)}
+.lip i{width:4px;height:9px;border-radius:2px;background:var(--shell-ink);opacity:.55;transform:skewX(-22deg)}
+
+/* the dark below: the screen, switched off */
+.big{color:var(--btn-on);background:linear-gradient(180deg,var(--btn-hi),var(--btn) 70%);border-radius:12px;
+  box-shadow:inset 0 -3px 0 var(--btn-lo),0 4px 0 rgba(0,0,0,.45)}
+.big.ghost{color:var(--btn2-on);background:linear-gradient(180deg,var(--btn2-hi),var(--btn2) 70%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 4px 0 rgba(0,0,0,.45)}
+.big.pink{color:var(--lime);background:var(--lcd-ink);box-shadow:inset 0 0 0 2px var(--hair),0 4px 0 rgba(0,0,0,.45)}
+.big.danger{color:#a3122e!important}
+.pm{color:var(--shell-on);background:radial-gradient(circle at 35% 30%,var(--shell-hi),var(--shell));box-shadow:0 5px 0 var(--shell-ink),0 8px 16px rgba(0,0,0,.35)}
+.pm.plus{color:var(--btn-on);background:radial-gradient(circle at 35% 30%,var(--btn-hi),var(--btn));box-shadow:0 5px 0 var(--btn-lo),0 8px 16px rgba(0,0,0,.35)}
+.pm:active{box-shadow:0 1px 0 var(--shell-ink)}
+.pm.plus:active{box-shadow:0 1px 0 var(--btn-lo)}
+.minitabs button.on,.seg button.on,.calgrid .d.sel{background:var(--lime);color:var(--accent-on)}
+.toast{background:var(--bg-top);color:var(--text)}
+.toast button{background:var(--lime);color:var(--accent-on)}
+.calgrid .d.out{color:var(--muted);opacity:.45}
+.search::placeholder{color:var(--muted)}
+.card,.hist{background:rgba(255,255,255,.035)}
+.hist button,.preview .chip,.lastline button{background:rgba(255,255,255,.07)}
+.lcd .say{background:#fff;border-color:var(--lcd-ink);color:var(--lcd-ink)}
+.lcd .tag{background:var(--lcd-ink);color:var(--wall)}
+.cast button{box-shadow:inset 0 0 0 3px var(--tile-shell,transparent)}
+.cast button.on{box-shadow:inset 0 0 0 3px var(--tile-shell,transparent),0 0 0 3px var(--bg),0 0 0 6px var(--lime)}
+.cast span{color:var(--lcd-ink);text-shadow:0 1px 0 rgba(255,255,255,.6)}
+/* the same on every device: the five faces, their colours, and the ring on the chosen one */
+.feel button.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px #ffffff}
