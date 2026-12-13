@@ -19,7 +19,7 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
 - **Add exercise** opens a picker with the Planet Fitness machines, what you did last gym day
   first → weight and reps → **Start**. Your hopper does the exercise while a timer runs;
   **Log It** asks how it felt (5 colours, dark green very easy to dark red very hard / fail) and
-  lets you fix weight, reps and time. Then it's ready for the next set. Tap any logged set to edit
+  lets you fix weight, reps and time, then takes you back to the session. Tap any logged set to edit
   or delete it; past gym days can be added to from History.
 - **Recent / Calendar** on the home screen: the last few sessions, or a week you swipe through
   (or the whole month) with a dot for each session, coloured by its hardest set, and the chosen

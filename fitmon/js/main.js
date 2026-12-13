@@ -598,8 +598,10 @@ $('#confirm').addEventListener('close', () => {
   state.sets.push(set);
   active = null; keepActive();
   curId = sidOf(set);
-  draft = { ex, kg, reps };   // ready for the next set
-  view = 'setup';
+  draft = null;
+  open.add(ex);   // back on the session, with this exercise's sets showing
+  view = 'session';
+  scrollTo(0, 0);
   commit();
   hop();
   toast(`Logged ${ex}`, 'Undo', () => { state.sets = state.sets.filter(x => x.id !== set.id); commit(); });
