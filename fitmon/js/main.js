@@ -983,10 +983,42 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { up
 
 // ---------- start ----------
 render();
-if (!state.sets.length && !localStorage.getItem('fitmon-welcomed')) {
-  new Hopper($('#welcomeSpr'), buddy(state.buddy).id, 'cheer');
+if (!state.sets.length && !localStorage.getItem('fitmon-welcomed')) welcome();
+// A fresh start: every hopper on the LCD. Tapping one puts the whole device in its colours at once;
+// START keeps the choice and opens the sessions page.
+function welcome() {
+  const tiles = new Map();
+  const pick = id => {
+    state.buddy = id;
+    applyTheme(id);
+    for (const [bid, t] of tiles) {
+      const on = bid === id;
+      t.btn.classList.toggle('on', on); t.btn.setAttribute('aria-checked', String(on));
+      t.hop?.set(bid, on ? 'cheer' : 'idle');
+    }
+    $('#wlName').textContent = `▶ ${buddy(id).name.toUpperCase()}`;
+    $('#wlGo').textContent = `▶ START WITH ${buddy(id).name.toUpperCase()}`;
+    navigator.vibrate?.(8);
+  };
+  $('#wlGrid').replaceChildren(...BUDDIES.map(b => {
+    const btn = el('button', { type: 'button', className: 'wl-hop' });
+    btn.setAttribute('role', 'radio'); btn.setAttribute('aria-label', b.name);
+    const cv = el('canvas');
+    btn.append(cv, el('i'), el('span', { textContent: b.name }));
+    btn.onclick = () => pick(b.id);
+    tiles.set(b.id, { btn, cv });
+    return btn;
+  }));
   $('#welcome').showModal();
-  $('#welcome').addEventListener('close', () => localStorage.setItem('fitmon-welcomed', '1'), { once: true });
+  document.activeElement?.blur?.();
+  for (const [bid, t] of tiles) t.hop = new Hopper(t.cv, bid, 'idle');   // on the page now, so they animate
+  pick(buddy(state.buddy).id);
+  $('#welcome').addEventListener('close', () => {
+    localStorage.setItem('fitmon-welcomed', '1');
+    view = 'home';
+    commit();   // keeps the hopper and paints the device with it
+    say(`${buddy(state.buddy).name} is ready to lift!`);
+  }, { once: true });
 }
 // Offline support. sw.js itself is always fetched fresh (updateViaCache), so a deploy is noticed
 // on the next open; when the new version takes over, the page reloads once to run it.

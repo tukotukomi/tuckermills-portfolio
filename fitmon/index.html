@@ -235,12 +235,17 @@
 
 <!-- First open -->
 <dialog id="welcome" class="sheet">
-  <form method="dialog" class="panel center">
-    <div class="grab"></div>
-    <div class="lcd mini-lcd"><div class="floor"></div><canvas class="spr" id="welcomeSpr"></canvas></div>
-    <h3 style="justify-content:center">Welcome to FitMon</h3>
-    <p class="note">Log your sets, rate how each one felt, and your hopper levels up as you train.</p>
-    <button class="big" value="fresh">Let's go</button>
+  <form method="dialog" class="wl">
+    <!-- a fresh start: the whole LCD is the hopper line-up; tap one and the device takes its colours -->
+    <div class="wl-lcd">
+      <div class="wl-head">
+        <b>WELCOME TO FITMON</b>
+        <span>TAP A HOPPER TO TRAIN WITH</span>
+      </div>
+      <div class="wl-grid" id="wlGrid" role="radiogroup" aria-label="Hoppers"></div>
+      <div class="wl-foot" id="wlName"></div>
+    </div>
+    <button class="lcdbtn wl-go" value="fresh" id="wlGo">▶ START</button>
   </form>
 </dialog>
 
