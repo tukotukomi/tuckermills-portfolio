@@ -168,6 +168,7 @@ function mirror() { $('#mL').innerHTML = noIds($('#hudL').innerHTML); $('#mR').i
 const PHONE = matchMedia('(max-width: 700px)');
 function compact() {   // collapse the LCD for the calendar, on a phone-sized screen
   $('#app').classList.toggle('compact', view === 'home' && homeView === 'cal' && PHONE.matches);
+  $('#app').classList.toggle('timing', view === 'active' && !!active);   // the gym takes the screen while a set runs
 }
 PHONE.addEventListener?.('change', compact);
 setInterval(() => { if ($('#app').classList.contains('compact')) mirror(); }, 250);   // the clocks tick in both
@@ -179,7 +180,9 @@ function say(msg, ms = 3200) {
   sayT = setTimeout(() => { flashing = false; s.textContent = sayDefault; s.hidden = !sayDefault; }, ms);
 }
 function hop() { const l = $('#device .lcd'); l.classList.remove('hop'); void l.offsetWidth; l.classList.add('hop'); }
-function device({ hudL = '', hudR = '', line = '', tag = '', move = 'idle', diff = 0 }) {
+function device({ hudL = '', hudR = '', line = '', tag = '', move = 'idle', diff = 0, banner = null }) {
+  $('#banner').hidden = !banner;
+  if (banner) { $('#bnEx').textContent = banner.ex.toUpperCase(); $('#actTarget').textContent = banner.goal; }
   $('#hudL').innerHTML = hudL;
   $('#hudR').innerHTML = hudR;
   sayDefault = line.toUpperCase();
@@ -618,9 +621,9 @@ function start() {
 let clockT = 0;
 function renderActive() {
   const n = sessById(active.sid || 'd:' + active.date).sets.filter(s => s.ex === active.ex).length + 1;
-  device({ hudL: `EXERCISE TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, tag: active.ex, move: moveFor(active.ex), diff: 0 });
-  $('#actTarget').textContent = active.cardio ? (active.goal ? `GOAL ${Math.round(active.goal / 60)} MIN` : 'NO TIME GOAL')
+  const goal = active.cardio ? (active.goal ? `GOAL ${Math.round(active.goal / 60)} MIN` : 'NO TIME GOAL')
     : (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' REPS';
+  device({ hudL: `EXERCISE TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, move: moveFor(active.ex), diff: 0, banner: { ex: active.ex, goal } });
   tick();
 }
 function tick() {
@@ -634,8 +637,9 @@ function tick() {
   }
   clockT = setTimeout(tick, 1000 - (Date.now() - active.start) % 1000);
 }
-$('#cancelSet').onclick = () => {
-  if (!confirm('Cancel this set? Nothing gets logged.')) return;
+$('#cancelSet').onclick = async () => {
+  if (!active || !await ask('Cancel this set?', 'Nothing gets logged.', 'CANCEL SET', 'KEEP GOING')) return;
+  if (!active) return;
   draft = active.cardio ? { ex: active.ex, cardio: true, kg: 0, reps: 1, min: Math.round((active.goal || 0) / 60) } : { ex: active.ex, kg: active.kg, reps: active.reps };
   active = null; keepActive();
   go('setup');

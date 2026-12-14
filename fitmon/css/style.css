@@ -818,3 +818,23 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 .trio .mini input:focus,.trio .mini input:focus-visible{outline:none}
 /* the faces show their choice with the white ring only, never a focus ring */
 .feel button:focus,.feel button:focus-visible{outline:none}
+
+/* ---------- timing a set: the gym takes the whole screen ---------- */
+/* the exercise and its goal hang over the gym like a banner, above the hopper */
+.lcd .banner{position:absolute;left:50%;top:clamp(62px,12%,96px);transform:translateX(-50%);z-index:2;max-width:calc(100% - 120px);
+  display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 18px 13px;text-align:center;
+  background:var(--lcd-ink);color:var(--wall);font-family:var(--pixel);letter-spacing:.06em;
+  box-shadow:0 4px 0 rgba(0,0,0,.18);
+  clip-path:polygon(0 0,100% 0,100% 100%,calc(50% + 10px) 100%,50% calc(100% - 6px),calc(50% - 10px) 100%,0 100%)}
+.lcd .banner b{font-weight:400;font-size:12px;opacity:.85;overflow-wrap:anywhere}
+.lcd .banner span{font-size:20px;line-height:1.1;color:var(--lime, #fff)}
+.app.timing .device{flex:1;min-height:0;display:flex;flex-direction:column}
+.app.timing .bezel{flex:1;min-height:0;display:flex;flex-direction:column}
+.app.timing .lcd{flex:1;height:auto;min-height:0}
+.app.timing .lcd canvas.spr{height:min(48%,300px);bottom:30%;transform:translate(-50%,50%)}
+.app.timing #main{flex:none;margin-top:0;margin-bottom:0;padding:6px 0 4px;background:none;box-shadow:none;border:0;overflow:visible}
+.app.timing .lip{display:none}
+#view-active{padding:0;text-align:center}
+.linkbtn{display:inline-block;background:none;border:0;padding:8px 14px;font:inherit;font-family:var(--pixel);font-size:12px;letter-spacing:.06em;
+  color:var(--shell-ink);text-decoration:underline;text-underline-offset:4px;text-transform:uppercase;cursor:pointer;min-height:0;box-shadow:none}
+.linkbtn:active{opacity:.6}
