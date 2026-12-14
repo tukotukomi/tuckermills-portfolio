@@ -939,3 +939,10 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 #tour .tour-bubble small{display:block;margin-top:8px;font-size:9px;opacity:.65;line-height:1.4}
 @keyframes tourin{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){#tour .tour-hole,#tour .tour-say{animation:none;transition:none}}
+
+/* ---------- the browser's bars match the device ---------- */
+/* Safari tints its top bar from the page background, and DuckDuckGo shows it under the app:
+   paint it in the hopper's shell (top half) and the shell's darker bottom (bottom half), nothing else */
+html{background:var(--shell) linear-gradient(180deg,var(--shell) 50%,var(--shell-lo) 50%) fixed no-repeat;background-size:100% 100%}
+html body{background:transparent}
+html body::before{display:none}

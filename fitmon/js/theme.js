@@ -75,4 +75,6 @@ export function applyTheme(id) {
   const vars = themeFor(id), root = document.documentElement.style;
   for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', vars['--shell']);
+  root.backgroundColor = vars['--shell'];   // what Safari tints its top bar from
+  try { localStorage.setItem('fitmon-bars', JSON.stringify({ top: vars['--shell'], bottom: vars['--shell-lo'] })); } catch { }
 }

@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FitMon</title>
 <meta name="description" content="FitMon: a pocket gym log with the Farm Hop crew. Part of .fun by tuko.">
-<meta name="theme-color" content="#16143a">
+<meta name="theme-color" content="#ff5fa2">
+<script>
+  // the browser's own bars (Safari's top, DuckDuckGo's bottom) take the hopper's colours from the first frame
+  try {
+    const t = JSON.parse(localStorage.getItem('fitmon-bars') || 'null');
+    if (t) {
+      document.querySelector('meta[name="theme-color"]').content = t.top;
+      const r = document.documentElement.style;
+      r.setProperty('--shell', t.top); r.setProperty('--shell-lo', t.bottom); r.backgroundColor = t.top;
+    }
+  } catch (e) { }
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FitMon">
