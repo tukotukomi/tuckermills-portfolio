@@ -1,5 +1,6 @@
 import { BUDDIES, buddy, Hopper, moveFor } from './sprites.js';
 import { applyTheme, themeFor } from './theme.js';
+import { Radio, STATIONS } from './radio.js';
 import { DIFF, LB, V1_NAMES, blank, load, fromV1, save, uid, today, ymd, shown, toKg, unitLabel, step, e1rm, xpOf, level, streak, byDate, exercises, canonical } from './data.js';
 import { readFile, guess, convert, FIELDS } from './import.js';
 import { readTrackerSheet } from './tracker-sheet.js';
@@ -877,6 +878,42 @@ $('#wipe').onclick = () => {
   if (!confirm('Delete every set on this phone? If you’re signed in, your account copy is replaced too. Download a backup first if you might want it.')) return;
   state = { ...blank(), units: state.units, buddy: state.buddy }; commit(); toast('Fresh start!');
 };
+
+// ---------- the radio ----------
+// The tuner on the LCD opens Fantasy Radio Companion's stations; the music keeps going wherever you go in the app.
+const radio = new Radio();
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const RSTAT = { off: 'OFF', connecting: 'TUNING IN…', buffering: 'BUFFERING…', playing: 'ON AIR', paused: 'PAUSED', error: 'NO SIGNAL' };
+function paintRadio() {
+  const on = radio.playing, s = radio.station;
+  $('#tuner').classList.toggle('on', on);
+  $('#tuner').setAttribute('aria-label', on && s ? `Radio: ${s.name}` : 'Radio');
+  if (!$('#radio').open) return;
+  $('#onair').className = 'onair ' + radio.status;
+  $('#oaStatus').textContent = RSTAT[radio.status] || '';
+  $('#oaName').textContent = s ? s.name : 'Nothing playing';
+  $('#oaSong').textContent = radio.song || (s && on ? '' : s ? '' : 'Pick a station below.');
+  $('#oaPlay').innerHTML = on ? '❚❚ Pause' : ICON.play + ' Play';
+  $('#oaPlay').disabled = !s;
+  $('#oaStop').disabled = radio.status === 'off';
+  $('#oaVol').value = radio.volume;
+  $('#oaNote').textContent = radio.status === 'error' ? 'That station isn’t answering. Try another, or try again in a bit.'
+    : IOS ? 'On iPhone, the side buttons set the volume.' : '';
+  $('#stationList').replaceChildren(...STATIONS.map(st => {
+    const b = el('button', { type: 'button', className: 'row station' + (st === s ? ' cur' : '') + (st.blocked ? ' off' : '') });
+    b.innerHTML = `<div class="main"><div class="t">${esc(st.name)}</div>${st.blocked ? `<div class="s">${esc(st.note)}</div>` : ''}</div>
+      <div class="v">${st === s ? esc(RSTAT[radio.status] || '') : st.blocked ? 'HTTP' : ''}</div>`;
+    b.disabled = !!st.blocked;
+    b.onclick = () => radio.play(st);
+    return b;
+  }));
+}
+radio.onChange = paintRadio;
+$('#tuner').onclick = () => { $('#radio').showModal(); paintRadio(); };
+$('#oaPlay').onclick = () => radio.toggle();
+$('#oaStop').onclick = () => radio.stop();
+$('#oaVol').oninput = e => radio.setVolume(+e.target.value);
+paintRadio();
 
 // ---------- keep the screen on mid-set ----------
 let wake = null;

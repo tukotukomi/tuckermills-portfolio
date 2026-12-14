@@ -33,6 +33,10 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
   screen are derived third and fourth colours. Every text pairing is contrast-checked (4.5:1).
   The "How did it feel?" faces and difficulty colours are the same on every device.
 - **Locked screen**: the top bar, LCD and its buttons stay put; only the lists and pages below scroll.
+- **Radio**: the pixel radio on the left of the LCD opens Fantasy Radio Companion's built-in
+  stations (`js/radio.js`), with now-playing for the stations that publish it, lock-screen
+  controls, and the last station and volume remembered. Final Fantasy Radio is http-only, so (as
+  in FRC) it only plays in the Windows app.
 - **History**: every session, with each set's difficulty colour.
 - **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
 - **Your hopper**: any of the 13 Farm Hop hoppers, as rigged pixel sprites (`js/hoppers.js`, from
