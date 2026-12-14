@@ -831,10 +831,36 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 .app.timing .device{flex:1;min-height:0;display:flex;flex-direction:column}
 .app.timing .bezel{flex:1;min-height:0;display:flex;flex-direction:column}
 .app.timing .lcd{flex:1;height:auto;min-height:0}
-.app.timing .lcd canvas.spr{height:min(48%,300px);bottom:30%;transform:translate(-50%,50%)}
 .app.timing #main{flex:none;margin-top:0;margin-bottom:0;padding:6px 0 4px;background:none;box-shadow:none;border:0;overflow:visible}
 .app.timing .lip{display:none}
 #view-active{padding:0;text-align:center}
 .linkbtn{display:inline-block;background:none;border:0;padding:8px 14px;font:inherit;font-family:var(--pixel);font-size:12px;letter-spacing:.06em;
   color:var(--shell-ink);text-decoration:underline;text-underline-offset:4px;text-transform:uppercase;cursor:pointer;min-height:0;box-shadow:none}
 .linkbtn:active{opacity:.6}
+
+/* ---------- the hopper keeps its shape: sized from the LCD itself, never stretched ---------- */
+.lcd:not(.mini-lcd){container-type:size}
+.lcd:not(.mini-lcd) canvas.spr,.lcd:not(.mini-lcd):has(.say) canvas.spr{
+  --h:min(62cqh,calc(70cqw * 46 / 40));height:var(--h);width:calc(var(--h) * 40 / 46);aspect-ratio:auto;
+  object-fit:contain;object-position:50% 100%}
+/* timing: as big as the gym allows, feet on the floor, clear of the banner above and the speech box below */
+.app.timing .lcd canvas.spr,.app.timing .lcd:has(.say) canvas.spr{
+  --h:min(calc(100cqh - 200px),48cqh,calc(78cqw * 46 / 40),420px);bottom:max(9cqh,54px);transform:translateX(-50%)}
+.app.timing .lcd .banner{top:max(64px,9cqh)}
+
+/* landscape phone, timing a set: the gym on the left at full height, Log It and Cancel down the right */
+@media (orientation:landscape) and (max-height:560px){
+  .app.timing{display:grid;grid-template-columns:1fr min(230px,32vw);grid-template-rows:1fr auto;
+    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .app.timing > .top{display:none}
+  .app.timing .device{display:contents}
+  .app.timing .bezel{grid-column:1;grid-row:1 / 3;min-height:0}
+  .app.timing .bezel .cap{display:none}
+  .app.timing .lcd{border-top:0;border-bottom:0;border-right:4px solid var(--shell-ink)}
+  .app.timing #devDock{grid-column:2;grid-row:1;align-self:end;padding:12px 12px 0}
+  .app.timing #devDock .lcdbtn{min-height:min(120px,30vh)}
+  .app.timing #main{grid-column:2;grid-row:2;padding:6px 0 max(10px,env(safe-area-inset-bottom))}
+  .app.timing .lcd canvas.spr,.app.timing .lcd:has(.say) canvas.spr{--h:min(calc(100cqh - 150px),64cqh,calc(60cqw * 46 / 40));bottom:max(8cqh,50px)}
+  .app.timing .lcd .banner{top:14px}
+  .app.timing .lcd .hud{top:12px}
+}
