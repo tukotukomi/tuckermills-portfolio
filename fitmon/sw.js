@@ -3,7 +3,7 @@
 // browser ask the site whether its copy is still current instead of reusing it for the
 // 10 minutes GitHub Pages allows, so a deploy shows up on the next open. With no network,
 // they come from this cache.
-const CACHE = 'fitmon-v20';
+const CACHE = 'fitmon-v21';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/main.js', 'js/data.js', 'js/sprites.js', 'js/hoppers.js', 'js/theme.js',
   'js/import.js', 'js/tracker-sheet.js', 'account/tuko-account.js', 'account/config.js', 'manifest.webmanifest', 'assets/tuko-lift-192.png', 'assets/tuko-lift-180.png'];
 self.addEventListener('install', e => {

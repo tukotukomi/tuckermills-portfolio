@@ -749,3 +749,11 @@ dialog.sheet::backdrop{background:var(--shell-lo)}
 #ask .note{font-size:15px;line-height:1.45;color:var(--text);opacity:.85;margin:4px 6px 22px}
 #ask .panel > .ab.wide:last-child{margin-top:0}
 #ask h3{font-size:19px}
+
+/* Fill the screen exactly. In an iPhone home-screen app, 100dvh can come up a status bar short
+   (the app draws under the status bar), which left a gap under the lower screen. Pinning to all
+   four edges always fills it; the bottom margin just clears the home indicator. */
+.app{position:fixed;inset:0;height:auto;min-height:0}
+#main{margin-bottom:max(10px,calc(var(--safe-b) - 6px))}
+dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:max(10px,calc(var(--safe-b) - 6px))}
+.panel{height:100%}
