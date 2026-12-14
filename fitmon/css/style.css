@@ -799,3 +799,14 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 .row.station.cur::before{opacity:1}
 .row.station.off{opacity:.5}
 .row.station .v{font-size:11px}
+
+/* The LCD, collapsed (a phone, the calendar open): the big screen folds away and a slim strip with
+   the same hopper and HUD takes its place, so the lower screen gets the room. */
+.minidev{display:block;position:static;padding:0;transform:none;background:none;height:0;overflow:hidden;transition:height .25s ease}
+.minilcd{max-width:none;height:100%;border-radius:0;padding:0 16px;box-shadow:none;
+  border-top:4px solid var(--shell-ink);border-bottom:4px solid var(--shell-ink)}
+.minilcd canvas.spr{height:54px;width:auto;aspect-ratio:40/46;align-self:end}
+.lcd{transition:height .25s ease}
+.app.compact .lcd{height:0;border-width:0;overflow:hidden}
+.app.compact .minidev{height:72px}
+@media (prefers-reduced-motion:reduce){.minidev,.lcd{transition:none}}

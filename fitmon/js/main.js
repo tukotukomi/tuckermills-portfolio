@@ -150,18 +150,16 @@ const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 // ---------- the device ----------
 const hopper = new Hopper($('#spr'), buddy(state.buddy).id);
-// The small one pinned to the top when the big one scrolls away: same hopper, same move, same HUD.
+// The collapsed LCD (on a phone, while the calendar's open): same hopper, same move, same HUD.
 const miniHopper = new Hopper($('#miniSpr'), buddy(state.buddy).id);
 const noIds = h => h.replace(/ id="[^"]*"/g, '');
 function mirror() { $('#mL').innerHTML = noIds($('#hudL').innerHTML); $('#mR').innerHTML = noIds($('#hudR').innerHTML); }
-function pinMini() {
-  const d = $('#device'), spr = $('#spr').getBoundingClientRect();
-  const show = !d.hidden && spr.top + spr.height * 0.6 < 80;   // the hopper is mostly under the strip, or gone
-  $('#minidev').classList.toggle('show', show);
+const PHONE = matchMedia('(max-width: 700px)');
+function compact() {   // collapse the LCD for the calendar, on a phone-sized screen
+  $('#app').classList.toggle('compact', view === 'home' && homeView === 'cal' && PHONE.matches);
 }
-addEventListener('scroll', pinMini, { passive: true });
-addEventListener('resize', pinMini);
-setInterval(() => { if ($('#minidev').classList.contains('show')) mirror(); }, 250);   // the clocks tick in both
+PHONE.addEventListener?.('change', compact);
+setInterval(() => { if ($('#app').classList.contains('compact')) mirror(); }, 250);   // the clocks tick in both
 let sayT = 0, sayDefault = '', flashing = false;
 function say(msg, ms = 3200) {
   const s = $('#say');
@@ -252,7 +250,7 @@ function render() {
   ({ home: renderHome, session: renderSession, setup: renderSetup, active: renderActive, history: renderHistory, progress: renderProgress, me: renderMe }[view])();
   renderDock();
   updateWake();
-  requestAnimationFrame(pinMini);
+  compact();
 }
 
 function renderDock() {   // Start and Log It, in the device's button slot
@@ -286,7 +284,7 @@ function renderHome() {
   let line = `${name} is ready to lift!`;
   if (o) line = 'Mid-workout! Jump back in.';
   else if (last) { const n = Math.round((new Date(today() + 'T12:00') - new Date(last + 'T12:00')) / 864e5); line = n === 0 ? 'Nice work today!' : n === 1 ? 'Last session: yesterday' : `Last session: ${n} days ago`; }
-  device({ hudL: `WEEK<b>${week}</b>`, hudR: `TOTAL<b>${done.length}</b>`, line, move: o ? 'cheer' : 'idle' });
+  device({ hudL: `THIS WEEK<b>${week}</b>`, hudR: `TOTAL<b>${done.length}</b>`, line, move: o ? 'cheer' : 'idle' });
   const b = $('#startSession');
   if (o) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'lcdbtn ink'; }
   else { b.innerHTML = ICON.play + ' Start session'; b.className = 'lcdbtn'; }
@@ -351,7 +349,7 @@ function calShift(dir) {   // a week (or a month) earlier or later, keeping the 
   const v = $('#calView'); v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; v.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
   renderCal();
 }
-$$('[data-hv]').forEach(b => b.onclick = () => { homeView = b.dataset.hv; setPref('fitmon-homeview', homeView); renderHome(); });
+$$('[data-hv]').forEach(b => b.onclick = () => { homeView = b.dataset.hv; setPref('fitmon-homeview', homeView); renderHome(); compact(); });
 $('#calPrev').onclick = () => calShift(-1);
 $('#calNext').onclick = () => calShift(1);
 $('#calToday').onclick = () => { calSel = today(); renderCal(); };

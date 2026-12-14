@@ -43,6 +43,14 @@
         <canvas class="spr" id="spr"></canvas>
         <button class="tuner" id="tuner" type="button" aria-label="Radio"><svg viewBox="0 0 16 14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="4" width="14" height="9" fill="var(--wall)"/><rect x="2" y="4" width="12" height="1" fill="rgba(255,255,255,.6)"/><rect x="10" y="5" width="4" height="4" fill="var(--lime-dial, #ffd36b)"/><rect x="11" y="0" width="1" height="1" fill="var(--lcd-ink)"/><rect x="10" y="1" width="1" height="1" fill="var(--lcd-ink)"/><rect x="9" y="2" width="1" height="1" fill="var(--lcd-ink)"/><rect x="1" y="3" width="14" height="1" fill="var(--lcd-ink)"/><rect x="0" y="4" width="1" height="9" fill="var(--lcd-ink)"/><rect x="15" y="4" width="1" height="9" fill="var(--lcd-ink)"/><rect x="1" y="13" width="14" height="1" fill="var(--lcd-ink)"/><rect x="3" y="6" width="1" height="1" fill="var(--lcd-ink)"/><rect x="5" y="6" width="1" height="1" fill="var(--lcd-ink)"/><rect x="7" y="6" width="1" height="1" fill="var(--lcd-ink)"/><rect x="3" y="8" width="1" height="1" fill="var(--lcd-ink)"/><rect x="5" y="8" width="1" height="1" fill="var(--lcd-ink)"/><rect x="7" y="8" width="1" height="1" fill="var(--lcd-ink)"/><rect x="3" y="10" width="1" height="1" fill="var(--lcd-ink)"/><rect x="5" y="10" width="1" height="1" fill="var(--lcd-ink)"/><rect x="7" y="10" width="1" height="1" fill="var(--lcd-ink)"/><rect x="11" y="6" width="2" height="2" fill="var(--lcd-ink)"/><rect x="10" y="10" width="4" height="1" fill="var(--lcd-ink)"/></svg><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
       </div>
+      <!-- the LCD, collapsed: on a phone, the calendar gets the room and the hopper keeps going up here -->
+      <div class="minidev" id="minidev" aria-hidden="true">
+        <div class="minilcd">
+          <div class="mhud" id="mL"></div>
+          <canvas class="spr" id="miniSpr"></canvas>
+          <div class="mhud r" id="mR"></div>
+        </div>
+      </div>
     </div>
     <!-- the device's own buttons, fixed under the LCD with it: Start session · Finish + Add exercise · Start · Log It -->
     <div class="devbtns" id="devHome"><button class="lcdbtn" id="startSession"></button></div>
@@ -54,14 +62,6 @@
     <div class="lip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   </section>
 
-  <!-- the device, small, pinned to the top once the big one scrolls away -->
-  <div class="minidev" id="minidev" aria-hidden="true">
-    <div class="minilcd">
-      <div class="mhud" id="mL"></div>
-      <canvas class="spr" id="miniSpr"></canvas>
-      <div class="mhud r" id="mR"></div>
-    </div>
-  </div>
 
   <main id="main">
     <!-- home: start a session, see recent gym days -->
