@@ -922,3 +922,20 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 #welcome .wl-hop.on i{background:var(--stripe2);box-shadow:0 0 8px var(--stripe2)}
 #welcome .wl-hop.on span{background:var(--wall);color:var(--lcd-ink);text-shadow:none}
 #welcome .wl-foot{border-top:0;background:var(--floor-d)}
+
+/* ---------- first-visit tour ---------- */
+#tour{position:fixed;inset:0;z-index:200;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#tour .tour-hole{position:fixed;border-radius:14px;box-shadow:0 0 0 3px var(--wall),0 0 0 7px var(--lcd-ink),0 0 0 200vmax rgba(14,8,32,.68);
+  pointer-events:none;transition:all .25s ease;animation:tourpulse 1.4s ease-in-out infinite}
+#tour .tour-hole.round{border-radius:50%}
+@keyframes tourpulse{50%{box-shadow:0 0 0 5px var(--wall),0 0 0 9px var(--lcd-ink),0 0 0 200vmax rgba(14,8,32,.68)}}
+#tour .tour-say{position:fixed;display:flex;align-items:flex-start;gap:6px;pointer-events:none;animation:tourin .3s cubic-bezier(.2,.8,.2,1)}
+#tour .tour-say canvas{flex:none;width:70px;aspect-ratio:40/46;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;margin-top:18px}
+#tour .tour-bubble{position:relative;flex:1;margin-top:0;background:var(--wall);color:var(--lcd-ink);border:3px solid var(--lcd-ink);
+  box-shadow:0 4px 0 rgba(0,0,0,.35);padding:10px 12px 9px;font-family:var(--pixel);letter-spacing:.03em}
+#tour .tour-bubble::before{content:"";position:absolute;top:-12px;left:calc(var(--tail,50%) - 76px - 9px);width:14px;height:14px;background:var(--wall);
+  border-left:3px solid var(--lcd-ink);border-top:3px solid var(--lcd-ink);transform:rotate(45deg) translate(3px,3px)}
+#tour .tour-bubble p{margin:0;font-size:13px;line-height:1.45}
+#tour .tour-bubble small{display:block;margin-top:8px;font-size:9px;opacity:.65;line-height:1.4}
+@keyframes tourin{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){#tour .tour-hole,#tour .tour-say{animation:none;transition:none}}

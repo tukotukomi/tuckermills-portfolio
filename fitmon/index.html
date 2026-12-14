@@ -234,6 +234,15 @@
 </dialog>
 
 <!-- First open -->
+<!-- the first-visit tour: a spotlight on one control, and your hopper explaining it -->
+<div id="tour" hidden>
+  <div class="tour-hole" id="tourHole"></div>
+  <div class="tour-say" id="tourSay">
+    <canvas id="tourSpr" aria-hidden="true"></canvas>
+    <div class="tour-bubble"><p id="tourText"></p><small id="tourHint"></small></div>
+  </div>
+</div>
+
 <dialog id="welcome" class="sheet">
   <form method="dialog" class="wl">
     <!-- a fresh start: the whole LCD is the hopper line-up; tap one and the device takes its colours -->

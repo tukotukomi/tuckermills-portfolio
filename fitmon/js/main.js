@@ -265,6 +265,7 @@ function render() {
   renderDock();
   updateWake();
   compact();
+  tourCheck();
 }
 
 function renderDock() {   // Start and Log It, in the device's button slot
@@ -984,6 +985,70 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { up
 // ---------- start ----------
 render();
 if (!state.sets.length && !localStorage.getItem('fitmon-welcomed')) welcome();
+setTimeout(tourCheck);   // once everything below has loaded
+// ---------- first-visit tour (two steps, once) ----------
+// 1: the settings cog. Tap it to open settings (step 2 follows when you come back), anywhere else for step 2.
+// 2: the radio. Tap it to open the radio, anywhere else to finish.
+var TOUR = 'fitmon-tour';   // missing: not seen · '1': step 1 done · 'done'
+var TOUR_STEPS = {
+  1: { target: '#gear', round: true, text: 'Pick a new hopper or log in with Google to track your progress.', hint: 'Tap the cog for settings · anywhere else for next' },
+  2: { target: '#tuner', round: false, text: 'Need something to listen to? Try the radio!', hint: 'Tap the radio to open it · anywhere else to close' },
+};
+var tourStep = 0, tourHop = null, tourT = 0;
+function tourState() { try { return localStorage.getItem(TOUR); } catch { return 'done'; } }
+function tourSet(v) { try { localStorage.setItem(TOUR, v); } catch { } }
+function tourCheck() {   // on the sessions page, with nothing else on top, show the step that's due
+  if (!TOUR || tourStep || view !== 'home' || document.querySelector('dialog[open]')) return;
+  const st = tourState();
+  if (st === 'done') return;
+  clearTimeout(tourT);
+  tourT = setTimeout(() => {
+    if (tourStep || view !== 'home' || document.querySelector('dialog[open]')) return;
+    tourShow(st === '1' ? 2 : 1);
+  }, 450);
+}
+function tourShow(n) {
+  tourStep = n;
+  const s = TOUR_STEPS[n];
+  if (n === 2 && homeView === 'cal' && PHONE.matches) { homeView = 'recent'; renderHome(); compact(); }   // the radio lives on the full LCD
+  $('#tourText').textContent = s.text;
+  $('#tourHint').textContent = s.hint.toUpperCase();
+  if (!tourHop) tourHop = new Hopper($('#tourSpr'), buddy(state.buddy).id, 'cheer');
+  else tourHop.set(buddy(state.buddy).id, 'cheer');
+  $('#tour').hidden = false;
+  $('#tour').dataset.step = n;
+  tourPlace();
+}
+function tourPlace() {
+  if (!tourStep) return;
+  const s = TOUR_STEPS[tourStep], r = $(s.target).getBoundingClientRect(), pad = 6;
+  const hole = $('#tourHole'), say = $('#tourSay');
+  Object.assign(hole.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  hole.classList.toggle('round', s.round);
+  const W = innerWidth, sw = Math.min(330, W - 20);
+  say.style.width = sw + 'px';
+  say.style.top = r.bottom + pad + 14 + 'px';
+  // under the control, kept on screen; the bubble's tail points back up at it
+  const left = Math.max(10, Math.min(W - sw - 10, r.left + r.width / 2 - sw / 2));
+  say.style.left = left + 'px';
+  say.style.setProperty('--tail', Math.max(78, Math.min(sw - 22, r.left + r.width / 2 - left)) + 'px');
+}
+addEventListener('resize', tourPlace);
+function tourEnd(next) {
+  const n = tourStep;
+  tourStep = 0; $('#tour').hidden = true;
+  tourSet(n === 1 ? '1' : 'done');
+  next?.();
+  if (n === 1 && view === 'home') tourShow(2);   // stayed here: straight on to the radio
+}
+$('#tour').addEventListener('click', e => {
+  if (!tourStep) return;
+  const r = $('#tourHole').getBoundingClientRect();
+  const onIt = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  if (tourStep === 1) tourEnd(onIt ? () => go('me') : null);   // settings: step 2 shows when you're back here
+  else tourEnd(onIt ? () => $('#tuner').click() : null);
+});
+
 // A fresh start: every hopper on the LCD. Tapping one puts the whole device in its colours at once;
 // START keeps the choice and opens the sessions page.
 function welcome() {
