@@ -289,9 +289,6 @@ function renderHome() {
   const b = $('#startSession');
   if (o) { b.innerHTML = ICON.play + ' Back to session'; b.className = 'lcdbtn ink'; }
   else { b.innerHTML = ICON.play + ' Start session'; b.className = 'lcdbtn'; }
-  $('#importCard').innerHTML = !state.sets.length ? `<div class="card mt"><div style="font-size:17px;font-weight:600">Bring in your Planet Fitness sheet?</div>
-    <div style="color:var(--muted);font-size:14px">Pick your old tracker (.xlsx) and every gym day comes in, so last time's weights are filled in for you. It's read on this phone only.</div>
-    <button class="big ghost" data-import>Choose spreadsheet</button></div>` : '';
   const recent = done.filter(x => x.id !== o?.id).slice(0, 5);   // the open one is the button above
   if (recent.length) $('#recentList').replaceChildren(...recent.map(x => sessRow(x, all)));
   else $('#recentList').innerHTML = '<div class="empty">No sessions yet. Tap Start session at the gym.</div>';
@@ -381,7 +378,6 @@ $('#startSession').onclick = () => {
   curId = o.id;
   go(active ? 'active' : 'session');
 };
-document.addEventListener('click', e => { if (e.target.closest('[data-import]')) $('#importFile').click(); });
 
 // ---------- a session, or a past gym day ----------
 const open = new Set();   // exercises expanded in the list
@@ -899,7 +895,6 @@ if (!state.sets.length && !localStorage.getItem('fitmon-welcomed')) {
   new Hopper($('#welcomeSpr'), buddy(state.buddy).id, 'cheer');
   $('#welcome').showModal();
   $('#welcome').addEventListener('close', () => localStorage.setItem('fitmon-welcomed', '1'), { once: true });
-  $('#welcomeImport').addEventListener('click', () => $('#importFile').click());   // in the tap itself, or the file picker is blocked
 }
 // Offline support. sw.js itself is always fetched fresh (updateViaCache), so a deploy is noticed
 // on the next open; when the new version takes over, the page reloads once to run it.

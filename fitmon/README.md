@@ -43,7 +43,7 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
 
 ## Your spreadsheet
 Never commit it: `.gitignore` blocks `.xlsx`, `.xls`, `.csv` and `.ods`. Import it in
-the app instead (Buddy tab, or on first open).
+the app instead (Settings → Import spreadsheet). New users aren't asked to import anything.
 
 The Planet Fitness tracker layout (dates across row 1, exercises down column A, cells like
 `70lb / 16x2` or `25m`, fill colour = how it felt) is read by `js/tracker-sheet.js` with no library.

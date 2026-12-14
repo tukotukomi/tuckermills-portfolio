@@ -65,7 +65,6 @@
   <main id="main">
     <!-- home: start a session, see recent gym days -->
     <section id="view-home" class="view">
-      <div id="importCard"></div>
       <div class="homebar">
         <div class="minitabs" role="tablist"><button role="tab" data-hv="recent">Recent</button><button role="tab" data-hv="cal">Calendar</button></div>
         <span class="sp"></span><button class="lnk" id="toProgress">Progress ›</button>
@@ -144,7 +143,7 @@
 
       <h2>Your spreadsheet</h2>
       <div class="card">
-        <div class="note" style="margin:0">Your Planet Fitness tracker (.xlsx) comes straight in. Other sheets from Excel, Google Sheets or Numbers (.xlsx, .csv) let you match the columns. Read on this phone only.</div>
+        <div class="note" style="margin:0">Have a workout log somewhere else? Bring it in from Excel, Google Sheets or Numbers (.xlsx or .csv) and match up its columns. It's read on this phone only.</div>
         <button class="big ghost" id="importBtn">Import spreadsheet</button>
       </div>
       <input id="importFile" type="file" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" hidden>
@@ -232,8 +231,7 @@
     <div class="lcd mini-lcd"><div class="floor"></div><canvas class="spr" id="welcomeSpr"></canvas></div>
     <h3 style="justify-content:center">Welcome to FitMon</h3>
     <p class="note">Log your sets, rate how each one felt, and your hopper levels up as you train.</p>
-    <button class="big" id="welcomeImport" value="import">Bring in my spreadsheet</button>
-    <button class="big ghost mt" value="fresh">Start fresh</button>
+    <button class="big" value="fresh">Let's go</button>
   </form>
 </dialog>
 
