@@ -652,6 +652,7 @@ function openConfirm() {
   $('#cfCal').value = ''; $('#cfFl').value = '';
   cfDiff = active.diff || 3; paintCf();
   $('#confirm').showModal();
+  document.activeElement?.blur?.();   // don't let the dialog focus the first face: only the chosen one is lit
 }
 $('#confirm').addEventListener('close', () => {
   if ($('#confirm').returnValue !== 'save' || !active) return;
@@ -696,6 +697,7 @@ function edit(s) {
   $('#edCal').value = s.cal || ''; $('#edFl').value = s.floors || '';
   edDiff = s.diff; paintEd();
   $('#editor').showModal();
+  if (document.activeElement?.closest?.('.feel')) document.activeElement.blur();
 }
 $('#editor').addEventListener('close', () => {
   const v = $('#editor').returnValue, s = editing;

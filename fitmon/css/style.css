@@ -816,3 +816,5 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 .trio .mini[hidden]{display:none}
 /* the small number boxes (weight, reps, time, calories, floors): no focus border while typing */
 .trio .mini input:focus,.trio .mini input:focus-visible{outline:none}
+/* the faces show their choice with the white ring only, never a focus ring */
+.feel button:focus,.feel button:focus-visible{outline:none}
