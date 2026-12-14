@@ -865,4 +865,15 @@ if (!state.sets.length && !localStorage.getItem('fitmon-welcomed')) {
   $('#welcome').addEventListener('close', () => localStorage.setItem('fitmon-welcomed', '1'), { once: true });
   $('#welcomeImport').addEventListener('click', () => $('#importFile').click());   // in the tap itself, or the file picker is blocked
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+// Offline support. sw.js itself is always fetched fresh (updateViaCache), so a deploy is noticed
+// on the next open; when the new version takes over, the page reloads once to run it.
+// Everything (the log, a running set or session) is saved, so nothing is lost.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hadOne = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    r.update().catch(() => { });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); });   // back from the background
+  }).catch(() => { });
+}
