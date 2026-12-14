@@ -814,3 +814,5 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 /* Log It / edit: only the boxes a set needs (weight and reps, or time with calories and floors) */
 .trio{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 .trio .mini[hidden]{display:none}
+/* the small number boxes (weight, reps, time, calories, floors): no focus border while typing */
+.trio .mini input:focus,.trio .mini input:focus-visible{outline:none}
