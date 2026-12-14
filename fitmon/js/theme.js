@@ -75,6 +75,27 @@ export function applyTheme(id) {
   const vars = themeFor(id), root = document.documentElement.style;
   for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', vars['--shell']);
-  root.backgroundColor = vars['--shell'];   // what Safari tints its top bar from
+  root.backgroundColor = vars['--shell'];   // the fallback Safari tints from
   try { localStorage.setItem('fitmon-bars', JSON.stringify({ top: vars['--shell'], bottom: vars['--shell-lo'] })); } catch { }
+  if (vars['--shell'] !== tinted) { tinted = vars['--shell']; tint(); }
+}
+
+// iOS 26 Safari colours its top and bottom bars from a fixed, solid-coloured element touching each
+// edge (not theme-color, not gradients). Two slim strips do that job, in the shell colour at the top
+// and its darker shade at the bottom. They live in whatever is on top (an open dialog sits in the top
+// layer, above the page), and are swapped for fresh copies so Safari samples them again.
+let tinted = '';
+export function tint() {
+  const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (!host) return;
+  for (const id of ['tintTop', 'tintBottom']) {
+    const old = document.getElementById(id);
+    const bar = document.createElement('div');
+    bar.id = id; bar.className = 'tintbar'; bar.setAttribute('aria-hidden', 'true');
+    old?.remove();
+    host.append(bar);
+  }
+}
+if (typeof MutationObserver !== 'undefined') {   // a dialog opened or closed: move the strips on top
+  new MutationObserver(() => tint()).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
 }

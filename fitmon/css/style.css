@@ -946,3 +946,10 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 html{background:var(--shell) linear-gradient(180deg,var(--shell) 50%,var(--shell-lo) 50%) fixed no-repeat;background-size:100% 100%}
 html body{background:transparent}
 html body::before{display:none}
+/* the two strips Safari reads its bar colours from (see theme.js tint()); mostly off screen */
+.tintbar{position:fixed;left:0;width:100%;height:12px;z-index:2147483000;margin:0;padding:0}
+#tintTop{top:-7px;background-color:var(--shell)}
+#tintBottom{bottom:-8px;background-color:var(--shell-lo)}
+/* and solid colours under the gradients, for anything that samples those */
+.app{background-color:var(--shell)}
+dialog.sheet{background-color:var(--shell)}
