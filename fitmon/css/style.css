@@ -735,3 +735,17 @@ dialog.sheet::backdrop{background:var(--shell-lo)}
 .toast{font-family:var(--pixel);font-size:12px;letter-spacing:.03em;border-radius:8px;background:var(--lcd-ink);color:var(--wall);
   box-shadow:0 0 0 2px var(--wall),0 8px 24px rgba(0,0,0,.5)}
 .toast button{border-radius:6px;font-family:var(--pixel);font-weight:400}
+
+/* deleting: the trash on a session's screen, on each exercise, and the are-you-sure */
+.top .roundbtn#delSession{color:var(--shell-on)}
+.histfoot{display:flex;align-items:center;gap:8px}
+.histfoot .again{flex:1}
+.histfoot .trash{flex:none;width:40px;height:36px;display:grid;place-items:center;border-radius:8px;color:var(--muted);box-shadow:inset 0 0 0 2px var(--hair)}
+.histfoot .trash svg{width:18px;height:18px}
+.histfoot .trash:active{color:#ff8a8a;background:rgba(255,80,80,.12)}
+.big.del{color:#fff;background:linear-gradient(180deg,#ef5a62,#d62f3a 70%);box-shadow:inset 0 -3px 0 #a31d27,0 4px 0 rgba(0,0,0,.45)}
+#ask .panel{justify-content:center;gap:6px}
+#ask h3{color:var(--text)}
+#ask .note{font-size:15px;line-height:1.45;color:var(--text);opacity:.85;margin:4px 6px 22px}
+#ask .panel > .ab.wide:last-child{margin-top:0}
+#ask h3{font-size:19px}

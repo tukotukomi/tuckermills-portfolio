@@ -138,6 +138,15 @@ function feelPicker(box, nameEl, get, set) {
   return paint;
 }
 
+// A yes/no question on the device's own screen; resolves true for yes.
+function ask(title, text, yes = 'Delete', no = 'Keep it') {
+  $('#askTitle').textContent = title; $('#askText').textContent = text;
+  $('#askYes').textContent = yes; $('#askNo').textContent = no;
+  const d = $('#ask'); d.returnValue = ''; d.showModal(); $('#askNo').focus();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'yes'), { once: true }));
+}
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+
 // ---------- the device ----------
 const hopper = new Hopper($('#spr'), buddy(state.buddy).id);
 // The small one pinned to the top when the big one scrolls away: same hopper, same move, same HUD.
@@ -236,6 +245,7 @@ function render() {
   $('#devHome').hidden = view !== 'home';
   $('#devSession').hidden = view !== 'session';
   $('#gear').hidden = view === 'me';
+  $('#delSession').hidden = view !== 'session';
   $$('.unit').forEach(u => u.textContent = unitLabel(state.units));
   $('#exList').replaceChildren(...exercises(state.sets).map(x => el('option', { value: x })));
   ({ home: renderHome, session: renderSession, setup: renderSetup, active: renderActive, history: renderHistory, progress: renderProgress, me: renderMe }[view])();
@@ -411,7 +421,9 @@ function renderSession() {
       h.innerHTML = `<i style="background:${colOf(x)}"></i><span>Set ${i + 1}${x.secs && !timed(x) ? ` · ${clock(x.secs)}` : ''}</span><b>${esc(label(x))}</b>`;
       h.onclick = () => edit(x);
       return h;
-    }), Object.assign(el('button', { type: 'button', className: 'again', textContent: '+ Another set' }), { onclick: () => active ? go('active') : setup(ex) }));
+    }), el('div', { className: 'histfoot' },
+      Object.assign(el('button', { type: 'button', className: 'again', textContent: '+ Another set' }), { onclick: () => active ? go('active') : setup(ex) }),
+      Object.assign(el('button', { type: 'button', className: 'trash', innerHTML: TRASH, title: 'Delete ' + ex, ariaLabel: 'Delete ' + ex + ' from this session' }), { onclick: () => deleteExercise(ex, list) })));
     return [row, hist];
   }));
 }
@@ -426,6 +438,30 @@ function tickSession() {   // the session clock: h:mm:ss once past an hour
   sclockT = setTimeout(tickSession, 1000);
 }
 $('#addEx').onclick = () => active ? go('active') : openPicker();
+
+// ---------- deleting ----------
+async function deleteExercise(ex, list) {
+  const n = list.length;
+  if (!await ask(`Delete ${ex}?`, `Its ${n} ${n === 1 ? 'set' : 'sets'} in this session will be removed.`)) return;
+  const gone = new Set(list.map(x => x.id)), kept = list.slice();
+  state.sets = state.sets.filter(x => !gone.has(x.id));
+  open.delete(ex);
+  commit();
+  toast(`Deleted ${ex}`, 'Undo', () => { state.sets.push(...kept); commit(); });
+}
+$('#delSession').onclick = async () => {
+  const S = sessById(curId), n = S.sets.length, exs = new Set(S.sets.map(x => x.ex)).size;
+  const when = nice(S.date, true) + (S.t0 ? ' · ' + at(S.t0) : '');
+  if (!await ask('Delete this session?', `${when}: ${exs} ${exs === 1 ? 'exercise' : 'exercises'}, ${n} ${n === 1 ? 'set' : 'sets'}. This can be undone for a few seconds after.`)) return;
+  const ids = new Set(S.sets.map(x => x.id)), keptSets = S.sets.slice();
+  const keptSess = state.sessions.find(x => x.id === S.id);
+  state.sets = state.sets.filter(x => !ids.has(x.id));
+  state.sessions = state.sessions.filter(x => x.id !== S.id);
+  if (active && (active.sid || 'd:' + active.date) === S.id) { active = null; keepActive(); }   // its running set goes with it
+  view = 'home';
+  commit();
+  toast('Session deleted', 'Undo', () => { state.sets.push(...keptSets); if (keptSess) state.sessions.push(keptSess); commit(); });
+};
 $('#finish').onclick = () => {
   if (active) { toast('Log or cancel your set first'); return go('active'); }
   const o = openSess();
