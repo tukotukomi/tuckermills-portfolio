@@ -31,7 +31,7 @@ function commit() { save(state); acct?.changed(); render(); }
 // lines of text because Firestore can't hold a list inside a list:
 //   ex: exercise names once
 //   g:  each session "day,start (s),length (s)"; no length while it's still open
-//   s:  each set "day,exercise,kg x 100,reps,difficulty[,seconds[,session number + 1]]"
+//   s:  each set "day,exercise,kg x 100,reps,difficulty[,seconds[,session number + 1[,calories,floors]]]"
 const EPOCH = Date.UTC(2000, 0, 1);
 const dayNum = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - EPOCH) / 864e5);
 const numDay = n => new Date(EPOCH + n * 864e5).toISOString().slice(0, 10);
@@ -43,7 +43,9 @@ function pack(s) {
     g: ss.map(x => [dayNum(x.date), Math.round(x.t0 / 1000), x.end ? Math.round((x.end - x.t0) / 1000) : ''].join(',')),
     s: [...s.sets].sort(byDate).map(x => {
       const r = [dayNum(x.date), ix.get(x.ex), Math.round(x.kg * 100), x.reps, x.diff];
-      if (x.sid && gi.has(x.sid)) r.push(x.secs || 0, gi.get(x.sid) + 1); else if (x.secs) r.push(x.secs);
+      const g = x.sid && gi.has(x.sid) ? gi.get(x.sid) + 1 : 0;
+      if (x.cal || x.floors) r.push(x.secs || 0, g, x.cal || 0, x.floors || 0);
+      else if (g) r.push(x.secs || 0, g); else if (x.secs) r.push(x.secs);
       return r.join(',');
     }) };
 }
@@ -56,8 +58,8 @@ function unpack(d) {
     return { id: sidFor(t0), date: numDay(+n), t0, end: len === '' || len == null ? null : t0 + +len * 1000 };
   });
   return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'betty', sessions,
-    sets: d.s.map(row).map(([n, e, kg, reps, df, secs, g], i) => ({ id: 'c' + i.toString(36), date: numDay(+n), ex: d.ex[+e], kg: +kg / 100, reps: +reps, diff: +df, t: i,
-      ...(+secs ? { secs: +secs } : {}), ...(+g ? { sid: sessions[+g - 1]?.id } : {}) })) };
+    sets: d.s.map(row).map(([n, e, kg, reps, df, secs, g, cal, fl], i) => ({ id: 'c' + i.toString(36), date: numDay(+n), ex: d.ex[+e], kg: +kg / 100, reps: +reps, diff: +df, t: i,
+      ...(+secs ? { secs: +secs } : {}), ...(+g ? { sid: sessions[+g - 1]?.id } : {}), ...(+cal ? { cal: +cal } : {}), ...(+fl ? { floors: +fl } : {}) })) };
 }
 
 // ---------- account ----------
@@ -102,8 +104,15 @@ function unclock(v) {
   if (!m) return null;
   return m[2] == null ? +m[1] : +m[1] * 60 + +m[2];   // "90" is 90 seconds, "1:30" too
 }
-const timed = s => !s.kg && s.secs && s.reps <= 1;   // cardio: just a time
-const label = s => timed(s) ? clock(s.secs) : (s.kg ? shown(s.kg, state.units) + unitLabel(state.units) + ' × ' : '') + s.reps;
+// Cardio machines are timed, not weighed or counted: a set is its time (kg 0, reps 1), and the
+// treadmill and stair climber also take calories burned, the stair climber floors climbed.
+// Weight machines (Seated Row included) keep weight and reps; push-ups, pull-ups and sit-ups keep reps.
+const CARDIO = /tread|\brun|jog|walk|ellip|stair|step ?mill|bike|cycl|spin|rowing|rower|row(ing)? machine|\berg\b|cardio|arc trainer/i;
+const isCardio = ex => CARDIO.test(ex || '');
+const extras = ex => ({ cal: /tread|stair|step ?mill/i.test(ex || ''), floors: /stair|step ?mill/i.test(ex || '') });
+const timed = s => !s.kg && s.reps <= 1 && (s.secs || isCardio(s.ex));
+const cardioBits = s => [s.cal && `${s.cal} cal`, s.floors && `${s.floors} fl`].filter(Boolean);
+const label = s => timed(s) ? [clock(s.secs || 0), ...cardioBits(s)].join(' · ') : (s.kg ? shown(s.kg, state.units) + unitLabel(state.units) + ' × ' : '') + s.reps;
 const big = kg => Math.round(+shown(kg, state.units)).toLocaleString();
 const colOf = s => DIFF[s.diff]?.col || DIFF[3].col;
 function nice(d, short) {
@@ -403,13 +412,14 @@ function renderSession() {
   if (!groups.size) { box.innerHTML = `<div class="empty">${on ? 'Nothing yet. Tap Add exercise at a machine.' : 'Nothing logged in this session.'}</div>`; return; }
   box.replaceChildren(...[...groups].reverse().flatMap(([ex, list]) => {
     const vol = list.reduce((a, x) => a + x.kg * x.reps, 0), secs = list.reduce((a, x) => a + (x.secs || 0), 0);
+    const cal = list.reduce((a, x) => a + (x.cal || 0), 0), fl = list.reduce((a, x) => a + (x.floors || 0), 0);
     const topSet = list.reduce((m, x) => x.kg > m.kg ? x : m, list[0]);
     const row = el('button', { className: 'row' + (open.has(ex) ? ' open' : ''), type: 'button' });
     row.innerHTML = `<span class="sw" style="background:${colOf(list[list.length - 1])}"></span>
       <div class="main"><div class="t">${esc(ex)}</div>
         <div class="s">${list.length} ${list.length === 1 ? 'set' : 'sets'}${vol ? ' · ' + big(vol) + ' ' + unitLabel(state.units) : ''}${secs ? ' · ' + clock(secs) : ''}</div>
         <div class="sets">${list.map(x => `<i style="background:${colOf(x)}"></i>`).join('')}</div></div>
-      <div class="v">${esc(topSet.kg ? label(topSet) : list.every(timed) ? clock(secs) : list.map(x => x.reps).join(' '))}</div>`;
+      <div class="v">${esc(topSet.kg ? label(topSet) : list.every(timed) ? [clock(secs), cal && cal + ' cal', fl && fl + ' fl'].filter(Boolean).join(' · ') : list.map(x => x.reps).join(' '))}</div>`;
     row.onclick = () => { open.has(ex) ? open.delete(ex) : open.add(ex); renderSession(); };
     const hist = el('div', { className: 'hist' }, list.map((x, i) => {
       const h = el('button', { type: 'button' });
@@ -521,7 +531,9 @@ $('#pickList').onclick = e => {
 // ---------- set up ----------
 function setup(ex) {
   const last = lastOf(ex);
-  draft = { ex, kg: last ? last.kg : 0, reps: last ? last.reps : 12 };
+  draft = isCardio(ex)
+    ? { ex, cardio: true, kg: 0, reps: 1, min: last?.secs ? Math.max(1, Math.round(last.secs / 60)) : 20 }   // a time to aim for
+    : { ex, kg: last ? last.kg : 0, reps: last ? last.reps : 12 };
   go('setup');
 }
 function previousTime(ex) {   // this exercise's sets in the last session before this one that had it
@@ -534,11 +546,14 @@ function renderSetup() {
   device({ hudL: `<span style="font-size:13px">${esc(draft.ex.toUpperCase())}</span>`, hudR: last ? '' : 'NEW!', move: moveFor(draft.ex), diff: last?.diff || 0 });
   $('#wInput').value = draft.kg ? shown(draft.kg, state.units) : '0';
   $('#rInput').value = draft.reps;
+  $('#tInput').value = draft.min ?? '';
+  $('#wRow').hidden = $('#rRow').hidden = !!draft.cardio;
+  $('#tRow').hidden = !draft.cardio;
   const box = $('#lastTime');
   if (prev) {
     box.replaceChildren(el('span', { textContent: `Last time · ${nice(prev[0].date, true)}` }), ...prev.map(s => {
       const b = el('button', { type: 'button' }); b.innerHTML = `<i style="background:${colOf(s)}"></i>${esc(label(s))}`;
-      b.onclick = () => { draft.kg = s.kg; draft.reps = s.reps; renderSetup(); };
+      b.onclick = () => { if (draft.cardio) draft.min = Math.max(1, Math.round((s.secs || 0) / 60)) || draft.min; else { draft.kg = s.kg; draft.reps = s.reps; } renderSetup(); };
       return b;
     }));
   } else box.textContent = 'First time logging this one';
@@ -555,9 +570,11 @@ function renderSetup() {
 function bump(k, dir) {
   if (!draft) return;
   if (k === 'w') draft.kg = Math.max(0, toKg(Math.round((+shown(draft.kg, state.units) + dir * step(state.units)) * 2) / 2, state.units));
+  else if (k === 't') draft.min = Math.max(0, (draft.min || 0) + dir);
   else draft.reps = Math.max(0, draft.reps + dir);
   $('#wInput').value = draft.kg ? shown(draft.kg, state.units) : '0';
   $('#rInput').value = draft.reps;
+  $('#tInput').value = draft.min ?? '';
   navigator.vibrate?.(8);
 }
 // steppers: tap to step, hold to keep going
@@ -569,11 +586,15 @@ document.addEventListener('pointerdown', e => {
   let n = 0; hold = setTimeout(function rep() { bump(k, d); n++; hold = setTimeout(rep, n > 6 ? 70 : 140); }, 420);
 });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, () => { clearTimeout(hold); hold = null; });
-for (const id of ['#wInput', '#rInput']) {
+for (const id of ['#wInput', '#rInput', '#tInput']) {
   $(id).addEventListener('focus', e => e.target.select());
   $(id).addEventListener('change', e => {
     const v = parseFloat(e.target.value.replace(',', '.'));
-    if (!isNaN(v) && draft) { if (id === '#wInput') draft.kg = Math.max(0, toKg(v, state.units)); else draft.reps = Math.max(0, Math.round(v)); }
+    if (!isNaN(v) && draft) {
+      if (id === '#wInput') draft.kg = Math.max(0, toKg(v, state.units));
+      else if (id === '#tInput') draft.min = Math.max(0, Math.round(v));
+      else draft.reps = Math.max(0, Math.round(v));
+    }
     renderSetup();
   });
 }
@@ -581,10 +602,11 @@ for (const id of ['#wInput', '#rInput']) {
 // ---------- Start → doing it → Log It ----------
 function start() {
   document.activeElement?.blur?.();
-  if (!draft || !(draft.reps > 0)) { say('Reps need to be more than 0'); return; }
+  if (!draft || (!draft.cardio && !(draft.reps > 0))) { say('Reps need to be more than 0'); return; }
   const last = lastOf(draft.ex);
   const S = sessById(curId);
-  active = { ex: draft.ex, kg: draft.kg, reps: draft.reps, date: S.date, ...(S.id.startsWith('d:') ? {} : { sid: S.id }), start: Date.now(), diff: last?.diff || 3 };
+  active = { ex: draft.ex, kg: draft.kg, reps: draft.reps, date: S.date, ...(S.id.startsWith('d:') ? {} : { sid: S.id }), start: Date.now(), diff: last?.diff || 3,
+    ...(draft.cardio ? { cardio: true, goal: (draft.min || 0) * 60 } : {}) };
   keepActive();
   go('active');
   say(`Go! ${draft.ex}`, 1800);
@@ -593,19 +615,24 @@ let clockT = 0;
 function renderActive() {
   const n = sessById(active.sid || 'd:' + active.date).sets.filter(s => s.ex === active.ex).length + 1;
   device({ hudL: `TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, tag: active.ex, move: moveFor(active.ex), diff: 0 });
-  $('#actTarget').textContent = (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' REPS';
+  $('#actTarget').textContent = active.cardio ? (active.goal ? `GOAL ${Math.round(active.goal / 60)} MIN` : 'NO TIME GOAL')
+    : (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' REPS';
   tick();
 }
 function tick() {
   clearTimeout(clockT);
   const c = document.getElementById('clock');
   if (!c || view !== 'active' || !active) return;
-  c.textContent = clock((Date.now() - active.start) / 1000);
+  const gone = (Date.now() - active.start) / 1000;
+  c.textContent = clock(gone);
+  if (active.cardio && active.goal && gone >= active.goal && !active.hit) {   // the time goal, reached
+    active.hit = true; keepActive(); hop(); navigator.vibrate?.([60, 40, 60]); say('Goal reached! Keep going or Log It');
+  }
   clockT = setTimeout(tick, 1000 - (Date.now() - active.start) % 1000);
 }
 $('#cancelSet').onclick = () => {
   if (!confirm('Cancel this set? Nothing gets logged.')) return;
-  draft = { ex: active.ex, kg: active.kg, reps: active.reps };
+  draft = active.cardio ? { ex: active.ex, cardio: true, kg: 0, reps: 1, min: Math.round((active.goal || 0) / 60) } : { ex: active.ex, kg: active.kg, reps: active.reps };
   active = null; keepActive();
   go('setup');
 };
@@ -619,17 +646,23 @@ function openConfirm() {
   $('#cfW').value = active.kg ? shown(active.kg, state.units) : '0';
   $('#cfR').value = active.reps;
   $('#cfT').value = clock(active.secs);
+  const x = extras(active.ex), c = active.cardio;
+  $('#cfWBox').hidden = $('#cfRBox').hidden = !!c;
+  $('#cfCalBox').hidden = !x.cal; $('#cfFlBox').hidden = !x.floors;
+  $('#cfCal').value = ''; $('#cfFl').value = '';
   cfDiff = active.diff || 3; paintCf();
   $('#confirm').showModal();
 }
 $('#confirm').addEventListener('close', () => {
   if ($('#confirm').returnValue !== 'save' || !active) return;
-  const reps = Math.round(+$('#cfR').value), secs = unclock($('#cfT').value);
-  if (!(reps > 0) || secs == null) { toast(!(reps > 0) ? 'Reps need to be more than 0' : 'Time looks like 1:30'); return; }
-  const ex = active.ex, kg = toKg(+$('#cfW').value.replace(',', '.') || 0, state.units);
+  const c = active.cardio, secs = unclock($('#cfT').value), reps = c ? 1 : Math.round(+$('#cfR').value);
+  if (!(reps > 0) || secs == null || (c && !secs)) { toast(!(reps > 0) ? 'Reps need to be more than 0' : 'Time looks like 25:00'); return; }
+  const ex = active.ex, kg = c ? 0 : toKg(+$('#cfW').value.replace(',', '.') || 0, state.units);
+  const x = extras(ex), cal = x.cal ? Math.max(0, Math.round(+$('#cfCal').value || 0)) : 0, floors = x.floors ? Math.max(0, Math.round(+$('#cfFl').value || 0)) : 0;
   const before = level(xpOf(state.sets)).lv;
   const bestBefore = Math.max(0, ...state.sets.filter(s => s.ex === ex).map(s => e1rm(s.kg, s.reps)));
-  const set = { id: uid(), date: active.date, ex, kg, reps, diff: cfDiff, t: Date.now(), ...(secs ? { secs } : {}), ...(active.sid ? { sid: active.sid } : {}) };
+  const set = { id: uid(), date: active.date, ex, kg, reps, diff: cfDiff, t: Date.now(), ...(secs ? { secs } : {}), ...(active.sid ? { sid: active.sid } : {}),
+    ...(cal ? { cal } : {}), ...(floors ? { floors } : {}) };
   state.sets.push(set);
   active = null; keepActive();
   curId = sidOf(set);
@@ -643,6 +676,7 @@ $('#confirm').addEventListener('close', () => {
   const after = level(xpOf(state.sets)).lv;
   if (after > before) say(`Level up! ${buddy(state.buddy).name} is LV ${after}`);
   else if (kg && bestBefore && e1rm(kg, reps) > bestBefore) say(`New best: ${label(set)}!`);
+  else if (c) say(cal ? `${cal} calories. Nice work!` : cfDiff === 5 ? 'Gave it everything. Rest up!' : 'Nice cardio!');
   else say(cfDiff <= 2 ? 'Smooth! More weight next time?' : cfDiff === 5 ? 'Gave it everything. Rest up!' : 'Nice set!');
 });
 
@@ -656,6 +690,10 @@ function edit(s) {
   $('#edW').value = s.kg ? shown(s.kg, state.units) : '0';
   $('#edR').value = s.reps;
   $('#edT').value = s.secs ? clock(s.secs) : '';
+  const x = extras(s.ex), c = timed(s);
+  $('#edWBox').hidden = $('#edRBox').hidden = !!c;
+  $('#edCalBox').hidden = !x.cal; $('#edFlBox').hidden = !x.floors;
+  $('#edCal').value = s.cal || ''; $('#edFl').value = s.floors || '';
   edDiff = s.diff; paintEd();
   $('#editor').showModal();
 }
@@ -668,10 +706,16 @@ $('#editor').addEventListener('close', () => {
     toast('Set deleted', 'Undo', () => { state.sets.push(s); commit(); });
   }
   if (v === 'save') {
-    const ex = canonical(state.sets.filter(x => x !== s), $('#edEx').value), reps = Math.round(+$('#edR').value), secs = unclock($('#edT').value);
+    const ex = canonical(state.sets.filter(x => x !== s), $('#edEx').value), secs = unclock($('#edT').value);
+    const c = isCardio(ex) || ($('#edWBox').hidden && timed(s)), reps = c ? 1 : Math.round(+$('#edR').value);
     if (!ex || !(reps > 0)) return;
-    Object.assign(s, { ex, reps, kg: toKg(+$('#edW').value.replace(',', '.') || 0, state.units), diff: edDiff });
+    Object.assign(s, { ex, reps, kg: c ? 0 : toKg(+$('#edW').value.replace(',', '.') || 0, state.units), diff: edDiff });
     if (secs) s.secs = secs; else if (secs === 0) delete s.secs;
+    const x = extras(ex);
+    for (const [k, box, inp] of [['cal', '#edCalBox', '#edCal'], ['floors', '#edFlBox', '#edFl']]) {
+      const v = Math.max(0, Math.round(+$(inp).value || 0));
+      if (x[k === 'cal' ? 'cal' : 'floors'] && v) s[k] = v; else delete s[k];
+    }
     commit();
   }
 });
@@ -709,7 +753,10 @@ function renderProgress() {
   box.replaceChildren(...rows.flatMap(r => {
     const b = el('button', { className: 'row prog', type: 'button' });
     const meta = r.best.kg ? `Best ${label(r.best)} · 1RM ~${Math.round(+shown(e1rm(r.best.kg, r.best.reps), state.units))}${u}`
-      : r.xs.every(timed) ? `Longest ${clock(Math.max(...r.xs.map(x => x.secs)))}` : `Best ${r.best.reps} reps`;
+      : r.xs.every(timed) ? [`Longest ${clock(Math.max(...r.xs.map(x => x.secs || 0)))}`,
+          r.xs.some(x => x.cal) && `most ${Math.max(...r.xs.map(x => x.cal || 0))} cal`,
+          r.xs.some(x => x.floors) && `${Math.max(...r.xs.map(x => x.floors || 0))} floors`].filter(Boolean).join(' · ')
+      : `Best ${r.best.reps} reps`;
     b.innerHTML = `<span class="sw" style="background:${colOf(r.xs[r.xs.length - 1])}"></span><div class="main"><div class="t">${esc(r.ex)}</div><div class="s">${esc(meta)}</div></div>`;
     const cv = el('canvas', { className: 'spark' });
     spark(cv, r.series.slice(-24).map(d => d[1].v));
@@ -856,8 +903,8 @@ function download(name, text, type) {
 $('#exportJson').onclick = () => download(`fitmon-backup-${today()}.json`, JSON.stringify(state), 'application/json');
 $('#exportCsv').onclick = () => {
   const u = unitLabel(state.units), q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-  const lines = [`Date,Exercise,Weight (${u}),Reps,Difficulty,Difficulty name,Time (s)`,
-    ...[...state.sets].sort(byDate).map(s => [s.date, q(s.ex), shown(s.kg, state.units), s.reps, s.diff, DIFF[s.diff].name, s.secs || ''].join(','))];
+  const lines = [`Date,Exercise,Weight (${u}),Reps,Difficulty,Difficulty name,Time (s),Calories,Floors`,
+    ...[...state.sets].sort(byDate).map(s => [s.date, q(s.ex), shown(s.kg, state.units), s.reps, s.diff, DIFF[s.diff].name, s.secs || '', s.cal || '', s.floors || ''].join(','))];
   download(`fitmon-${today()}.csv`, lines.join('\n'), 'text/csv');
 };
 $('#restoreBtn').onclick = () => $('#restoreFile').click();

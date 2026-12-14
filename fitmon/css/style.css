@@ -810,3 +810,7 @@ dialog.sheet{position:fixed;inset:0;height:auto;max-height:none;padding-bottom:m
 .app.compact .lcd{height:0;border-width:0;overflow:hidden}
 .app.compact .minidev{height:72px}
 @media (prefers-reduced-motion:reduce){.minidev,.lcd{transition:none}}
+
+/* Log It / edit: only the boxes a set needs (weight and reps, or time with calories and floors) */
+.trio{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.trio .mini[hidden]{display:none}

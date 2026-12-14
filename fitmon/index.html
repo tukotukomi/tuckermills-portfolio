@@ -107,9 +107,12 @@
         <div class="stepper" id="wRow"><button class="pm" data-step="w" data-dir="-1" aria-label="Less weight">−</button>
           <div class="mini"><input id="wInput" inputmode="decimal" aria-label="Weight"><label class="unit">lb</label></div>
           <button class="pm plus" data-step="w" data-dir="1" aria-label="More weight">+</button></div>
-        <div class="stepper"><button class="pm" data-step="r" data-dir="-1" aria-label="Fewer reps">−</button>
+        <div class="stepper" id="rRow"><button class="pm" data-step="r" data-dir="-1" aria-label="Fewer reps">−</button>
           <div class="mini"><input id="rInput" inputmode="numeric" aria-label="Reps"><label>reps</label></div>
           <button class="pm plus" data-step="r" data-dir="1" aria-label="More reps">+</button></div>
+        <div class="stepper" id="tRow" hidden><button class="pm" data-step="t" data-dir="-1" aria-label="Less time">−</button>
+          <div class="mini"><input id="tInput" inputmode="numeric" aria-label="Minutes"><label>min</label></div>
+          <button class="pm plus" data-step="t" data-dir="1" aria-label="More time">+</button></div>
       </div>
       <h2 id="exTodayHead" hidden>Done today</h2>
       <div class="list" id="exToday"></div>
@@ -193,9 +196,11 @@
     <div class="feel" id="cfDiff"></div>
     <div class="feelnames"><span>Very easy</span><span>Easy</span><span>Moderate</span><span>Hard</span><span>Very hard / fail</span></div>
     <div class="trio mt">
-      <label class="mini"><input id="cfW" inputmode="decimal"><span class="unit">lb</span></label>
-      <label class="mini"><input id="cfR" inputmode="numeric"><span>reps</span></label>
+      <label class="mini" id="cfWBox"><input id="cfW" inputmode="decimal"><span class="unit">lb</span></label>
+      <label class="mini" id="cfRBox"><input id="cfR" inputmode="numeric"><span>reps</span></label>
       <label class="mini"><input id="cfT" inputmode="numeric" placeholder="0:00"><span>time</span></label>
+      <label class="mini" id="cfCalBox" hidden><input id="cfCal" inputmode="numeric" placeholder="0"><span>calories</span></label>
+      <label class="mini" id="cfFlBox" hidden><input id="cfFl" inputmode="numeric" placeholder="0"><span>floors</span></label>
     </div>
     <div class="ab wide mt">
       <button class="big ghost" value="back">Keep going</button>
@@ -214,9 +219,11 @@
     <div class="fl"><span>How did it feel?</span><b id="edDiffName"></b></div>
     <div class="feel" id="edDiff"></div>
     <div class="trio mt">
-      <label class="mini"><input id="edW" inputmode="decimal"><span class="unit">lb</span></label>
-      <label class="mini"><input id="edR" inputmode="numeric"><span>reps</span></label>
+      <label class="mini" id="edWBox"><input id="edW" inputmode="decimal"><span class="unit">lb</span></label>
+      <label class="mini" id="edRBox"><input id="edR" inputmode="numeric"><span>reps</span></label>
       <label class="mini"><input id="edT" inputmode="numeric" placeholder="0:00"><span>time</span></label>
+      <label class="mini" id="edCalBox" hidden><input id="edCal" inputmode="numeric" placeholder="0"><span>calories</span></label>
+      <label class="mini" id="edFlBox" hidden><input id="edFl" inputmode="numeric" placeholder="0"><span>floors</span></label>
     </div>
     <div class="ab wide mt">
       <button class="big ghost danger" value="delete">Delete</button>

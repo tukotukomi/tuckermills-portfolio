@@ -37,13 +37,18 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
   stations (`js/radio.js`), with now-playing for the stations that publish it, lock-screen
   controls, and the last station and volume remembered. Final Fantasy Radio is http-only, so (as
   in FRC) it only plays in the Windows app.
+- **Cardio** (treadmill, elliptical, stair climber, bike, rowing, and anything named run, walk,
+  spin…) is timed instead of weighed: set a goal in minutes, the timer tells you when you reach
+  it, and Log It keeps the time. The treadmill and stair climber also take calories burned, and the
+  stair climber floors climbed, on Log It or later in the set's editor. Seated Row and push-ups,
+  pull-ups and sit-ups keep weight and reps.
 - **History**: every session, with each set's difficulty colour.
 - **Progress**: best set, estimated one-rep max (Epley) and a line of your heaviest set each day.
 - **Your hopper**: any of the 13 Farm Hop hoppers, as rigged pixel sprites (`js/hoppers.js`, from
   the first FitMon) that act out each exercise on the lime LCD. Every set gives experience;
   harder sets give more.
 - Pounds or kilograms (weights are kept in kg, so switching never loses anything).
-- CSV export, JSON backup and restore.
+- CSV export (with time, calories and floors), JSON backup and restore.
 
 ## Your spreadsheet
 Never commit it: `.gitignore` blocks `.xlsx`, `.xls`, `.csv` and `.ods`. Import it in
