@@ -393,7 +393,7 @@ function renderSession() {
   const S = sessById(curId), sets = S.sets, on = live();
   const exs = new Set(sets.map(x => x.ex)), lastSet = sets[sets.length - 1];
   device({
-    hudL: on ? `TIME<b id="sclock">0:00</b>` : esc(nice(S.date, true).toUpperCase()) + (S.t0 ? `<b style="font-size:16px">${esc(at(S.t0))}</b>` : ''),
+    hudL: on ? `SESSION TIME<b id="sclock">0:00</b>` : esc(nice(S.date, true).toUpperCase()) + (S.t0 ? `<b style="font-size:16px">${esc(at(S.t0))}</b>` : ''),
     hudR: `DONE<b>${exs.size}</b>`,
     line: sets.length ? '' : on ? 'Tap Add exercise at a machine.' : 'Nothing logged.',
     tag: lastSet ? lastSet.ex : '', move: lastSet ? moveFor(lastSet.ex) : 'idle', diff: lastSet?.diff || 0,
@@ -614,7 +614,7 @@ function start() {
 let clockT = 0;
 function renderActive() {
   const n = sessById(active.sid || 'd:' + active.date).sets.filter(s => s.ex === active.ex).length + 1;
-  device({ hudL: `TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, tag: active.ex, move: moveFor(active.ex), diff: 0 });
+  device({ hudL: `EXERCISE TIME<b id="clock">0:00</b>`, hudR: `SET<b>${n}</b>`, tag: active.ex, move: moveFor(active.ex), diff: 0 });
   $('#actTarget').textContent = active.cardio ? (active.goal ? `GOAL ${Math.round(active.goal / 60)} MIN` : 'NO TIME GOAL')
     : (active.kg ? shown(active.kg, state.units) + ' ' + unitLabel(state.units) + ' × ' : '') + active.reps + ' REPS';
   tick();
