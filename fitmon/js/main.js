@@ -149,9 +149,11 @@ function feelPicker(box, nameEl, get, set) {
 }
 
 // A yes/no question on the device's own screen; resolves true for yes.
-function ask(title, text, yes = 'Delete', no = 'Keep it') {
+function ask(title, text, yes = 'Delete', no = 'Keep it', danger = true) {
   $('#askTitle').textContent = title; $('#askText').textContent = text;
   $('#askYes').textContent = yes; $('#askNo').textContent = no;
+  $('#askYes').classList.toggle('del', danger);   // red for deleting, the device's own button otherwise
+  $('#askText').hidden = !text;
   const d = $('#ask'); d.returnValue = ''; d.showModal(); $('#askNo').focus();
   return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'yes'), { once: true }));
 }
@@ -467,10 +469,12 @@ $('#delSession').onclick = async () => {
   commit();
   toast('Session deleted', 'Undo', () => { state.sets.push(...keptSets); if (keptSess) state.sessions.push(keptSess); commit(); });
 };
-$('#finish').onclick = () => {
+$('#finish').onclick = async () => {
   if (active) { toast('Log or cancel your set first'); return go('active'); }
   const o = openSess();
   if (!o) return go('home');
+  if (!await ask('Done with your gym session?', '', "I'M DONE!", 'KEEP GOING', false)) return;
+  if (openSess() !== o) return;
   const n = new Set(state.sets.filter(x => x.sid === o.id).map(x => x.ex)).size;
   if (n) o.end = Date.now();
   else state.sessions = state.sessions.filter(x => x !== o);   // an empty session leaves nothing behind
