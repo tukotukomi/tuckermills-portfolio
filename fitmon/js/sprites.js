@@ -5,8 +5,9 @@
 import { drawHopper, pose, moveFor, HOPPERS, hopperName, SW, SH, PERIOD } from './hoppers.js';
 export { moveFor, SW, SH };
 
-export const BUDDIES = HOPPERS;
-export const buddy = id => ({ id: HOPPERS.some(h => h.id === id) ? id : 'betty', name: hopperName(id) });
+// Tuko, FitMon's mascot, leads the line-up and is the default hopper.
+export const BUDDIES = [...HOPPERS.filter(h => h.id === 'tuko'), ...HOPPERS.filter(h => h.id !== 'tuko')];
+export const buddy = id => ({ id: HOPPERS.some(h => h.id === id) ? id : 'tuko', name: hopperName(id) });
 
 export class Hopper {
   constructor(canvas, id, move = 'idle', diff = 0) {

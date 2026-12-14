@@ -306,7 +306,7 @@ const C = {
   },
 };
 export const HOPPERS = Object.entries(C).map(([id, c]) => ({ id, name: c.name }));
-export const hopperName = id => (C[id] || C.betty).name;
+export const hopperName = id => (C[id] || C.tuko).name;
 
 // ---------- moves ----------
 export function moveFor(name) {
@@ -376,7 +376,7 @@ function rgba(c) {
   return RGBA.get(c);
 }
 export function drawHopper(id, P, d = 0, t = 0) {
-  const c = C[id] || C.betty;
+  const c = C[id] || C.tuko;
   const oy = Math.round(P.y), lx = Math.round(P.lean || 0);
   const hx = HEAD[0] + lx, hy = HEAD[1] + oy + Math.round(P.head || 0);
   const bx = BODY[0] + Math.round(lx / 2), by = BODY[1] + oy;

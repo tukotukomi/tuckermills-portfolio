@@ -57,7 +57,7 @@ function unpack(d) {
     t0 = +t0 * 1000;
     return { id: sidFor(t0), date: numDay(+n), t0, end: len === '' || len == null ? null : t0 + +len * 1000 };
   });
-  return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'betty', sessions,
+  return { ...blank(), units: d.units || 'imperial', buddy: d.buddy || 'tuko', sessions,
     sets: d.s.map(row).map(([n, e, kg, reps, df, secs, g, cal, fl], i) => ({ id: 'c' + i.toString(36), date: numDay(+n), ex: d.ex[+e], kg: +kg / 100, reps: +reps, diff: +df, t: i,
       ...(+secs ? { secs: +secs } : {}), ...(+g ? { sid: sessions[+g - 1]?.id } : {}), ...(+cal ? { cal: +cal } : {}), ...(+fl ? { floors: +fl } : {}) })) };
 }

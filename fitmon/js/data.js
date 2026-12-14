@@ -1,6 +1,6 @@
 // FitMon's save: kept on the device in localStorage, copied to the Tuko account when signed in.
 //
-//   { v: 1, units: 'imperial' | 'metric', buddy: 'betty',
+//   { v: 1, units: 'imperial' | 'metric', buddy: 'tuko',
 //     sets: [{ id, date: 'YYYY-MM-DD', ex: 'Bench Press', kg, reps, diff: 1..5, t, secs? }] }   // secs: the set's timer
 //
 // Weights are kept in kilograms and shown in the chosen units, so switching units
@@ -19,7 +19,7 @@ export const DIFF = [
 ];
 
 // sessions: finished gym sessions, { date, t0, end } (ms), for how long each one took.
-export const blank = () => ({ v: 1, units: 'imperial', buddy: 'betty', sets: [], sessions: [] });
+export const blank = () => ({ v: 1, units: 'imperial', buddy: 'tuko', sets: [], sessions: [] });
 
 export function load() {
   try {
@@ -56,7 +56,7 @@ export function fromV1(old) {
     }
   }
   const sessions = (old.sessions || []).filter(s => !old.tomb?.[s.id] && s.end && s.t0 > 1e12).map(s => ({ date: s.date, t0: s.t0, end: s.end }));
-  return { ...blank(), units: old.units === 'kg' ? 'metric' : 'imperial', buddy: old.hopper || 'betty', sets: sets.filter(x => x.reps > 0), sessions };
+  return { ...blank(), units: old.units === 'kg' ? 'metric' : 'imperial', buddy: old.hopper || 'tuko', sets: sets.filter(x => x.reps > 0), sessions };
 }
 export function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { } }
 
