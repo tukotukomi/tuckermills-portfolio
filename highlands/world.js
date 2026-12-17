@@ -588,9 +588,21 @@ function krakenModel() {
 //    glowing bands and a bright orb in a bowl on top.
 //  3 a Mana Turret: a squat dark-stone tower bristling with spiked crenels and amethyst,
 //    a ring of glowing slits round it like eyes, its great orb held up in stone claws.
+// Charged, the totem's orb becomes two orbs circling each other and the turret's three: one torch
+// flame, two totem orbs, three turret orbs, its strength against Tempest (see wardOrbs).
 // WARD_ORB: how high each one's orb is; WARD_EYES: the totem's glowing eyes (for the glow).
 const WARD_ORB = [0, 0.42, 0.55, 0.66];
 const WARD_EYES = [[-0.026, 0.33, 0.052], [0.026, 0.33, 0.052]];
+// WARD_ORBIT per level: [how many orbs, orbit radius, orb radius] (a torch's one is its flame).
+const WARD_ORBIT = { 2: [2, 0.058, 0.046], 3: [3, 0.074, 0.05] };
+// An uncharged totem's or turret's orbs: as many as when charged, resting on their ring, dark.
+function restingOrbs(v, level, col) {
+  const [n, ring, rad] = WARD_ORBIT[level];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + 0.3;
+    v.ball(rad, rad, rad, Math.cos(a) * ring, WARD_ORB[level], Math.sin(a) * ring, col);
+  }
+}
 function knightModel(owner, level, active) {
   return model(`knight${owner}${level}${active ? "a" : ""}`, (v) => {
     const col = pc(owner);
@@ -617,7 +629,7 @@ function knightModel(owner, level, active) {
       for (const [x, y, z] of WARD_EYES) v.ball(0.016, 0.016, 0.008, x, y, z, orb); // a carved face, its eyes lit
       v.rbox(0.03, 0.01, 0.01, 0, 0.29, 0.054, orb2, 0.004); // and its mouth
       v.cyl(0.065, 0.045, 0.05, 0, 0.41, 0, WELL_STONE); // the bowl
-      v.ball(0.08, 0.08, 0.08, 0, WARD_ORB[2], 0, orb); // the orb
+      if (!active) restingOrbs(v, 2, orb); // its two orbs, dark and still (charged, they circle each other: see wardOrbs)
     } else {
       const DARK = TOWER_FOOT, DARK_2 = shade(TOWER_FOOT, 1.3);
       v.cyl(0.12, 0.14, 0.32, 0, 0.18, 0, DARK_2); // the turret, of dark crag stone
@@ -634,7 +646,7 @@ function knightModel(owner, level, active) {
       }
       for (const [x, z, t, h] of [[0.15, 0.06, 0.35, 0.14], [-0.13, 0.1, -0.45, 0.12], [0.02, -0.16, 0.3, 0.1], [-0.08, -0.12, -0.3, 0.09]])
         v.crystal(0.025, h, x, 0.03, z, AME, AME_TIP, t, 0, -t); // amethyst bristling at its foot
-      v.ball(0.095, 0.095, 0.095, 0, WARD_ORB[3], 0, orb); // the great orb
+      if (!active) restingOrbs(v, 3, orb); // its three orbs, dark and still (charged, they circle each other: see wardOrbs)
       v.ball(0.06, 0.012, 0.06, 0, 0.4, 0, orb2); // its light pooled on the roof
     }
   });
@@ -2563,6 +2575,52 @@ void main() {
   const flagGeo = new THREE.BoxGeometry(0.13, 0.08, 0.012, 3, 1, 1).translate(0.067, 0, 0);
   const flagMat = vivid(toon({ fog: false, emissive: 0x2a2a2a }));
   let smoke = null, glows = null, flags = null, flagAt = [];
+  // The charged totems' and turrets' orbs, circling each other: one instanced sphere for every
+  // orb on the island, moved entirely in its shader (nothing done per frame on the CPU).
+  let orbs = null;
+  const orbMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: lifeTime },
+    vertexShader: `
+      uniform float uTime;
+      attribute vec3 aCentre;
+      attribute vec4 aOrb; // orbit radius, phase, orb radius, tilt
+      varying vec3 vN;
+      void main() {
+        float a = uTime * 1.4 + aOrb.y;
+        vec3 off = vec3(cos(a), sin(a) * aOrb.w + 0.15 * sin(a * 2.0), sin(a)) * aOrb.x;
+        vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(aCentre + off + position * aOrb.z, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vN;
+      void main() {
+        float f = clamp(vN.z, 0.0, 1.0); // bright at its heart, deep blue at its rim
+        gl_FragColor = vec4(mix(vec3(0.12, 0.56, 0.84), vec3(0.72, 0.92, 1.0), f * f), 1.0);
+      }`,
+    fog: false,
+  });
+  function wardOrbs(view) {
+    const c = [], o = [];
+    for (const [id, k] of Object.entries(view.pieces.k || {})) {
+      const w = k.active && WARD_ORBIT[k.level];
+      if (!w) continue;
+      const p = standAt(id), r = seeded(id), ph = r() * 6.28, tilt = 0.12 + r() * 0.18;
+      for (let i = 0; i < w[0]; i++) {
+        c.push(p.x, TOP + vertLift(id) + WARD_ORB[k.level], p.y);
+        o.push(w[1], ph + (i / w[0]) * Math.PI * 2, w[2], tilt);
+      }
+    }
+    if (!c.length) return null;
+    const g = new THREE.InstancedBufferGeometry().copy(prim("orbBall", () => new THREE.SphereGeometry(1, 14, 10)));
+    g.instanceCount = c.length / 3;
+    g.setAttribute("aCentre", new THREE.InstancedBufferAttribute(new Float32Array(c), 3));
+    g.setAttribute("aOrb", new THREE.InstancedBufferAttribute(new Float32Array(o), 4));
+    const m = new THREE.Mesh(g, orbMat);
+    m.frustumCulled = false;
+    m.layers.set(GLOW_LAYER); // no ink outline: they shine
+    scene.add(m);
+    return m;
+  }
   function points(pos, attrs, mat) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -2575,8 +2633,9 @@ void main() {
     return o;
   }
   function buildLife(view) {
-    for (const o of [smoke, glows, flags]) if (o) { scene.remove(o); if (o !== flags) o.geometry.dispose(); else o.dispose(); }
-    smoke = glows = flags = null;
+    for (const o of [smoke, glows, flags, orbs]) if (o) { scene.remove(o); if (o !== flags) o.geometry.dispose(); else o.dispose(); }
+    smoke = glows = flags = orbs = null;
+    orbs = wardOrbs(view);
     flagAt = [];
     const sp = [], ss = [], gp = [], gs = [], gk = [], gz = [], fc = [];
     for (const [id, b] of Object.entries(view.pieces.v)) {

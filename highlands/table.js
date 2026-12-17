@@ -738,11 +738,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     const road = (i) => { try { return routeLength(view, i); } catch (e) { return 0; } };
     const mine = (i) => Object.values(view.pieces.k || {}).filter((k) => k.owner === i);
     const svgIcon = (svg, cls = "sicon") => { const el = h("span", { class: cls, "aria-hidden": "true" }); el.innerHTML = svg; return el; };
-    // Mana wards: charged of built, the strength charged ones bring against Tempest on hover.
+    // Mana wards: the strength of the charged ones (what they bring against Tempest) of the
+    // strength of all built (a torch 1, a totem 2, a turret 3); how many are charged on hover.
     const wardStat = (i) => {
-      const all = mine(i), on = all.filter((k) => k.active);
-      return h("span", { class: "pmore", title: t("stat.wardsOf", { n: on.length, of: all.length, s: on.reduce((a, k) => a + k.level, 0) }) },
-        svgIcon(WARD_ICON), on.length + "/" + all.length);
+      const all = mine(i), on = all.filter((k) => k.active), str = (ks) => ks.reduce((a, k) => a + k.level, 0);
+      return h("span", { class: "pmore", title: t("stat.wardsOf", { s: str(on), max: str(all), n: on.length, of: all.length }) },
+        svgIcon(WARD_ICON), str(on) + "/" + str(all));
     };
     // How far each improvement track (paid in commodities) has come: its commodity, its level.
     const tracksOf = (p) => h("span", { class: "ptracks" }, Object.entries(TRACKS).map(([tr, comm]) =>

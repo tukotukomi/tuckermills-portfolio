@@ -27,7 +27,7 @@ names below (from the language files).
 | **Over the Western Ocean** (sea map) | Between the 1680s and 1815 at least 100,000 Ulster Scots sailed for America, landing mostly at Pennsylvania and moving into the Appalachian back country. |
 | **Innse Gall** (sea map) | Gaelic for the Hebrides, "islands of the foreigners", from the Norse years. |
 | **Gold burns** (gold fields) | Scotland's 1869 Kildonan gold rush, panning in Highland burns (streams). |
-| **Fiery Cross** card | The *crann-tàra*, a burning cross carried from glen to glen to summon a clan to arms. |
+| **Beacon Fires** card | In 1455 the Scots Parliament had beacons laid ready on the hills, so that a chain of fires could carry warning of invasion across the country in a night: one fire meant the enemy was coming, two that he was coming indeed, four that he came in great strength. (Was the Fiery Cross; renamed in 2026 because the name reads as a Ku Klux Klan reference.) |
 | **The Covenant** card | The National Covenant of 1638. |
 | **Learning** track | Scotland's parish schools (the 1696 Education Act set out a school in every parish) and its old universities (St Andrews, 1413). |
 | **Feathers** | Hen feathers, gathered for quills, bedding and bonnet plumes (key `feathers`, was `tweed`). |
@@ -102,7 +102,7 @@ wording are ours. Code key in brackets.
 | Feud | `intrigue` | 2 | Push out an opponent's knight standing on your road/birlinn line, without a knight of your own |
 | Fire-Raising | `saboteur` | 2 | Each player with at least your VP discards half their cards |
 | Informer | `spy` | 3 | Look at a player's progress cards and take 1 |
-| Fiery Cross | `activateAll` | 2 | Activate all your knights free (they can't act this turn) |
+| Beacon Fires | `activateAll` | 2 | Activate all your knights free (they can't act this turn) |
 | Handfasting | `wedding` | 2 | Each player with more VP gives you 2 cards of their choice |
 
 Rules that go with them: hold at most 4 (VP cards are shown at once and don't count);
