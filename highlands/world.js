@@ -619,8 +619,10 @@ function knightModel(owner, level, active) {
       }
       v.rbox(0.045, 0.025, 0.045, 0, 0.2, 0, col, 0.01, 0, 0.5, 0); // a band of the owner's colour, bound round
       for (const [x, y, z] of [[0.035, 0.26, 0.01], [-0.03, 0.17, 0.025], [0.01, 0.31, -0.035]]) v.ball(0.014, 0.018, 0.014, x, y, z, orb); // mana buds
-      v.ball(0.042, 0.055, 0.042, 0, WARD_ORB[1], 0, orb); // the flame
-      v.cone(0.026, 0.075, 0, WARD_ORB[1] + 0.07, 0, orb2);
+      if (!active) { // the flame, dark and still (charged, it burns wild and flickering: see wardFlames)
+        v.ball(0.042, 0.055, 0.042, 0, WARD_ORB[1], 0, orb);
+        v.cone(0.026, 0.075, 0, WARD_ORB[1] + 0.07, 0, orb2);
+      }
     } else if (level === 2) {
       for (const [y, w, c] of [[0.08, 0.125, WELL_STONE], [0.19, 0.105, shade(WELL_STONE, 0.9)], [0.3, 0.095, WELL_STONE]])
         v.rbox(w, 0.1, w, 0, y, 0, c, 0.018, 0, 0.4, 0); // carved blocks
@@ -2599,6 +2601,61 @@ void main() {
       }`,
     fog: false,
   });
+  // A charged torch's flame: raw mana, not yet tamed into an orb like a totem's or a turret's.
+  // A sphere drawn up into a tongue of fire that flickers, sways and licks upward, with a
+  // smaller, brighter tongue inside it, all in the shader. aFlame: flicker seed, size, inner (0/1).
+  let flames = null;
+  const flameMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: lifeTime },
+    vertexShader: `
+      uniform float uTime;
+      attribute vec3 aCentre;
+      attribute vec3 aFlame;
+      varying float vH;
+      varying vec3 vN;
+      void main() {
+        float sd = aFlame.x * 37.0, t = uTime + sd;
+        vec3 p = position;
+        float h = clamp(p.y * 0.5 + 0.5, 0.0, 1.0); // 0 at its foot, 1 at its tip
+        float leap = 1.0 + 0.22 * sin(t * 11.0) * sin(t * 6.7 + 1.3) + 0.12 * sin(t * 23.0); // it jumps and gutters
+        p.y = p.y > 0.0 ? p.y * 2.6 * leap : p.y * 0.8;
+        p.xz *= (1.0 - 0.85 * h * h) * (1.0 + 0.1 * sin(t * 17.0 + p.y * 6.0)); // a tongue, drawn to a point, ragged
+        p.x += h * h * (0.45 * sin(t * 5.3 + h * 3.0) + 0.25 * sin(t * 13.1)); // its tip sways and whips about
+        p.z += h * h * (0.45 * cos(t * 4.7 + h * 2.5) + 0.25 * sin(t * 11.3 + 2.0));
+        vH = h;
+        vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(aCentre + p * aFlame.y, 1.0);
+      }`,
+    fragmentShader: `
+      varying float vH;
+      varying vec3 vN;
+      void main() {
+        float f = clamp(vN.z, 0.0, 1.0);
+        vec3 col = mix(vec3(0.04, 0.3, 0.78), vec3(0.3, 0.78, 1.0), vH); // deep at its root, brighter up its tongue
+        col = mix(col, vec3(0.85, 0.97, 1.0), pow(f, 4.0) * 0.6 * (1.0 - vH)); // a white-hot heart, low in the flame
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    fog: false,
+  });
+  function wardFlames(view) {
+    const c = [], o = [];
+    for (const [id, k] of Object.entries(view.pieces.k || {})) {
+      if (!k.active || k.level !== 1) continue;
+      const p = standAt(id), sd = seeded(id)(), y = TOP + vertLift(id) + WARD_ORB[1] - 0.01;
+      c.push(p.x, y, p.y, p.x, y + 0.035, p.y);
+      o.push(sd, 0.05, 0, sd + 0.37, 0.03, 1); // the flame, and a second tongue licking up within it
+    }
+    if (!c.length) return null;
+    const g = new THREE.InstancedBufferGeometry().copy(prim("flameBall", () => new THREE.SphereGeometry(1, 12, 10)));
+    g.instanceCount = c.length / 3;
+    g.setAttribute("aCentre", new THREE.InstancedBufferAttribute(new Float32Array(c), 3));
+    g.setAttribute("aFlame", new THREE.InstancedBufferAttribute(new Float32Array(o), 3));
+    const m = new THREE.Mesh(g, flameMat);
+    m.frustumCulled = false;
+    m.layers.set(GLOW_LAYER); // no ink outline: it burns
+    scene.add(m);
+    return m;
+  }
   function wardOrbs(view) {
     const c = [], o = [];
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
@@ -2633,9 +2690,10 @@ void main() {
     return o;
   }
   function buildLife(view) {
-    for (const o of [smoke, glows, flags, orbs]) if (o) { scene.remove(o); if (o !== flags) o.geometry.dispose(); else o.dispose(); }
-    smoke = glows = flags = orbs = null;
+    for (const o of [smoke, glows, flags, orbs, flames]) if (o) { scene.remove(o); if (o !== flags) o.geometry.dispose(); else o.dispose(); }
+    smoke = glows = flags = orbs = flames = null;
     orbs = wardOrbs(view);
+    flames = wardFlames(view);
     flagAt = [];
     const sp = [], ss = [], gp = [], gs = [], gk = [], gz = [], fc = [];
     for (const [id, b] of Object.entries(view.pieces.v)) {
