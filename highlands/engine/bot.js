@@ -9,8 +9,10 @@
 // reach (by road, Ladder or birlinn) for its numbers, an island not yet settled, height
 // on Volcanic Ruin's volcano and fog still to explore, against how far off it is, and
 // builds along the way there. The levels differ in how far they think beyond that:
-//   easy:   friendly. Plenty of chance in what it does; trades freely and often, takes
-//           most fair offers, and is gentle with Gloom.
+//   easy:   friendly. Plenty of chance in what it does, and gentle with Gloom. It knows
+//           what it's saving for (goalOf), loosely: it mostly trades for what it lacks,
+//           mostly turns down trades that cost it what it needs, but now and then just
+//           swaps cards on a whim.
 //   medium: plays to win. Works toward its next build (goalOf): bank-trades and offers
 //           for what it lacks, turns down trades that cost it what it needs (or counters
 //           for more), keeps what it needs when it must discard, sends Gloom where she
@@ -35,8 +37,9 @@ export const BOT_LEVELS = ["easy", "medium", "hard"];
 // sea: what each birlinn on the way costs, against a road (bolder bots sail further).
 // focus (hard): saves for its next croft or tower rather than spend those cards on
 // anything else, and raises towers on its best crofts first.
+// whim (easy): how often it trades on a whim instead of for its next build.
 export const LEVEL = { // (exported for tuning tests)
-  easy: { name: "easy", sharp: 1, route: 4, croft: 12, accept: 0.75, counter: 0.8, offer: 0.3, smart: false, ruthless: false, island: 2, height: 1.5, explore: 3, decay: 1.7, sea: 1, endTurn: 2 },
+  easy: { name: "easy", sharp: 1, route: 8, croft: 18, accept: 0.75, counter: 0.6, offer: 0.25, smart: false, ruthless: false, island: 2, height: 1.5, explore: 3, decay: 1.7, sea: 1, endTurn: 1.5, whim: 0.3 },
   medium: { name: "medium", sharp: 1.6, route: 12, croft: 30, accept: 0.85, counter: 0.6, offer: 0.35, smart: true, ruthless: false, island: 2.5, height: 2, explore: 4, decay: 1.4, sea: 0.75, endTurn: 1 },
   hard: { name: "hard", sharp: 2.4, route: 20, croft: 40, accept: 0.6, counter: 0.8, offer: 0.4, smart: true, ruthless: true, island: 3, height: 2.5, explore: 5, decay: 1.2, sea: 0.55, endTurn: 0.6, focus: true },
 };
@@ -274,8 +277,10 @@ function pendingActions(s, p, pd, rnd, L) {
   switch (pd.type) {
     case "discard": {
       const n = pd.amounts[p];
-      if (g) { // keep what the next build needs; give up the most plentiful of the rest first
-        const keep = { ...g.cost }, bag = {}, have = {};
+      // Medium and hard keep what their next build needs; easy mostly does, but not always.
+      const kg = g || (rnd() > L.whim ? goalOf(s, p, plan(s, p, L)) : null);
+      if (kg) { // keep what the next build needs; give up the most plentiful of the rest first
+        const keep = { ...kg.cost }, bag = {}, have = {};
         for (const k of [...RES, ...(s.rules.knights ? COMM : [])]) have[k] = store(pl, k)[k];
         for (let i = 0; i < n; i++) {
           const k = Object.keys(have).filter((x) => have[x] > 0).sort((a, b) => (have[b] - (keep[b] || 0)) - (have[a] - (keep[a] || 0)))[0];
@@ -403,6 +408,8 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
   const left = piecesLeft(s, p);
   const pn = plan(s, p, L);
   const g = L.smart ? goalOf(s, p, pn) : null;
+  const eg = !L.smart ? goalOf(s, p, pn) : null; // easy's next build: what it loosely saves for
+  const want = (g || eg) ? missingFor(pl, (g || eg).cost) : {}, eSpare = eg ? spareFor(s, pl, eg.cost) : {};
   const miss = g ? missingFor(pl, g.cost) : {};
   const spare = g ? spareFor(s, pl, g.cost) : {};
 
@@ -437,7 +444,7 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
   if (has(pl, COST.tower) && left.tower > 0) {
     const towers = legalSpots(s, p, "tower");
     if (L.focus) towers.sort((a, b) => spotScore(s, b) - spotScore(s, a)).slice(0, 2).forEach((v, i) => c.push([40 / (1 + i), { type: "build", what: "tower", at: v }]));
-    else addAll(L.smart ? 30 : 12, towers.map((v) => ({ type: "build", what: "tower", at: v })));
+    else addAll(L.smart ? 30 : 20, towers.map((v) => ({ type: "build", what: "tower", at: v })));
   }
   if (has(pl, COST.croft) && left.croft > 0) {
     const spots = legalSpots(s, p, "croft").sort((a, b) => spotValue(s, p, b, L) - spotValue(s, p, a, L));
@@ -452,7 +459,7 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
     const toward = pn ? spots.filter(pn.onPath) : [];
     addAll(L.route * (wantRoads ? 1.5 : 1), toward.map((e) => ({ type: "build", what, at: e })), 2);
     const rest = spots.filter((e) => !toward.includes(e)).map((e) => ({ type: "build", what, at: e }));
-    if (!L.smart) addAll(wantRoads ? 6 : 2, rest);
+    if (!L.smart) addAll(toward.length ? (wantRoads ? 1.5 : 0.5) : (wantRoads ? 5 : 1.5), rest); // easy wanders off its way now and then
     else if (!toward.length) addAll(0.5, rest, 2);
   }
   // The plan's climb, when it's next: a Ladder up the cliff, or the croft at its top.
@@ -528,8 +535,9 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
       if (a) c.push([3, a]);
     }
   }
-  // Bank trades. Easy: whatever it has plenty of, for anything. Medium and hard: what the
-  // next build lacks, paid for out of what it doesn't need.
+  // Bank trades. Medium and hard: what the next build lacks, paid for out of what it
+  // doesn't need. Easy: mostly the same, but it pays with anything it has plenty of
+  // (even what it needs), and now and then trades for a card on a whim.
   for (const k of [...RES, ...(K ? COMM : [])]) {
     const rate = bankRate(s, p, k);
     const have = store(pl, k)[k];
@@ -537,9 +545,12 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
     if (g) {
       const want = Object.keys(miss).find((r) => RES.includes(r) && r !== k && s.bank.res[r] > 0);
       if (want && (spare[k] || 0) >= rate) c.push([14, { type: "bankTrade", give: { [k]: rate }, get: { [want]: 1 } }]);
+    } else if (rnd() < L.whim) {
+      const any = pick(rnd, RES.filter((r) => r !== k && s.bank.res[r] > 0));
+      if (any && have >= rate + 1) c.push([1, { type: "bankTrade", give: { [k]: rate }, get: { [any]: 1 } }]);
     } else {
-      const want = pick(rnd, RES.filter((r) => r !== k && s.bank.res[r] > 0));
-      if (want) c.push([have >= rate + 2 ? 4 : 1, { type: "bankTrade", give: { [k]: rate }, get: { [want]: 1 } }]);
+      const need = Object.keys(want).find((r) => RES.includes(r) && r !== k && s.bank.res[r] > 0);
+      if (need && ((eSpare[k] || 0) >= rate || have >= rate + 2)) c.push([8, { type: "bankTrade", give: { [k]: rate }, get: { [need]: 1 } }]);
     }
   }
   // Offers to the table.
@@ -550,9 +561,11 @@ function mainCandidates(s, p, rnd, turnSteps, L) {
       if (want && give && give !== want) c.push([5, { type: "offer", give: { [give]: 1 }, get: { [want]: 1 } }]);
     } else {
       const cards = cardsOf(s, pl);
+      const spareCards = cards.filter((k) => eSpare[k] > 0);
+      const need = Object.keys(want).filter((k) => RES.includes(k));
       if (cards.length) {
-        const gv = pick(rnd, cards);
-        const w = pick(rnd, RES.filter((r) => r !== gv));
+        const gv = rnd() < L.whim || !spareCards.length ? pick(rnd, cards) : pick(rnd, spareCards);
+        const w = rnd() < L.whim || !need.length ? pick(rnd, RES.filter((r) => r !== gv)) : pick(rnd, need.filter((r) => r !== gv).length ? need.filter((r) => r !== gv) : RES.filter((r) => r !== gv));
         c.push([1, { type: "offer", give: { [gv]: 1 }, get: { [w]: 1 } }]);
         // Now and then, just ask for a card and let the others name their price.
         c.push([0.5, { type: "offer", give: {}, get: { [w]: 1 } }]);
@@ -630,7 +643,7 @@ export function candidates(s, p, rnd, turnSteps = 0, level = "easy") {
     if (s.setup.step === "croft") {
       const spots = legalSpots(s, p, "croft").sort((a, b) => spotValue(s, p, b, L) - spotValue(s, p, a, L));
       return L.smart ? [...spots.slice(0, 2), ...shuffle(rnd, spots.slice(2, 5))].map((v) => ({ type: "build", what: "croft", at: v }))
-        : shuffle(rnd, spots.slice(0, 4)).map((v) => ({ type: "build", what: "croft", at: v }));
+        : [...shuffle(rnd, spots.slice(0, 2)), ...shuffle(rnd, spots.slice(2, 4))].map((v) => ({ type: "build", what: "croft", at: v }));
     }
     const out = legalSpots(s, p, "road").map((e) => ({ type: "build", what: "road", at: e }));
     if (s.rules.sea) out.push(...legalSpots(s, p, "ship").map((e) => ({ type: "build", what: "ship", at: e })));
@@ -685,7 +698,12 @@ export function respondToOffer(s, p, rnd, level = "easy") {
       for (let i = 0; i < sum(o.give); i++) { const k = spare.splice(Math.floor(rnd() * spare.length), 1)[0]; give[k] = (give[k] || 0) + 1; }
       return { type: "respond", counter: { give, get: o.give } };
     }
-    if (has(pl, o.get) && rnd() < L.accept) return { type: "respond", accept: true };
+    if (!has(pl, o.get)) return no;
+    // Mostly it won't give up what its next build needs (unless on a whim).
+    const g = goalOf(s, p, plan(s, p, L)), spare = spareFor(s, pl, g.cost);
+    const costsUs = Object.entries(o.get).some(([k, n]) => (spare[k] || 0) < n);
+    if (costsUs && rnd() > L.whim) return no;
+    if (rnd() < L.accept) return { type: "respond", accept: true };
     return no;
   }
   // Medium and hard: what does the trade do for our next build?
