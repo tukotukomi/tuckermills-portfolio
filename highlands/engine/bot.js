@@ -220,7 +220,8 @@ function plan(s, p, L) {
     let val = l === top(v) && croftable(v) ? spotValue(s, p, v, L) : 0;
     // What's in the haar? Round Volcanic Ruin's volcano it's raised land, a new isle.
     const fog = fogLeft && V.hexes.map((x) => H.get(x)).find((h) => h.t === "fog");
-    if (fog) val = Math.max(val, L.explore + 2 + (hi && fog.z ? fog.z * L.height + L.island * (s.rules.islandBonus || 0) * 0.75 : 0));
+    if (fog) val = Math.max(val, L.explore + 2 + (hi && fog.z ? fog.z * L.height + L.island * (s.rules.islandBonus || 0) * 0.75 : 0)
+      + (fog.isle !== undefined && !s.players[p].islands.includes(fog.isle) ? L.island * (s.rules.islandBonus || 0) * 0.5 : 0)); // an isle not yet settled
     if (val <= 0) continue;
     const score = val - d * L.decay;
     if (!best || score > best.score) best = { v, k, d, val, score };

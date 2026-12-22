@@ -25,6 +25,8 @@ names below (from the language files).
 | **The Kraken** (the pirate) | A great red beast of the deep that rises off the Isles and holds the sea lanes. |
 | **Crossing to Ulster** (sea map) | From 1609 the Plantation of Ulster settled Lowland Scots, many of them Presbyterian, in the north of Ireland. Kintyre lies only about 20 km from Antrim. |
 | **Over the Western Ocean** (sea map) | Between the 1680s and 1815 at least 100,000 Ulster Scots sailed for America, landing mostly at Pennsylvania and moving into the Appalachian back country. |
+| **The Seven Hunters** (sea map) | An old name for the Flannan Isles, a cluster of small islands west of Lewis, where three lighthouse keepers vanished in December 1900. |
+| **Hy-Brasil** (sea map) | The phantom isle of Irish legend, drawn on sea charts west of Ireland from the 1300s on, and said to be hidden in mist but for one day every seven years. |
 | **Innse Gall** (sea map) | Gaelic for the Hebrides, "islands of the foreigners", from the Norse years. |
 | **Gold burns** (gold fields) | Scotland's 1869 Kildonan gold rush, panning in Highland burns (streams). |
 | **Beacon Fires** card | In 1455 the Scots Parliament had beacons laid ready on the hills, so that a chain of fires could carry warning of invasion across the country in a night: one fire meant the enemy was coming, two that he was coming indeed, four that he came in great strength. (Was the Fiery Cross; renamed in 2026 because the name reads as a Ku Klux Klan reference.) |

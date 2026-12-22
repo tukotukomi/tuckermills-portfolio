@@ -472,7 +472,7 @@ function rulesBox(s) {
   };
   const box = (key, label) => h("label", { class: "check" },
     h("input", { type: "checkbox", checked: r[key], disabled: !isHost, onchange: (e) => set({ [key]: e.target.checked }) }), label);
-  const maps = r.sea ? ["ulster", "innsegall", "westerocean", "haar", "minch", "volcano"] : ["base"];
+  const maps = r.sea ? ["ulster", "innsegall", "westerocean", "haar", "minch", "hunters", "brasil", "volcano"] : ["base"];
   const desc = (key) => (t(key) === key ? null : t(key)); // a description line, where there is one
   return h("section", { class: "card stack rules" },
     h("h2", {}, t("rules")),

@@ -10,6 +10,8 @@
 // maps grow with the table. Two players get the smallest; four, the whole map.
 // Terrain, numbers, harbours and the fog's stack are trimmed evenly to fit.
 // Terrain and numbers are dealt at random from each region's pool.
+// On flat fog maps with an island bonus, each patch of fog is one isle (h.isle): whoever
+// finds which part of it, landing there pays the bonus once.
 
 import { buildTopology, hexKey, NEIGHBORS } from "./hex.js";
 
@@ -140,6 +142,62 @@ export const SCENARIOS = {
     fog: { sea: 3, crags: 2, rigs: 2, pine: 1, glen: 2, quarry: 1, gold: 1 }, // 12: three of them open water
     // Round the summit, nothing worse than a 4 or a 10 (the base and the haar's ring alike).
     numbers: { H: BIG_HOME_NUMBERS, V: [4, 9, 10], N: [4, 5, 10], T: [6], F: [4, 5, 5, 6, 8, 9, 9, 10, 10] },
+  },
+  // The Seven Hunters: one home island in the middle, and seven isles hidden in the haar in
+  // a ring all round it, across a moat of open sea, so there's something to find whichever way you sail.
+  // Each isle pays the island bonus.
+  hunters: {
+    id: "hunters", sea: true, vp: 15, islandBonus: 2, harbors: 9, robberOn12: true,
+    rows: [
+      "-  -  -  S  S  S  S  S  S  S  -  -  -",
+      "-  -  S  S  F  F  S  S  F3 S  -  -  -",
+      "-  -  S  S  S  F  F4 S  F  F  S  -  -",
+      "-  S  F  S  S  S  S  S  F  S  S  -  -",
+      "-  S  F  F  S  H4 H  H  S  S  S  S  -",
+      "S  S  F3 S  H  H  H  H  S  S  F3 S  -",
+      "S  S  S  S  H  H  H  H  H4 S  F  F  S",
+      "S  S  F4 S  H  H  H  H  S  S  F  S  -",
+      "-  S  F  F  S  H4 H  H  S  S  S  S  -",
+      "-  S  F  S  S  S  S  S  F  S  S  -  -",
+      "-  -  S  S  S  F  F3 S  F  F  S  -  -",
+      "-  -  S  S  F  F  S  S  F4 S  -  -  -",
+      "-  -  -  S  S  S  S  S  S  S  -  -  -",
+    ],
+    home: { pine: 4, glen: 4, rigs: 4, quarry: 4, crags: 3 },
+    fog: { sea: 4, gold: 4, rigs: 4, quarry: 4, crags: 4, glen: 4, pine: 4 },
+    numbers: {
+      H: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12],
+      F: [2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+    },
+  },
+  // Hy-Brasil: four home isles at the corners of the sea, and in the middle the phantom isle.
+  // Its heart (a gold burn between two hexes of land) shows through the mist; the rest of it
+  // is hidden, and four smaller patches of haar lie between the home isles. The whole phantom
+  // isle, heart and mist, is one island for the bonus; each small patch is another.
+  brasil: {
+    id: "brasil", sea: true, vp: 15, islandBonus: 2, harbors: 9, robberOn12: true,
+    rows: [
+      "S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S",
+      "S  S  S  S  S  S  S  F  F  S  S  S  S  S  S  S  S",
+      "S  S  S  H  H  S  S  S  F4 S  S  S  H  H  S  S  S",
+      "S  S  H  H  S  S  S  S  S  S  S  S  H  H  S  S  S",
+      "S  S  S  H4 H  H  S  F3 F  F3 S  H  H  S  S  S  S",
+      "S  S  S  S  S  S  F  F  F  F  S  S  S  S  S  S  S",
+      "S  F3 F  S  S  S  F  B  G  B  F  S  S  S  F  F3 S",
+      "S  S  S  S  S  S  F  F  F  F  S  S  S  S  S  S  S",
+      "S  S  S  S  H  H  S  F3 F  F3 S  H  H  H4 S  S  S",
+      "S  S  H  H  S  S  S  S  S  S  S  S  H  H  S  S  S",
+      "S  S  S  H  H  S  S  S  F4 S  S  S  H  H  S  S  S",
+      "S  S  S  S  S  S  S  F  F  S  S  S  S  S  S  S  S",
+      "S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S  S",
+    ],
+    home: { pine: 6, glen: 6, rigs: 5, quarry: 5, crags: 4 },
+    regions: { G: { gold: 1 }, B: { rigs: 1, crags: 1 } },
+    fog: { sea: 4, gold: 3, rigs: 4, quarry: 4, crags: 4, glen: 4, pine: 3 },
+    numbers: {
+      H: BIG_HOME_NUMBERS, G: [9], B: [5, 10],
+      F: [2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12],
+    },
   },
   // Home in the east; a far western shore across the open ocean, rich in gold.
   westerocean: {
@@ -274,6 +332,19 @@ export function generateBoard(sc, rnd, players = 4) {
     }
     for (const o of hexes) if (o.island === island) o.home = home;
     island++;
+  }
+
+  // Each patch of fog is one isle, or part of the land it hides the edges of.
+  if (sc.islandBonus && !sc.heights) {
+    let patch = 0;
+    for (const h of hexes) {
+      if (h.t !== "fog" || h.isle !== undefined) continue;
+      const found = new Set([h]);
+      for (const c of found) for (const o of nbrs(c)) if (o.t === "fog") found.add(o);
+      const by = [...found].flatMap(nbrs).find((o) => o.island !== undefined);
+      const isle = by ? by.island : "haar" + patch++;
+      for (const o of found) o.isle = isle;
+    }
   }
 
   // Harbours: evenly spaced round the home coast, never sharing a corner.

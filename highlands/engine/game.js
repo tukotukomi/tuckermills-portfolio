@@ -45,7 +45,7 @@ const topoCache = new Map();
 export function topo(s) {
   let t = topoCache.get(s.board.sig);
   if (!t) {
-    t = buildTopology(s.board.hexes);
+    t = buildTopology(s.board.hexes.map((h) => ({ ...h }))); // (copies: finds in the fog change the board, never a kept graph)
     topoCache.set(s.board.sig, t);
     if (topoCache.size > 64) topoCache.delete(topoCache.keys().next().value);
   }
@@ -134,7 +134,7 @@ export function createGame({ players, seed, sea = false, knights = false, koth =
     },
   };
   s.board = generateBoard(sc, () => rand(s), players.length); // the map grows with the table
-  s.board.sig = scenario + ":" + seed;
+  s.board.sig = scenario + ":" + seed + ":" + players.length; // (maps grow with the table)
   s.players = players.map((pl) => ({
     name: String(pl.name || "Player").slice(0, 24),
     res: zero(RES),
@@ -485,14 +485,14 @@ function discover(s, p, e) {
       // base, round its volcano); otherwise an island of its own.
       const by = NEIGHBORS.map(([dq, dr]) => s.board.hexes.find((o) => o.q === h.q + dq && o.r === h.r + dr))
         .find((o) => o && o.t !== "sea" && o.t !== "fog" && o.island !== undefined && o !== h);
-      h.island = by ? by.island : "fog" + k;
+      h.island = h.isle !== undefined ? h.isle : by ? by.island : "fog" + k; // (h.isle: its whole patch of fog is one isle)
       if (h.t === "gold") gold++;
       else if (PRODUCES[h.t] && grant(s, p, PRODUCES[h.t], 1)) got = PRODUCES[h.t];
     }
     fog.found++;
     ev({ t: "discover", p, hex: k, terrain: h.t, n: h.n, got });
   }
-  s.board.sig = s.board.sig.split("#")[0] + "#" + fog.found; // the land changed: a new board graph
+  s.board.sig += (s.board.sig.includes("#") ? ";" : "#") + [...keys].join(";"); // the land changed: a new board graph (named for what was found, in order)
   if (gold) s.pending.push({ type: "gold", who: [p], n: { [p]: gold } });
 }
 function placeCroft(s, p, v, kind) {
