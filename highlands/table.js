@@ -111,6 +111,19 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     }
     return world;
   }
+  // The island's canvas is put on the page once and stays there: every redraw swaps only what
+  // floats over it. (Taking a canvas out of the page and back, even for an instant, makes an
+  // iPhone forget the fingers on it: a swipe dies, and the lifted finger is never reported.)
+  let stage3d = null;
+  const stageFor = (w3) => stage3d || (stage3d = h("div", { class: "stage" }, w3.el));
+  function mount(cls, stage, ...over) {
+    const game = stage.parentNode;
+    if (!game || game.parentNode !== root) return root.replaceChildren(h("div", { class: cls }, stage, ...over));
+    game.className = cls;
+    for (const n of [...root.childNodes]) if (n !== game) n.remove();
+    for (const n of [...game.childNodes]) if (n !== stage) n.remove();
+    game.append(...h("div", {}, ...over).childNodes);
+  }
   let ui = { mode: null, panel: null, bag: {}, bag2: {}, zoom: 1, knight: null };
   let lastSheet = null, lastCard = null; // what was open at the last redraw (see draw)
   const log = [];
@@ -1191,7 +1204,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     if (w3) w3.update(view, boardSel, preview);
     sureButtons(w3 && target != null ? { kind: mode.kind, id: target, sure } : null);
     const flatSel = boardSel && boardSel.kind === "mixed" ? null : boardSel; // the flat board picks one kind at a time
-    const stage = w3 ? h("div", { class: "stage" }, w3.el) : h("div", { class: "stage flat" },
+    const stage = w3 ? stageFor(w3) : h("div", { class: "stage flat" },
       h("div", { class: "board-scroll" }, h("div", { class: "board-zoom", style: "width:" + ui.zoom * 100 + "%" }, renderBoard(view, { select: flatSel }))));
 
     // What slides up from the bottom: a question from the rules first, then whatever you opened.
@@ -1302,12 +1315,12 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     // float over it (they're not in the picture, which is taken from the 3D view alone).
     if (ui.photo && w3) {
       w3.setPhotoMode(true);
-      root.replaceChildren(h("div", { class: "game photo-mode" }, stage, photoBar(w3)));
+      mount("game photo-mode", stage, photoBar(w3));
       lastSheet = lastCard = null;
       return;
     }
     if (w3) w3.setPhotoMode(false);
-    root.replaceChildren(h("div", { class: "game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d") }, stage, hud, raised));
+    mount("game" + (role === "board" ? " tv" : "") + (w3 ? "" : " no3d"), stage, hud, raised);
     if (sureEl) root.append(sureEl); // the floating ✓ and ✕ ride over the redrawn table
     if (sheetKey !== null && sheetKey === lastSheet) { const b = root.querySelector(".sheet-body"); if (b) b.scrollTop = scrolls[0]; }
     if (cardKey !== null && cardKey === lastCard) { const c = root.querySelector(".card-big"); if (c) c.scrollTop = scrolls[1]; }

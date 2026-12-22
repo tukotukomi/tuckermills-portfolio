@@ -591,23 +591,25 @@ function krakenModel() {
 // Charged, the totem's orb becomes two orbs circling each other and the turret's three: one torch
 // flame, two totem orbs, three turret orbs, its strength against Tempest (see wardOrbs).
 // WARD_ORB: how high each one's orb is; WARD_EYES: the totem's glowing eyes (for the glow).
-const WARD_ORB = [0, 0.42, 0.55, 0.66];
+const WARD_ORB = [0, 0.44, 0.58, 0.76];
 const WARD_EYES = [[-0.026, 0.33, 0.052], [0.026, 0.33, 0.052]];
 // WARD_ORBIT per level: [how many orbs, orbit radius, orb radius] (a torch's one is its flame).
-const WARD_ORBIT = { 2: [2, 0.058, 0.046], 3: [3, 0.074, 0.05] };
-// An uncharged totem's or turret's orbs: as many as when charged, resting on their ring, dark.
-function restingOrbs(v, level, col) {
-  const [n, ring, rad] = WARD_ORBIT[level];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + 0.3;
-    v.ball(rad, rad, rad, Math.cos(a) * ring, WARD_ORB[level], Math.sin(a) * ring, col);
-  }
-}
-function knightModel(owner, level, active) {
-  return model(`knight${owner}${level}${active ? "a" : ""}`, (v) => {
+// Uncharged, there are as many, grey and still. They're drawn big, with dark rims, and grow as
+// you zoom out: they're how you tell a ward's level from across the island.
+const WARD_ORBIT = { 2: [2, 0.105, 0.078], 3: [3, 0.125, 0.078] };
+const WARD_FLAME = 0.085;
+// whole: with its flame or orbs built in, still (for the see-through piece you're placing);
+// on the board they're drawn apart, and move (wardFlames, wardOrbs).
+function knightModel(owner, level, active, whole = false) {
+  return model(`knight${owner}${level}${active ? "a" : ""}${whole ? "w" : ""}`, (v) => {
     const col = pc(owner);
     const orb = active ? MANA_POOL : 0x5a6478, orb2 = active ? MANA_DEEP : 0x46505f;
     v.cyl(0.14, 0.15, 0.035, 0, 0.018, 0, active ? col : 0x9a96a8); // base
+    if (whole && level === 1) v.cone(WARD_FLAME * 0.9, WARD_FLAME * 3, 0, WARD_ORB[1] + WARD_FLAME, 0, orb);
+    if (whole && level > 1) {
+      const [n, ring, rad] = WARD_ORBIT[level];
+      for (let i = 0; i < n; i++) v.ball(rad, rad, rad, Math.cos((i / n) * 6.283) * ring, WARD_ORB[level], Math.sin((i / n) * 6.283) * ring, orb);
+    }
     if (level === 1) {
       const WOOD = 0x5e4026, WOOD_2 = 0x74512f;
       for (let i = 0; i < 3; i++) { // three stems twisting up round each other
@@ -619,10 +621,6 @@ function knightModel(owner, level, active) {
       }
       v.rbox(0.045, 0.025, 0.045, 0, 0.2, 0, col, 0.01, 0, 0.5, 0); // a band of the owner's colour, bound round
       for (const [x, y, z] of [[0.035, 0.26, 0.01], [-0.03, 0.17, 0.025], [0.01, 0.31, -0.035]]) v.ball(0.014, 0.018, 0.014, x, y, z, orb); // mana buds
-      if (!active) { // the flame, dark and still (charged, it burns wild and flickering: see wardFlames)
-        v.ball(0.042, 0.055, 0.042, 0, WARD_ORB[1], 0, orb);
-        v.cone(0.026, 0.075, 0, WARD_ORB[1] + 0.07, 0, orb2);
-      }
     } else if (level === 2) {
       for (const [y, w, c] of [[0.08, 0.125, WELL_STONE], [0.19, 0.105, shade(WELL_STONE, 0.9)], [0.3, 0.095, WELL_STONE]])
         v.rbox(w, 0.1, w, 0, y, 0, c, 0.018, 0, 0.4, 0); // carved blocks
@@ -631,7 +629,6 @@ function knightModel(owner, level, active) {
       for (const [x, y, z] of WARD_EYES) v.ball(0.016, 0.016, 0.008, x, y, z, orb); // a carved face, its eyes lit
       v.rbox(0.03, 0.01, 0.01, 0, 0.29, 0.054, orb2, 0.004); // and its mouth
       v.cyl(0.065, 0.045, 0.05, 0, 0.41, 0, WELL_STONE); // the bowl
-      if (!active) restingOrbs(v, 2, orb); // its two orbs, dark and still (charged, they circle each other: see wardOrbs)
     } else {
       const DARK = TOWER_FOOT, DARK_2 = shade(TOWER_FOOT, 1.3);
       v.cyl(0.12, 0.14, 0.32, 0, 0.18, 0, DARK_2); // the turret, of dark crag stone
@@ -648,7 +645,6 @@ function knightModel(owner, level, active) {
       }
       for (const [x, z, t, h] of [[0.15, 0.06, 0.35, 0.14], [-0.13, 0.1, -0.45, 0.12], [0.02, -0.16, 0.3, 0.1], [-0.08, -0.12, -0.3, 0.09]])
         v.crystal(0.025, h, x, 0.03, z, AME, AME_TIP, t, 0, -t); // amethyst bristling at its foot
-      if (!active) restingOrbs(v, 3, orb); // its three orbs, dark and still (charged, they circle each other: see wardOrbs)
       v.ball(0.06, 0.012, 0.06, 0, 0.4, 0, orb2); // its light pooled on the roof
     }
   });
@@ -931,14 +927,22 @@ void main() {
   }
   // Signs grow a little as you zoom out (up to 1.7x), so numbers stay readable on a
   // whole-island view without crowding each other.
+  // So do the mana wards' orbs and flames, so their level reads from up there too.
+  const wardGrow = { value: 1 };
   function scaleSigns() {
     const k = Math.max(1, Math.min(1.7, cam.dist / 10));
+    wardGrow.value = Math.max(1, Math.min(1.6, cam.dist / 8));
     for (const sp of signs.children) {
       const b = (sp.userData.base || 0.36) * k;
       sp.scale.set(b, b * (sp.userData.aspect || 1), 1);
     }
   }
   function placeCamera() {
+    if (![cam.x, cam.z, cam.dist, cam.yaw, cam.tilt].every(Number.isFinite)) { // never leave the view lost for good
+      Object.assign(cam, { x: 0, z: 0, dist: 12, yaw: 0, tilt: 0.95 });
+      userMoved = false;
+      refit();
+    }
     cam.tilt = clamp(cam.tilt, cam.minTilt, cam.maxTilt);
     cam.dist = clamp(cam.dist, 2.2, cam.fitDist * 1.8);
     cam.x = clamp(cam.x, cam.bounds.x0, cam.bounds.x1);
@@ -1678,7 +1682,7 @@ void main() {
       attribute float aSeed, aKind, aSize;
       varying float vA, vKind;
       void main() {
-        float fire = step(0.5, aKind) * step(aKind, 1.5); // kinds: 0 a window, 1 a fire, 2 a mana-lit window, 3 a mana ward
+        float fire = step(0.5, aKind) * step(aKind, 1.5); // kinds: 0 a window, 1 a fire, 2 a mana-lit window, 3 a mana ward's eyes, 4 the halo round its orbs
         float flick = mix(0.85 + 0.15 * sin(uTime * 2.0 + aSeed * 40.0),
           0.7 + 0.3 * sin(uTime * 13.0 + aSeed * 40.0) * sin(uTime * 7.3 + aSeed * 13.0), fire);
         vec3 p = position;
@@ -1696,6 +1700,7 @@ void main() {
         float core = smoothstep(0.5, 0.0, r);
         vec3 col = vKind > 1.5 ? mix(vec3(0.12, 0.56, 0.84), vec3(0.6, 0.86, 0.97), core * core) : vKind > 0.5 ? mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.92, 0.55), core * core) : vec3(1.0, 0.72, 0.32);
         float a = (core * 0.55 + core * core * 0.9) * vA; // a bright heart in a soft halo
+        if (vKind > 3.5) a = core * 0.42 * vA; // no heart: it would wash out the orbs it's round
         if (a < 0.01) discard;
         gl_FragColor = vec4(col, a);
       }`,
@@ -2581,23 +2586,29 @@ void main() {
   // orb on the island, moved entirely in its shader (nothing done per frame on the CPU).
   let orbs = null;
   const orbMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: lifeTime },
+    uniforms: { uTime: lifeTime, uGrow: wardGrow },
     vertexShader: `
-      uniform float uTime;
+      uniform float uTime, uGrow;
       attribute vec3 aCentre;
       attribute vec4 aOrb; // orbit radius, phase, orb radius, tilt
+      attribute float aLit; // charged (1) or not (0)
       varying vec3 vN;
+      varying float vLit;
       void main() {
-        float a = uTime * 1.4 + aOrb.y;
-        vec3 off = vec3(cos(a), sin(a) * aOrb.w + 0.15 * sin(a * 2.0), sin(a)) * aOrb.x;
+        float a = uTime * 1.4 * aLit + aOrb.y;
+        vec3 off = vec3(cos(a), (sin(a) * aOrb.w + 0.15 * sin(a * 2.0)) * aLit, sin(a)) * aOrb.x;
+        off.y += aOrb.z * (1.0 - 1.0 / uGrow); // bigger, they ride higher, clear of the ward
         vN = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(aCentre + off + position * aOrb.z, 1.0);
+        vLit = aLit;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(aCentre + (off + position * aOrb.z) * uGrow, 1.0);
       }`,
     fragmentShader: `
       varying vec3 vN;
+      varying float vLit;
       void main() {
-        float f = clamp(vN.z, 0.0, 1.0); // bright at its heart, deep blue at its rim
-        gl_FragColor = vec4(mix(vec3(0.12, 0.56, 0.84), vec3(0.72, 0.92, 1.0), f * f), 1.0);
+        float f = clamp(vN.z, 0.0, 1.0); // bright at its heart, inked at its rim, so each one can be counted
+        vec3 col = mix(mix(vec3(0.42, 0.46, 0.54), vec3(0.74, 0.78, 0.86), f), mix(vec3(0.1, 0.55, 0.95), vec3(0.88, 0.98, 1.0), f * f), vLit);
+        gl_FragColor = vec4(mix(vec3(0.05, 0.05, 0.16), col, smoothstep(0.38, 0.5, f)), 1.0);
       }`,
     fog: false,
   });
@@ -2606,15 +2617,16 @@ void main() {
   // smaller, brighter tongue inside it, all in the shader. aFlame: flicker seed, size, inner (0/1).
   let flames = null;
   const flameMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: lifeTime },
+    uniforms: { uTime: lifeTime, uGrow: wardGrow },
     vertexShader: `
-      uniform float uTime;
+      uniform float uTime, uGrow;
       attribute vec3 aCentre;
       attribute vec3 aFlame;
-      varying float vH;
+      attribute float aLit; // charged (1) or not (0: grey and still)
+      varying float vH, vLit, vIn;
       varying vec3 vN;
       void main() {
-        float sd = aFlame.x * 37.0, t = uTime + sd;
+        float sd = aFlame.x * 37.0, t = uTime * aLit + sd * aLit;
         vec3 p = position;
         float h = clamp(p.y * 0.5 + 0.5, 0.0, 1.0); // 0 at its foot, 1 at its tip
         float leap = 1.0 + 0.22 * sin(t * 11.0) * sin(t * 6.7 + 1.3) + 0.12 * sin(t * 23.0); // it jumps and gutters
@@ -2623,33 +2635,43 @@ void main() {
         p.x += h * h * (0.45 * sin(t * 5.3 + h * 3.0) + 0.25 * sin(t * 13.1)); // its tip sways and whips about
         p.z += h * h * (0.45 * cos(t * 4.7 + h * 2.5) + 0.25 * sin(t * 11.3 + 2.0));
         vH = h;
+        vLit = aLit;
+        vIn = aFlame.z;
         vN = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(aCentre + p * aFlame.y, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(aCentre + p * aFlame.y * uGrow, 1.0);
       }`,
     fragmentShader: `
-      varying float vH;
+      varying float vH, vLit, vIn;
       varying vec3 vN;
       void main() {
         float f = clamp(vN.z, 0.0, 1.0);
         vec3 col = mix(vec3(0.04, 0.3, 0.78), vec3(0.3, 0.78, 1.0), vH); // deep at its root, brighter up its tongue
         col = mix(col, vec3(0.85, 0.97, 1.0), pow(f, 4.0) * 0.6 * (1.0 - vH)); // a white-hot heart, low in the flame
+        col = mix(mix(vec3(0.42, 0.46, 0.54), vec3(0.74, 0.78, 0.86), f), col, vLit);
+        col = mix(vec3(0.05, 0.05, 0.16), col, max(vIn, smoothstep(0.2, 0.34, f))); // inked at its rim
         gl_FragColor = vec4(col, 1.0);
       }`,
     fog: false,
   });
   function wardFlames(view) {
-    const c = [], o = [];
+    const c = [], o = [], lit = [];
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
-      if (!k.active || k.level !== 1) continue;
+      if (k.level !== 1) continue;
       const p = standAt(id), sd = seeded(id)(), y = TOP + vertLift(id) + WARD_ORB[1] - 0.01;
-      c.push(p.x, y, p.y, p.x, y + 0.035, p.y);
-      o.push(sd, 0.05, 0, sd + 0.37, 0.03, 1); // the flame, and a second tongue licking up within it
+      c.push(p.x, y, p.y);
+      o.push(sd, WARD_FLAME, 0);
+      lit.push(k.active ? 1 : 0);
+      if (!k.active) continue;
+      c.push(p.x, y + 0.055, p.y);
+      o.push(sd + 0.37, WARD_FLAME * 0.6, 1); // a second tongue licking up within the flame
+      lit.push(1);
     }
     if (!c.length) return null;
     const g = new THREE.InstancedBufferGeometry().copy(prim("flameBall", () => new THREE.SphereGeometry(1, 12, 10)));
     g.instanceCount = c.length / 3;
     g.setAttribute("aCentre", new THREE.InstancedBufferAttribute(new Float32Array(c), 3));
     g.setAttribute("aFlame", new THREE.InstancedBufferAttribute(new Float32Array(o), 3));
+    g.setAttribute("aLit", new THREE.InstancedBufferAttribute(new Float32Array(lit), 1));
     const m = new THREE.Mesh(g, flameMat);
     m.frustumCulled = false;
     m.layers.set(GLOW_LAYER); // no ink outline: it burns
@@ -2657,14 +2679,15 @@ void main() {
     return m;
   }
   function wardOrbs(view) {
-    const c = [], o = [];
+    const c = [], o = [], lit = [];
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
-      const w = k.active && WARD_ORBIT[k.level];
+      const w = WARD_ORBIT[k.level];
       if (!w) continue;
       const p = standAt(id), r = seeded(id), ph = r() * 6.28, tilt = 0.12 + r() * 0.18;
       for (let i = 0; i < w[0]; i++) {
         c.push(p.x, TOP + vertLift(id) + WARD_ORB[k.level], p.y);
         o.push(w[1], ph + (i / w[0]) * Math.PI * 2, w[2], tilt);
+        lit.push(k.active ? 1 : 0);
       }
     }
     if (!c.length) return null;
@@ -2672,6 +2695,7 @@ void main() {
     g.instanceCount = c.length / 3;
     g.setAttribute("aCentre", new THREE.InstancedBufferAttribute(new Float32Array(c), 3));
     g.setAttribute("aOrb", new THREE.InstancedBufferAttribute(new Float32Array(o), 4));
+    g.setAttribute("aLit", new THREE.InstancedBufferAttribute(new Float32Array(lit), 1));
     const m = new THREE.Mesh(g, orbMat);
     m.frustumCulled = false;
     m.layers.set(GLOW_LAYER); // no ink outline: they shine
@@ -2718,8 +2742,8 @@ void main() {
       const kl = vertLift(id);
       gp.push(p.x, TOP + kl + (WARD_ORB[k.level] || 0.4), p.y);
       gs.push(seeded(id)());
-      gk.push(3);
-      gz.push([0, 0.32, 0.46, 0.5][k.level] || 0.32); // the totem's the brightest for its size
+      gk.push(4);
+      gz.push([0, 0.55, 0.6, 0.66][k.level] || 0.55);
       if (k.level === 2) for (const [x, y, z] of WARD_EYES) { // and its eyes glow
         const c = Math.cos(0.6), sn = Math.sin(0.6); // the wards stand turned by 0.6
         gp.push(p.x + x * c + z * sn, TOP + kl + y, p.y - x * sn + z * c);
@@ -3157,7 +3181,7 @@ void main() {
         mark.position.set(p.x, y, p.y);
         const dot = new THREE.Mesh(prim("mdot", () => new THREE.SphereGeometry(0.06, 12, 8)), mark.material);
         const ward = !sel.subtle && view.pieces.k && view.pieces.k[id]; // (its base would hide the ring, and its body the dot)
-        dot.position.z = ward ? [0, 0.44, 0.52, 0.6][ward.level] : 0.12; // above the ring once turned flat
+        dot.position.z = ward ? [0, 0.9, 0.95, 1.12][ward.level] : 0.12; // above the ring once turned flat
         if (ward) mark.scale.setScalar(1.6);
         mark.add(dot);
         hit = new THREE.Mesh(prim("hitV", () => new THREE.SphereGeometry(0.26, 8, 6)), pickMat);
@@ -3222,11 +3246,34 @@ void main() {
   // ----- pointer and touch controls -----
   const pointers = new Map();
   let drag = null, lastPinch = null;
+  // A finger's lift can go unreported (a system swipe, a call coming in, the app switched),
+  // and one left behind here would turn every later swipe into a pinch and every tap into
+  // nothing. So fingers believed down are forgotten as soon as there's proof they aren't.
+  function forget(keep = () => false) {
+    for (const [id, p] of pointers) if (!keep(p)) pointers.delete(id);
+    lastPinch = null;
+    if (!pointers.size) drag = null;
+  }
+  let fingers = 0; // how many the browser says are on the screen
+  const count = (e) => {
+    fingers = e.touches.length;
+    if (!fingers) setTimeout(() => { if (!fingers) forget((p) => p.type !== "touch"); }, 50); // (once the canvas has had its own pointerup)
+  };
+  for (const ev of ["touchstart", "touchend", "touchcancel"]) addEventListener(ev, count, { capture: true, passive: true });
+  addEventListener("blur", () => forget());
+  addEventListener("pagehide", () => forget());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) forget(); });
+  // Safari's own pinch zoom would blow up the whole page if one finger lands on a panel; let
+  // it only undo a zoom made before the game.
+  document.addEventListener("gesturestart", (e) => {
+    if (canvas.isConnected && !(window.visualViewport && visualViewport.scale > 1.01)) e.preventDefault();
+  });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("pointerdown", (e) => {
     if (camMode !== "free") cine.pausedTill = performance.now() + 9000; // (the TV's camera waits while someone moves it by hand)
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not a live pointer */ }
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (e.isPrimary) forget((p) => p.type !== e.pointerType); // the first finger down: any other of its kind is long gone
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     drag = { x: e.clientX, y: e.clientY, moved: 0, turn: e.button === 2 || e.shiftKey || e.ctrlKey };
     lastPinch = null;
   });
@@ -3242,14 +3289,16 @@ void main() {
       if (e.pointerType === "mouse") setHover(hitAt(e.clientX, e.clientY));
       return;
     }
+    if (e.pointerType === "mouse" && !e.buttons) { up(e); return; } // let go outside the window
     const prev = pointers.get(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+    if (pointers.size > 2) return; // a third finger, or a palm
     if (pointers.size === 2) { // two fingers: pinch to zoom, twist to turn, slide up/down to tilt
       const [a, b] = [...pointers.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
+      const d = Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
       if (lastPinch) {
         cam.dist *= lastPinch.d / d;
-        cam.yaw -= (ang - lastPinch.ang) * sr();
+        cam.yaw -= Math.atan2(Math.sin(ang - lastPinch.ang), Math.cos(ang - lastPinch.ang)) * sr(); // (the short way round)
         cam.tilt += (my - lastPinch.my) * 0.006 * sy();
         moveCamera();
       }
@@ -3292,6 +3341,7 @@ void main() {
   };
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("lostpointercapture", (e) => { if (pointers.has(e.pointerId)) up(e); });
   canvas.addEventListener("pointerleave", () => setHover(null));
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
@@ -3645,7 +3695,7 @@ void main() {
       const p = standAt(pv.at); // (on the summit, drawn on its top)
       const m = pv.what === "croft" ? croftModel(pv.owner)
         : pv.what === "tower" || pv.what === "wall" ? towerModel(pv.owner, pv.what === "wall" || pv.wall, pv.metro)
-        : knightModel(pv.owner, pv.level || 1, false);
+        : knightModel(pv.owner, pv.level || 1, false, true);
       vb.merge(m, p.x, TOP + vertLift(pv.at), p.y, pv.what === "knight" ? 0.6 : 0.3, pv.what === "knight" ? 1 : BIG);
     }
     ghost = vb.mesh(ghostMat, false);
