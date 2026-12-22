@@ -3156,7 +3156,9 @@ void main() {
         mark.rotation.x = -Math.PI / 2;
         mark.position.set(p.x, y, p.y);
         const dot = new THREE.Mesh(prim("mdot", () => new THREE.SphereGeometry(0.06, 12, 8)), mark.material);
-        dot.position.z = 0.12; // above the ring once turned flat
+        const ward = !sel.subtle && view.pieces.k && view.pieces.k[id]; // (its base would hide the ring, and its body the dot)
+        dot.position.z = ward ? [0, 0.44, 0.52, 0.6][ward.level] : 0.12; // above the ring once turned flat
+        if (ward) mark.scale.setScalar(1.6);
         mark.add(dot);
         hit = new THREE.Mesh(prim("hitV", () => new THREE.SphereGeometry(0.26, 8, 6)), pickMat);
         hit.position.set(p.x, y + 0.1, p.y);
@@ -3352,7 +3354,7 @@ void main() {
   }
   // Bring a tapped corner or edge ("v:<id>" / "e:<id>") to the middle of the open part
   // of the screen, between the top bar and the sheet about to slide up over the bottom.
-  function focusSpot(fullId) {
+  function focusSpot(fullId, aimY = FOCUS_Y) {
     let x, z;
     if (fullId[0] === "e") {
       const [ka, kb] = fullId.slice(2).split("|").map((k) => cornerToPixel(k));
@@ -3365,12 +3367,13 @@ void main() {
     }
     // Centre it in the open part of the screen: below the top bar (about the top tenth)
     // and above the sheet that slides up over the bottom (about the bottom sixth). That
-    // middle sits a little above the screen's own, at FOCUS_Y (in -1..1, up is +).
+    // middle sits a little above the screen's own, at FOCUS_Y (in -1..1, up is +); aimY
+    // puts it elsewhere, over a taller sheet.
     // For a corner, aim at the middle of the building that stands (or will stand) there.
     if (glide) { cam.x = glide.tx; cam.z = glide.tz; glide = null; placeCamera(); }
     const y = TOP + (fullId[0] === "v" ? 0.25 + vertLift(fullId.slice(2)) : 0.04 + edgePose(fullId.slice(2)).lift);
     camera.updateMatrixWorld();
-    _ray.setFromCamera(_aim.set(0, FOCUS_Y), camera);
+    _ray.setFromCamera(_aim.set(0, aimY), camera);
     _plane.set(_up, -y);
     if (!_ray.ray.intersectPlane(_plane, _focus)) return;
     // Sliding the camera along the ground slides the whole picture with it, so moving it

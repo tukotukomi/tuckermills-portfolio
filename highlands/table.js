@@ -474,6 +474,33 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
     })));
   }
 
+  // Smithy: can these wards all go up a level (each by the rules for promoting)? The order to
+  // do it in, highest first (a totem going up leaves room for a torch), or null if they can't.
+  function smithyOrder(view, me, vs) {
+    const n = [0, 0, 0, 0];
+    for (const k of Object.values(view.pieces.k)) if (k.owner === me) n[k.level]++;
+    const order = [...vs].sort((a, b) => view.pieces.k[b].level - view.pieces.k[a].level);
+    for (const v of order) {
+      const k = view.pieces.k[v];
+      if (k.level > 2 || (k.level === 2 && view.players[me].track.clan < 3) || k.promTurn === view.turn.n || n[k.level + 1] >= LIMITS.knightPerLevel) return null;
+      n[k.level]--;
+      n[k.level + 1]++;
+    }
+    return order;
+  }
+  // The wards worth a tap: those chosen, and any that could go up alone or beside one of them.
+  function smithyPicks(view, me, chosen) {
+    const mine = Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me);
+    return mine.filter((v) => chosen.includes(v) || smithyOrder(view, me, [v]) || chosen.some((c) => smithyOrder(view, me, [c, v])));
+  }
+  // A tap on a ward: choose it or let it go. With two chosen already, it takes one's place.
+  function smithyToggle(view, me, chosen, v) {
+    const rest = chosen.filter((c) => c !== v);
+    const tries = chosen.includes(v) ? [rest] : [...(chosen.length < 2 ? [[...rest, v]] : []), ...rest.map((c) => [c, v]).reverse(), [v]];
+    for (const x of tries) { const o = smithyOrder(view, me, x); if (o) return o; }
+    return [];
+  }
+
   function playProgress(view, me, card) {
     const P = (extra) => act({ type: "playProgress", card, ...extra });
     const others = view.players.map((_, i) => i).filter((i) => i !== me);
@@ -519,17 +546,31 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
         return setUI({ mode: pick("hex", ids, first, t("p.pickTwoHexes")) });
       }
       case "freePromotions": {
-        const mine = Object.keys(view.pieces.k).filter((v) => view.pieces.k[v].owner === me && view.pieces.k[v].level < 3);
-        if (!mine.length) return cannot("why.noWards");
-        const chosen = new Set();
-        const again = () => setUI({
-          mode: pick("vertex", mine, (v) => {
-            chosen.has(v) ? chosen.delete(v) : chosen.size < 2 && chosen.add(v);
-            again();
-          }, t("p.pickKnights"), { picked: chosen }),
-          panel: () => choice("", [[t("done"), () => P({ knights: [...chosen] }), !chosen.size], [t("cancel"), () => setUI({ mode: null, panel: null })]]),
-        });
-        return again();
+        // Pick on the island or in the sheet under it (which may hide some of the island): it
+        // lists every ward that can go up, and has the one button that does it. If only one or
+        // two can, they start out chosen.
+        const all = smithyPicks(view, me, []);
+        if (!all.length) return cannot(wards(me).length ? "why.noPromotion" : "why.noWards");
+        const tap = (chosen, v) => {
+          choose(smithyToggle(view, me, chosen, v));
+          // Show which one it is, in the middle of what's left between the banner and the sheet.
+          const bar = root.querySelector(".banner"), sh = root.querySelector(".sheet"), H = window.innerHeight;
+          if (world && bar && sh) world.focusSpot("v:" + v, 1 - (bar.getBoundingClientRect().bottom + sh.getBoundingClientRect().top) / H);
+        };
+        const choose = (chosen) => setUI({ panel: null, mode: pick("vertex", smithyPicks(view, me, chosen), (v) => tap(chosen, v), t("p.pickKnights"), {
+          picked: new Set(chosen),
+          sheetTitle: t("pc.freePromotions"),
+          sheet: () => h("div", { class: "choice smithy" },
+            h("div", { class: "smithy-list" }, smithyPicks(view, me, chosen).map((v) => {
+              const l = view.pieces.k[v].level, on = chosen.includes(v);
+              return h("button", { class: "smithy-ward" + (on ? " on" : ""), "aria-pressed": String(on), onclick: () => tap(chosen, v) },
+                h("span", { class: "smithy-tick", "aria-hidden": "true" }, on ? "✓" : ""), h("span", {}, t("knight." + l) + " → ", h("b", {}, t("knight." + (l + 1)))));
+            })),
+            h("div", { class: "row" },
+              h("button", { class: "primary", disabled: !chosen.length, onclick: () => P({ knights: chosen }) }, t(chosen.length > 1 ? "smithy.both" : "promote")),
+              h("button", { onclick: () => setUI({ mode: null }) }, t("cancel")))),
+        }) });
+        return choose(all.length <= 2 && smithyOrder(view, me, all) ? smithyOrder(view, me, all) : []);
       }
       case "merchant": {
         const ids = view.board.hexes.filter((x) => ["pine", "quarry", "glen", "rigs", "crags"].includes(x.t)).map((x) => hexKey(x.q, x.r))
@@ -1176,6 +1217,11 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       sheet = confirmSheet(view, me, confirmOpts);
       sheetKind = "confirm:" + ui.confirm;
       sheetTitle = confirmOpts.some((o) => !["knightMenu", "sail"].includes(o.what)) ? t("confirm.title") : t("confirm.here");
+    } else if (ui.mode && ui.mode.sheet) { // a pick with its own sheet (Smithy)
+      sheet = ui.mode.sheet();
+      sheetTitle = ui.mode.sheetTitle;
+      sheetKind = "pick";
+      closable = false;
     } else if (!mode) {
       if (p && p.panel) { sheet = p.panel; closable = false; sheetKind = "prompt:" + JSON.stringify(view.pending[0] || null); }
       else if (ui.panel) { sheet = typeof ui.panel === "function" ? ui.panel() : ui.panel; sheetKind = "panel"; }
@@ -1231,7 +1277,7 @@ export function createTable(root, { send, role, audio = null, onLeave = null, my
       h("div", { class: "banner" + (myTurn || (mode && isPlayer) || (p && isPlayer) ? " mine" : "") },
         diceChips(view),
         h("span", {}, headline),
-        ui.mode && h("button", { class: "small", onclick: () => setUI({ mode: null, knight: null, place: null }) }, t("cancel")),
+        ui.mode && !ui.mode.sheet && h("button", { class: "small", onclick: () => setUI({ mode: null, panel: null, knight: null, place: null }) }, t("cancel")),
         view.winner !== null && s.you === s.host && h("button", { class: "small primary", onclick: () => send({ t: "newGame" }) }, t("newGame"))),
       recent.length > 0 && h("ul", { class: "toasts", "aria-live": "polite" }, recent.map((x) =>
         h("li", { style: "animation-delay:" + -Math.round(nowMs - x.at) + "ms" }, x.text))),

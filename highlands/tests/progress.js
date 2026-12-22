@@ -209,6 +209,12 @@ for (const [c, terrain, res] of [["oatsBonus", "rigs", "oats"], ["stoneBonus", "
   }
   const s2 = fresh(); const k2 = knightAt(s2, 0, 2);
   refused(c, "a galloglass without the Fortress", () => play(s2, 0, c, { knights: [k2] }));
+  // Both of a rank's places taken: raising one of them first leaves room for the next.
+  const s3 = fresh(); const hi = knightAt(s3, 0, 2); knightAt(s3, 0, 2); const lo = knightAt(s3, 0, 1);
+  s3.players[0].track.clan = 3;
+  const r3 = tryApply(c, () => play(s3, 0, c, { knights: [hi, lo] }));
+  if (r3 && (r3.state.pieces.k[hi].level !== 3 || r3.state.pieces.k[lo].level !== 2)) fail(c, "not promoted in turn");
+  refused(c, "a rank with no place left", () => play(s3, 0, c, { knights: [lo] }));
 }
 
 // ===================== trade =====================
