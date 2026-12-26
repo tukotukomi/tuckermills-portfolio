@@ -36,6 +36,7 @@ const FITS = {
   catstar: { top: 0.3, bottom: 0.135, grow: 0.74, neck: 0.5 }, // her height counts the star on her spring, her depth the star on her back: kilt as Tuko's
   leafwish: { top: 0.3, bottom: 0.12, grow: 1.05, sash: false }, // a green sash vanishes on a green leaf: the kilt alone
   tuko: { neck: 0.5 },
+  ollie: { kilt: false, sash: false, weave: [0xfff1d8, 0xff7a4a, 0xffc93c, 0x5fcf8a, 0x3fb4e8, 0x9b6bff, 0xff6fa8], dark: [0xecd6b0] }, // a tartan space suit
   spider: { top: 0.34, bottom: 0.16, neck: 0.5 },
   lyla: { kilt: false, sash: false, weave: [0x5fbf5a], dark: [0x46a043] }, // a tartan onesie
   carla: { kilt: false, sash: false, weave: [0xffd84a], dark: [0xf2b52a] }, // a tartan gown

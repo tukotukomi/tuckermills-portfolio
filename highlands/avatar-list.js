@@ -12,6 +12,7 @@ export const AVATARS = [
   { id: "catstar", name: "Catstar", major: "#8a5cff", minor: "#ffcf2a" },          // purple cap; gold star
   { id: "leafwish", name: "LeafWish", major: "#5fc23a", minor: "#b48cff" },        // leaf green; lavender wish
   { id: "tuko", name: "Tuko", major: "#ff8a2a", minor: "#3f8fe0" },                // fox orange; blue hat
+  { id: "ollie", name: "Ollie", major: "#23b5a4", minor: "#ff6fa8" },              // teal pack; pink stripes
   { id: "spider", name: "Spicy Spider", major: "#3f7fe0", minor: "#5a4774" },      // blue hearts; spider purple
   { id: "lyla", name: "Lyla", major: "#5fbf5a", minor: "#a9a9b6" },                // green onesie; grey fur
   { id: "carla", name: "Carla", major: "#ffd84a", minor: "#a8754a" },              // yellow dress; capybara brown
