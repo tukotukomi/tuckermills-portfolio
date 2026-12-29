@@ -28,13 +28,15 @@ function metaUrl(s) {
   return m ? m[1] + '/api/nowplaying/' + m[2] : '';
 }
 
-const KEY = 'fitmon-radio';   // { name, volume }: the last station and volume, on this phone
+const KEY = 'fitmon-radio';   // { url, name, volume }: the last station and volume, on this phone
 
 export class Radio {
-  constructor() {
+  // `stations` gives the whole list, your own included (account/tuko-stations.js), as it is now.
+  constructor(stations = () => STATIONS) {
+    this.stations = stations;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
-    this.station = STATIONS.find(s => s.name === saved.name && !s.blocked) || null;   // the one tuned in (playing or paused)
+    this.station = stations().find(s => (saved.url ? s.url === saved.url : s.name === saved.name) && !s.blocked) || null;   // the one tuned in (playing or paused)
     this.volume = typeof saved.volume === 'number' ? saved.volume : 0.8;
     this.status = 'off';      // 'off' | 'connecting' | 'playing' | 'buffering' | 'paused' | 'error'
     this.song = '';           // what the station says is on, when it publishes that
@@ -44,7 +46,7 @@ export class Radio {
     this._media();
   }
   get playing() { return this.status === 'playing' || this.status === 'buffering' || this.status === 'connecting'; }
-  _save() { try { localStorage.setItem(KEY, JSON.stringify({ name: this.station?.name, volume: this.volume })); } catch { } }
+  _save() { try { localStorage.setItem(KEY, JSON.stringify({ url: this.station?.url, name: this.station?.name, volume: this.volume })); } catch { } }
   _set(status) { this.status = status; this._mediaState(); this.onChange?.(); }
 
   // A fresh element for every station: switching sources on one element is where mobile browsers get flaky.
@@ -64,7 +66,7 @@ export class Radio {
 
   play(station = this.station) {   // call it from a tap: browsers only start sound for one
     if (!station || station.blocked) return;
-    const same = station === this.station && this.el;
+    const same = station.url === this.station?.url && this.el;
     this.station = station; this._save();
     if (!same) { this.song = ''; const a = this._element(); a.src = station.url; this._startMeta(); }
     this._set('connecting');
@@ -112,7 +114,7 @@ export class Radio {
       ms.setActionHandler('play', () => this.play());
       ms.setActionHandler('pause', () => this.pause());
       ms.setActionHandler('stop', () => this.stop());
-      const step = d => { const ok = STATIONS.filter(s => !s.blocked), i = ok.indexOf(this.station); this.play(ok[(i + d + ok.length) % ok.length]); };
+      const step = d => { const ok = this.stations().filter(s => !s.blocked), i = ok.findIndex(s => s.url === this.station?.url); this.play(ok[(i + d + ok.length) % ok.length]); };
       ms.setActionHandler('previoustrack', () => step(-1));
       ms.setActionHandler('nexttrack', () => step(1));
     } catch { }

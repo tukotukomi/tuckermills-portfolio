@@ -10,6 +10,9 @@ import { readPlaylistFile, makeResolver, resolvePlaylist, missingIndexes, unique
 import { Sound } from './sfx.js';
 import { Player, STATIONS, AUDIO_EXTENSIONS, parsePlaylist } from './player.js';
 import { SUPPORT } from './support.js';
+import { createAccount } from './tuko-account.js';
+import { createStations } from './tuko-stations.js';
+import { FIREBASE } from './account-config.js';
 import { iconSvg } from './icons.js';
 import { THEMES, applyTheme, themeIndexFor } from './themes.js';
 import { VirtualList, fmtTime, el } from './ui.js';
@@ -164,9 +167,9 @@ async function main() {
 
   // ---- Playing -------------------------------------------------------------------------------------------
   let radioStations = STATIONS.slice();
-  function loadUserStations() {
-    try { const u = JSON.parse(store.get('stations', '[]')); radioStations = STATIONS.concat(u); } catch (e) { radioStations = STATIONS.slice(); }
-  }
+  // Your own stations: one list for every Fun by Tuko app with a radio (FitMon too), in the Tuko account when signed in.
+  const myStations = createStations({ builtIn: STATIONS, onChange: () => { loadUserStations(); refreshStationLists(); paintAccount(); } });
+  function loadUserStations() { radioStations = STATIONS.concat(myStations.list().map(s => ({ name: s.name, url: s.url, cors: 'unknown', mine: true }))); }
   loadUserStations();
 
   async function playIndex(i) {
@@ -611,12 +614,25 @@ async function main() {
       b.addEventListener('click', ev => ev.stopPropagation());
       row.append(b);
     }
+    if (s.mine) {
+      row.classList.add('hasMore');
+      const x = el('button', 'more', '\u2715');
+      x.title = t('Remove'); x.setAttribute('aria-label', t('Remove') + ' ' + s.name);
+      x.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (confirm(t('Remove the station "{name}"?', { name: s.name }))) myStations.remove(s.url);   // one that's playing plays on
+      });
+      row.append(x);
+    }
   };
   const musicList = new VirtualList($('musicList'), renderTrack, i => playIndex(i));
   const radioList = new VirtualList($('radioList'), renderStation, i => playStation(i));
   const tunerList = new VirtualList($('tunerList'), renderTrack, i => { playIndex(i); closePopups(); });
   const tunerStations = new VirtualList($('tunerStations'), renderStation, i => { playStation(i); closePopups(); });
-  function refreshStationLists() { radioList.setItems(radioStations, true); tunerStations.setItems(radioStations, true); }
+  function refreshStationLists() {
+    const at = player.mode === 'radio' && player.station ? radioStations.findIndex(s => s.url === player.station.url) : -1;   // the list may have moved
+    for (const l of [radioList, tunerStations]) { l.setItems(radioStations, true); l.setPlaying(at); }
+  }
   refreshStationLists();
 
   $('pickFolder').addEventListener('click', chooseFolder);
@@ -628,20 +644,52 @@ async function main() {
       applyFilter();
     });
   }
-  /** Keeps stations (from a file or a link) in this browser and shows them in the lists. */
-  function addUserStations(found) {
-    let user = [];
-    try { user = JSON.parse(store.get('stations', '[]')); } catch (x) { /* */ }
-    for (const s of found) if (!user.some(u => u.url === s.url)) user.push(s);
-    store.set('stations', JSON.stringify(user));
-    loadUserStations(); refreshStationLists();
+  // ---- The Tuko account: only for the stations (the adventure stays in this browser) ----
+  const acct = createAccount({ app: 'fantasyradio', config: FIREBASE });
+  let signInFailed = false;
+  function paintAccount() {
+    const user = acct.state.user;
+    $('signIn').hidden = !!user; $('signOut').hidden = !user;
+    $('radioHint').textContent = signInFailed ? t("Google sign-in didn't finish.")
+      : !user ? t('Your stations are kept in this browser. Sign in to have them on your other devices and in FitMon.')
+      : myStations.error ? t("Your stations couldn't be saved to your account. They're still kept in this browser.")
+      : t('Your stations are saved to your account, and show in FitMon too.');
+  }
+  acct.on(paintAccount);
+  myStations.follow(acct);
+  onLanguageChange(paintAccount);
+  $('signIn').addEventListener('pointerenter', () => acct.prepare());   // so the click opens Google's window at once
+  $('signIn').addEventListener('click', async () => {
+    signInFailed = false;
+    try { await acct.signIn(); } catch (e) { console.warn(e); signInFailed = true; }
+    paintAccount();
+  });
+  $('signOut').addEventListener('click', () => acct.signOut());
+
+  /** Adds stations and says how it went; `job` gives { added, already } or throws why not. */
+  async function addStations(job) {
+    const msg = $('linkMsg');
+    msg.textContent = t('Reading the link…');
+    try {
+      const { added } = await job();
+      msg.textContent = added.length ? t('Added {n} station(s): {name}', { n: added.length, name: added[0].name }) : t("That one's already on the list.");
+      return true;
+    } catch (err) {
+      msg.textContent = err.message === 'address' ? t("That doesn't look like a web address.")
+        : err.message === 'empty' ? t('No stations found in that playlist.')
+        : err.message === 'full' ? t('Your list is full (200 stations). Remove one first.')
+        : t("Couldn't read that playlist (the site may be offline or may not allow it). Download the file and use Add playlist…, or paste the station's stream address.");
+      return false;
+    }
   }
 
   $('addPlaylist').addEventListener('click', () => $('playlistFile').click());
   $('playlistFile').addEventListener('change', async e => {
     const f = e.target.files[0];
     if (!f) return;
-    addUserStations(parsePlaylist(await f.text(), f.name));
+    $('linkRow').hidden = false;   // where the result is said
+    const text = await f.text();
+    await addStations(() => myStations.add(parsePlaylist(text, f.name)));
     e.target.value = '';
   });
 
@@ -652,42 +700,13 @@ async function main() {
     row.hidden = !row.hidden;
     if (!row.hidden) $('linkUrl').focus();
   });
-  async function stationsFromLink(raw) {
-    let url;
-    raw = raw.trim();
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) raw = 'https://' + raw;   // a pasted address without its https:// still works
-    try { url = new URL(raw); } catch (x) { throw new Error('address'); }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('address');
-    if (/\.(pls|m3u8?)$/i.test(url.pathname)) {
-      if (location.protocol === 'https:') url.protocol = 'https:';   // a secure page can't read a plain http address
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
-      let text;
-      try {
-        const r = await fetch(url.href, { signal: ctl.signal });
-        if (!r.ok) throw new Error('unreadable');
-        text = await r.text();
-      } catch (x) { throw new Error('unreadable'); } finally { clearTimeout(timer); }
-      const found = parsePlaylist(text, url.hostname);
-      if (found.length === 0) throw new Error('empty');
-      return found;
-    }
-    return [{ name: url.hostname, url: url.href.replace(/^http:/i, 'https:'), cors: 'unknown', source: url.hostname }];
-  }
   $('linkRow').addEventListener('submit', async e => {
     e.preventDefault();
-    const msg = $('linkMsg'), input = $('linkUrl'), raw = input.value.trim();
+    const input = $('linkUrl'), raw = input.value.trim();
     if (!raw) return;
-    msg.textContent = t('Reading the link…');
     $('linkAdd').disabled = true;
     try {
-      const found = await stationsFromLink(raw);
-      addUserStations(found);
-      msg.textContent = t('Added {n} station(s): {name}', { n: found.length, name: found[0].name });
-      input.value = '';
-    } catch (err) {
-      msg.textContent = err.message === 'address' ? t("That doesn't look like a web address.")
-        : err.message === 'empty' ? t('No stations found in that playlist.')
-        : t("Couldn't read that playlist (the site may be offline or may not allow it). Download the file and use Add playlist…, or paste the station's stream address.");
+      if (await addStations(() => myStations.addLink(raw))) input.value = '';
     } finally { $('linkAdd').disabled = false; }
   });
 
@@ -750,7 +769,7 @@ async function main() {
   $('btnPrev').addEventListener('click', () => { Sound.unlock(); if (player.mode === 'radio') { stepStation(-1); } else { const i = nextIndex(-1); if (i >= 0) playIndex(i); } });
   function stepStation(step) {
     const n = radioStations.length;
-    let i = radioStations.findIndex(s => s === player.station);
+    let i = radioStations.findIndex(s => player.station && s.url === player.station.url);
     for (let k = 0; k < n; k++) { i = ((i + step) % n + n) % n; if (radioStations[i].cors !== 'blocked') break; }
     playStation(i);
   }

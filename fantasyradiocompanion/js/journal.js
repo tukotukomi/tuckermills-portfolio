@@ -7,6 +7,31 @@
 // This file is plain data (the generator reads it): { date: 'YYYY-MM-DD', title, notes: [...], es: { title, notes }, zh: { title, notes } }.
 export const JOURNAL = [
   {
+    date: '2026-12-29',
+    title: 'Your stations, everywhere',
+    notes: [
+      'On the website, sign in with Google and the stations you add are on all your devices.',
+      'They show up in FitMon too, and stations added there show up here.',
+      'Stations you added can now be removed.'
+    ],
+    es: {
+      title: 'Tus emisoras, en todas partes',
+      notes: [
+        'En la web, inicia sesión con Google y tendrás en todos tus dispositivos las emisoras que añadas.',
+        'También aparecen en FitMon, y las que añadas allí aparecen aquí.',
+        'Ahora puedes quitar las emisoras que añadiste.'
+      ]
+    },
+    zh: {
+      title: '你的电台，随处可听',
+      notes: [
+        '在网页版中使用 Google 登录后，你添加的电台会出现在所有设备上。',
+        '它们也会显示在 FitMon 中，在 FitMon 添加的电台也会显示在这里。',
+        '现在可以移除自己添加的电台了。'
+      ]
+    }
+  },
+  {
     date: '2026-11-25',
     title: 'The Tavern Jam',
     notes: [

@@ -36,7 +36,11 @@ This replaced the first FitMon (Dec 2026). Its saves carry over by themselves: t
 - **Radio**: the pixel radio on the left of the LCD opens Fantasy Radio Companion's built-in
   stations (`js/radio.js`), with now-playing for the stations that publish it, lock-screen
   controls, and the last station and volume remembered. Final Fantasy Radio is http-only, so (as
-  in FRC) it only plays in the Windows app.
+  in FRC) it only plays in the Windows app. **+ Add station** takes a stream address or a .pls / .m3u
+  link. Your own stations are one list for every Fun by Tuko app with a radio
+  (`account/tuko-stations.js`): kept on the phone, and in the Tuko account when signed in, as
+  `users/{uid}/apps/radio`. Fantasy Radio Companion's website has a copy of that file and of
+  `account/tuko-account.js`: change them here first, then copy them over.
 - **Cardio** (treadmill, elliptical, stair climber, bike, rowing, and anything named run, walk,
   spin…) is timed instead of weighed: set a goal in minutes, the timer tells you when you reach
   it, and Log It keeps the time. The treadmill and stair climber also take calories burned, and the
@@ -72,14 +76,15 @@ FitMon's copy of Farm Hop's, with `'fitmon'` added to `KNOWN_APPS`). The save is
 small for Firestore: `users/{uid}/apps/fitmon`.
 
 Before sign-in works:
-1. Firebase console → **fun-by-tuko** → Firestore Database → Rules: add `'fitmon'` to the
-   app list (see `account/firestore.rules`) and Publish.
+1. Firebase console → **fun-by-tuko** → Firestore Database → Rules: add `'fitmon'` and `'radio'` (the shared
+   stations) to the app list (see `account/firestore.rules`) and Publish.
 2. Authentication → Settings → Authorized domains: `tuckermills.com` must be listed. Sign-in
    uses the site's own `/__/` helper on tuckermills.com (see `account/config.js`).
 
 ## Files
 - `index.html`, `css/style.css`
 - `js/main.js`: screens and saving · `js/data.js`: the save, units, levels
+- `js/radio.js`: the radio · `js/theme.js`: each hopper's colours
 - `js/hoppers.js`: the hoppers and their exercise moves · `js/sprites.js`: animates them · `js/import.js`: general spreadsheet import ·
   `js/tracker-sheet.js`: the Planet Fitness tracker layout
 - `account/`: Tuko account, Firebase settings, Firestore rules

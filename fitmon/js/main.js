@@ -5,6 +5,7 @@ import { DIFF, LB, V1_NAMES, blank, load, fromV1, save, uid, today, ymd, shown, 
 import { readFile, guess, convert, FIELDS } from './import.js';
 import { readTrackerSheet } from './tracker-sheet.js';
 import { createAccount } from '../account/tuko-account.js';
+import { createStations } from '../account/tuko-stations.js';
 import { FIREBASE } from '../account/config.js';
 
 const $ = s => document.querySelector(s);
@@ -937,7 +938,9 @@ $('#wipe').onclick = () => {
 
 // ---------- the radio ----------
 // The tuner on the LCD opens Fantasy Radio Companion's stations; the music keeps going wherever you go in the app.
-const radio = new Radio();
+// Your own stations come first. They're one list for every Fun by Tuko app with a radio.
+const myStations = createStations({ builtIn: STATIONS, onChange: () => paintRadio() });
+const radio = new Radio(() => [...myStations.list(), ...STATIONS]);
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const RSTAT = { off: 'OFF', connecting: 'TUNING IN…', buffering: 'BUFFERING…', playing: 'ON AIR', paused: 'PAUSED', error: 'NO SIGNAL' };
 function paintRadio() {
@@ -955,17 +958,62 @@ function paintRadio() {
   $('#oaVol').value = radio.volume;
   $('#oaNote').textContent = radio.status === 'error' ? 'That station isn’t answering. Try another, or try again in a bit.'
     : IOS ? 'On iPhone, the side buttons set the volume.' : '';
-  $('#stationList').replaceChildren(...STATIONS.map(st => {
-    const b = el('button', { type: 'button', className: 'row station' + (st === s ? ' cur' : '') + (st.blocked ? ' off' : '') });
+  const mine = myStations.list(), at = $('#stationList').scrollTop;
+  const row = st => {
+    const cur = st.url === s?.url;
+    const b = el('button', { type: 'button', className: 'row station' + (cur ? ' cur' : '') + (st.blocked ? ' off' : '') });
     b.innerHTML = `<div class="main"><div class="t">${esc(st.name)}</div>${st.blocked ? `<div class="s">${esc(st.note)}</div>` : ''}</div>
-      <div class="v">${st === s ? esc(RSTAT[radio.status] || '') : st.blocked ? 'HTTP' : ''}</div>`;
+      <div class="v">${cur ? esc(RSTAT[radio.status] || '') : st.blocked ? 'HTTP' : ''}</div>`;
     b.disabled = !!st.blocked;
     b.onclick = () => radio.play(st);
     return b;
-  }));
+  };
+  const head = text => el('div', { className: 'sec', textContent: text });
+  $('#stationList').replaceChildren(...(mine.length ? [head('Your stations'), ...mine.map(st => {
+    const x = el('button', { type: 'button', className: 'stdel', innerHTML: TRASH, ariaLabel: 'Remove ' + st.name });
+    x.onclick = async () => {
+      if (!await ask(`Remove ${st.name}?`, acct?.state.user ? 'It goes from your list in every Fun by Tuko app.' : 'It goes from your list.', 'Remove')) return;
+      if (radio.station?.url === st.url) radio.stop();
+      myStations.remove(st.url);
+    };
+    return el('div', { className: 'mystation' }, row(st), x);
+  }), head('Built in')] : []), ...STATIONS.map(row));
+  $('#stationList').scrollTop = at;
+  $('#asNote').textContent = !acct?.state.user ? 'Kept on this phone. Sign in under Settings to have your stations in Fantasy Radio Companion and on your other devices too.'
+    : !myStations.error ? 'Saved to your account, for every Fun by Tuko app with a radio.'
+    : /permission/i.test(myStations.error) ? "Kept on this phone: your account refused them. The Firestore rules in the Firebase console need 'radio' in their app list, then Publish."
+    : `Kept on this phone. Couldn't reach your account (${myStations.error}); FitMon will try again.`;
 }
 radio.onChange = paintRadio;
-$('#tuner').onclick = () => { $('#radio').showModal(); paintRadio(); };
+$('#tuner').onclick = () => { showAdd(false); $('#radio').showModal(); paintRadio(); myStations.sync(); };
+// Adding a station: its stream address, or a .pls / .m3u link.
+function showAdd(on) {
+  $('#asForm').hidden = !on;
+  $('#asOpen').textContent = on ? 'Cancel' : '+ Add station';
+  $('#asOpen').setAttribute('aria-expanded', String(on));
+  $('#asUrl').value = $('#asName').value = $('#asMsg').textContent = '';
+  if (on) $('#asUrl').focus();
+}
+async function addStation() {
+  const link = $('#asUrl').value.trim(), msg = $('#asMsg');
+  if (!link) { msg.textContent = 'Paste the station’s link first.'; return $('#asUrl').focus(); }
+  if ($('#asGo').disabled) return;
+  $('#asGo').disabled = true; msg.textContent = 'Reading the link…';
+  try {
+    const { added } = await myStations.addLink(link, $('#asName').value);
+    if (!added.length) { msg.textContent = 'That one’s already on the list.'; return; }
+    showAdd(false);
+    $('#stationList').scrollTop = 0;
+    $('#asMsg').textContent = added.length === 1 ? `Added ${added[0].name}. Tap it to tune in.` : `Added ${added.length} stations.`;
+  } catch (e) {
+    msg.textContent = { address: 'That doesn’t look like a web address.', empty: 'No stations found in that playlist.', full: 'Your list is full (200 stations). Remove one first.' }[e.message]
+      || 'Couldn’t read that playlist. Try the station’s stream address instead.';
+  } finally { $('#asGo').disabled = false; }
+}
+$('#asOpen').onclick = () => showAdd($('#asForm').hidden);
+$('#asGo').onclick = addStation;
+for (const id of ['#asUrl', '#asName']) $(id).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addStation(); } };   // not the page's Close
+if (acct) myStations.follow(acct);
 $('#oaPlay').onclick = () => radio.toggle();
 $('#oaStop').onclick = () => radio.stop();
 $('#oaVol').oninput = e => radio.setVolume(+e.target.value);

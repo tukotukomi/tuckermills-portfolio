@@ -1,5 +1,6 @@
 // Tuko account (FitMon's copy of farmhop/account/tuko-account.js; adds 'fitmon', and keeps the last
-// error in state.error so the app can say why a save failed).
+// error in state.error so the app can say why a save failed). It also has blend(), which shared data like
+// the radio stations (tuko-stations.js) uses, and works without read/write for an app that only signs in.
 // Tuko account: Google sign-in and cloud saves, shared by Tucker's sites (Farm Hop,
 // Fractalize Studio, Fantasy Radio Companion, Hearth & Highlands, which keeps a copy:
 // tuckermills portfolio/highlands/tuko-account.js). Firebase does the security: Google
@@ -21,6 +22,7 @@
 //   acct.prepare()   // load Firebase ahead (e.g. when the sign-in button shows), so the
 //                    // click opens Google's pop-up at once: browsers block late pop-ups
 //   acct.signIn()  acct.signOut()  acct.changed()  acct.keep('device' | 'account')  acct.deleteAll()
+//   acct.blend('radio', data => next)   // read another document and write it back changed, in one step (null: no change)
 //   acct.peek('highlands')   // another site's save for the same person (read only): its data, or null
 //
 // status: 'off' (signed out), 'syncing', 'saved', 'error', 'conflict' (this device and
@@ -30,7 +32,7 @@
 // stay as quick as ever for everyone else.
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
-const KNOWN_APPS = ['farmhop', 'fractalize', 'fantasyradio', 'highlands', 'fitmon'];   // also listed in firestore.rules
+const KNOWN_APPS = ['farmhop', 'fractalize', 'fantasyradio', 'highlands', 'fitmon', 'broadlines', 'cosmicollie', 'radio'];   // also listed in firestore.rules
 
 function hash(data) {   // FNV-1a over the save with its keys in order: "has it changed?"
   const s = JSON.stringify(data, Object.keys(data || {}).sort());
@@ -77,6 +79,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
   // did, ask.
   async function sync() {
     if (!state.user) return;
+    if (!read) { state.status = 'saved'; emit(); return; }   // signing in only: this app has no save of its own here
     state.status = 'syncing'; emit();
     const snap = await fb.F.getDoc(ref());
     const local = read(), h = hash(local), meta = lsGet(META);
@@ -103,7 +106,7 @@ export function createAccount({ app, config, read, write, fresh = () => false })
   // A save changed on this device: send it up in a few seconds (once things settle),
   // checking first that another device hasn't saved in the meantime.
   async function saveNow() {
-    if (!state.user || state.status === 'conflict') return;
+    if (!read || !state.user || state.status === 'conflict') return;
     const local = read(), h = hash(local), meta = lsGet(META);
     if (meta && meta.uid === state.user.uid && meta.hash === h) return;   // nothing new
     state.status = 'syncing'; emit();
@@ -143,6 +146,16 @@ export function createAccount({ app, config, read, write, fresh = () => false })
       if (!fb || !state.user) return null;
       const snap = await fb.F.getDoc(fb.F.doc(db, 'users', state.user.uid, 'apps', other));
       return snap.exists() ? snap.data().data || null : null;
+    },
+    async blend(other, change) {   // a transaction, so two devices saving at once can't lose each other's changes
+      if (!KNOWN_APPS.includes(other)) throw new Error('tuko-account: unknown app ' + other);
+      if (!fb || !state.user) return;
+      const at = fb.F.doc(db, 'users', state.user.uid, 'apps', other);
+      await fb.F.runTransaction(db, async tx => {
+        const snap = await tx.get(at);
+        const next = change(snap.exists() ? snap.data().data || null : null);
+        if (next) tx.set(at, { v: 1, data: next, savedAt: fb.F.serverTimestamp(), device });
+      });
     },
     async signOut() {   // the save stays on this device
       if (!auth) return;
