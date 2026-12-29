@@ -976,3 +976,18 @@ body.modal-open { overflow: hidden; }
 .smithy-ward { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; text-align: left; line-height: 1.2; font-size: 0.92rem; }
 .smithy-tick { flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 5px; font-size: 0.85rem; line-height: 1; }
 .smithy-ward.on { border-color: var(--gold, #d8b45a); box-shadow: inset 0 0 0 1px var(--gold, #d8b45a); }
+
+/* ----- your statistics: three in the "you" card, the rest in a card over the page ----- */
+.stats-row { display: flex; flex-direction: column; align-items: center; gap: 10px; border-top: 1px solid rgba(214, 178, 84, 0.25); padding-top: 10px; }
+.stats-row .stat-grid { width: 100%; }
+.stat-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.stat { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 8px 6px; border-radius: 10px; text-align: center; background: rgba(110, 74, 126, 0.12); }
+.stat dd { margin: 0; font-size: 1.25rem; font-weight: bold; line-height: 1.15; }
+.stat.big dd { font-size: 1.6rem; }
+.stat dt { font-size: 0.78rem; line-height: 1.2; color: var(--muted); }
+.stats-card h3 { margin: 4px 0 -4px; font-size: 1rem; }
+.stat-lines { margin: 0; }
+.stat-lines > div { display: flex; justify-content: space-between; gap: 14px; padding: 6px 2px; border-bottom: 1px solid rgba(214, 178, 84, 0.18); }
+.stat-lines dd { margin: 0; font-weight: bold; white-space: nowrap; }
+:root[data-theme="dark"] .stat { background: var(--panel-2); }
+:root[data-theme="dark"] .stat dd, :root[data-theme="dark"] .stats-card h3 { color: var(--gold); }

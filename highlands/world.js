@@ -591,7 +591,7 @@ function krakenModel() {
 // Charged, the totem's orb becomes two orbs circling each other and the turret's three: one torch
 // flame, two totem orbs, three turret orbs, its strength against Tempest (see wardOrbs).
 // WARD_ORB: how high each one's orb is; WARD_EYES: the totem's glowing eyes (for the glow).
-const WARD_ORB = [0, 0.44, 0.58, 0.76];
+const WARD_ORB = [0, 0.44, 0.61, 0.8]; // (clear above the totem's bowl and the turret's claws)
 const WARD_EYES = [[-0.026, 0.33, 0.052], [0.026, 0.33, 0.052]];
 // WARD_ORBIT per level: [how many orbs, orbit radius, orb radius] (a torch's one is its flame).
 // Uncharged, there are as many, grey and still. They're drawn big, with dark rims, and grow as
@@ -2590,13 +2590,13 @@ void main() {
     vertexShader: `
       uniform float uTime, uGrow;
       attribute vec3 aCentre;
-      attribute vec4 aOrb; // orbit radius, phase, orb radius, tilt
+      attribute vec3 aOrb; // orbit radius, phase, orb radius
       attribute float aLit; // charged (1) or not (0)
       varying vec3 vN;
       varying float vLit;
       void main() {
         float a = uTime * 1.4 * aLit + aOrb.y;
-        vec3 off = vec3(cos(a), (sin(a) * aOrb.w + 0.15 * sin(a * 2.0)) * aLit, sin(a)) * aOrb.x;
+        vec3 off = vec3(cos(a), 0.0, sin(a)) * aOrb.x; // round on the level: tilted, they'd dip into the ward
         off.y += aOrb.z * (1.0 - 1.0 / uGrow); // bigger, they ride higher, clear of the ward
         vN = normalize(normalMatrix * normal);
         vLit = aLit;
@@ -2653,6 +2653,23 @@ void main() {
       }`,
     fog: false,
   });
+  // The ink is drawn over the finished picture from the normal pass, which the glowing layer
+  // isn't in: without these, the outlines of whatever stands behind an orb or a flame would be
+  // drawn across it. So each is stamped into that pass too, flat and marked as glowing mana.
+  const stamp = (mat) => new THREE.ShaderMaterial({ uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: "void main() { gl_FragColor = vec4(0.5, 0.5, 1.0, 0.0); }" });
+  const orbStamp = stamp(orbMat), flameStamp = stamp(flameMat);
+  function stampWards() {
+    renderer.autoClear = false;
+    camera.layers.enable(GLOW_LAYER);
+    for (const [o, mat, flat] of [[orbs, orbMat, orbStamp], [flames, flameMat, flameStamp]]) {
+      if (!o || !o.visible) continue;
+      o.material = flat;
+      renderer.render(o, camera);
+      o.material = mat;
+    }
+    camera.layers.disable(GLOW_LAYER);
+    renderer.autoClear = true;
+  }
   function wardFlames(view) {
     const c = [], o = [], lit = [];
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
@@ -2673,6 +2690,7 @@ void main() {
     g.setAttribute("aFlame", new THREE.InstancedBufferAttribute(new Float32Array(o), 3));
     g.setAttribute("aLit", new THREE.InstancedBufferAttribute(new Float32Array(lit), 1));
     const m = new THREE.Mesh(g, flameMat);
+    m.renderOrder = 32; // after the pieces' see-through copies (30, 31), or a building behind would show through it
     m.frustumCulled = false;
     m.layers.set(GLOW_LAYER); // no ink outline: it burns
     scene.add(m);
@@ -2683,10 +2701,10 @@ void main() {
     for (const [id, k] of Object.entries(view.pieces.k || {})) {
       const w = WARD_ORBIT[k.level];
       if (!w) continue;
-      const p = standAt(id), r = seeded(id), ph = r() * 6.28, tilt = 0.12 + r() * 0.18;
+      const p = standAt(id), r = seeded(id), ph = r() * 6.28;
       for (let i = 0; i < w[0]; i++) {
         c.push(p.x, TOP + vertLift(id) + WARD_ORB[k.level], p.y);
-        o.push(w[1], ph + (i / w[0]) * Math.PI * 2, w[2], tilt);
+        o.push(w[1], ph + (i / w[0]) * Math.PI * 2, w[2]);
         lit.push(k.active ? 1 : 0);
       }
     }
@@ -2694,9 +2712,10 @@ void main() {
     const g = new THREE.InstancedBufferGeometry().copy(prim("orbBall", () => new THREE.SphereGeometry(1, 14, 10)));
     g.instanceCount = c.length / 3;
     g.setAttribute("aCentre", new THREE.InstancedBufferAttribute(new Float32Array(c), 3));
-    g.setAttribute("aOrb", new THREE.InstancedBufferAttribute(new Float32Array(o), 4));
+    g.setAttribute("aOrb", new THREE.InstancedBufferAttribute(new Float32Array(o), 3));
     g.setAttribute("aLit", new THREE.InstancedBufferAttribute(new Float32Array(lit), 1));
     const m = new THREE.Mesh(g, orbMat);
+    m.renderOrder = 32; // after the pieces' see-through copies (30, 31), or a building behind would show through it
     m.frustumCulled = false;
     m.layers.set(GLOW_LAYER); // no ink outline: they shine
     scene.add(m);
@@ -3567,6 +3586,7 @@ void main() {
     scene.overrideMaterial = null;
     scene.background = bg;
     scene.fog = fog;
+    if (orbs || flames) stampWards();
     renderer.setRenderTarget(rtInk);
     renderer.render(postQuad, postCam);
     renderer.setRenderTarget(null);

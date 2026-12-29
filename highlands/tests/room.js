@@ -136,6 +136,13 @@ for (const rules of [{ sea: false, knights: false, scenario: "base" }, { sea: tr
   }
   if (room.d.game.winner === null) fail("no winner in " + steps + " steps");
   if (!offerChecked) fail("never got to check a bot waiting on its offer");
+  // Statistics: at the end each person (not the board) gets the game's id and what they did.
+  const ra = room.snapshotFor(ann, [], online).result, rc = room.snapshotFor(cara, [], online).result;
+  if (!ra || !rc || ra.id !== rc.id || !ra.id) fail("the end of a game should bring its result");
+  if (room.snapshotFor(tv, [], online).result) fail("the board has no result of its own");
+  const annBuilt = Object.values(room.d.game.pieces.v).filter((b) => b.owner === seatOf(ann)).length;
+  if ((ra.tally.crofts || 0) + (rules.knights ? 1 : 0) < annBuilt || !ra.tally.roads) // (with knights, one starts as a tower)
+    fail("tally doesn't match the board " + JSON.stringify([ra.tally, annBuilt]));
   // When the last person leaves, the table closes.
   const solo = new RoomCore();
   const dan = { pid: "dan-device-04", role: "player" };

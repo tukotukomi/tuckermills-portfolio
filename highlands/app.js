@@ -12,6 +12,7 @@ import { createAudio } from "./audio.js";
 import { applyTheme, getTheme, setTheme } from "./theme.js";
 import { AVATARS, avatarById } from "./avatar-list.js";
 import { fullscreenButton } from "./fullscreen.js";
+import * as stats from "./stats.js";
 const fsBtn = fullscreenButton("icon-btn"); // one button, pinned to the top-right corner of each screen
 const corner = () => fsBtn && h("div", { class: "corner-tools" }, fsBtn);
 
@@ -86,25 +87,45 @@ function forgetTable(which = null) {
 
 // Signed in with Google (the Tuko account shared with Farm Hop), your last table and
 // the seat you hold there follow you to your other devices: sign in on a phone and the
-// start screen offers the game you were playing on the laptop. Only the table and seat
-// travel: what's on the account is { table: { room, pid, playing } | null }.
+// start screen offers the game you were playing on the laptop. Your statistics go along:
+// what's on the account is { table: { room, pid, playing } | null, games: "..." } (games:
+// stats.js's records as one string, since only whole top-level values are compared).
 const account = TUKO_FIREBASE && role === "player" ? createAccount({
   app: "highlands",
   config: TUKO_FIREBASE,
   read() {
     const last = lastTable();
-    return { table: last ? { room: last.room, pid: seatId(last.room), playing: !!last.playing } : null };
+    return { table: last ? { room: last.room, pid: seatId(last.room), playing: !!last.playing } : null, games: stats.pack() };
   },
   write(data) {
-    const tb = data && data.table;
-    if (tb && roomCode(tb.room) && /^[A-Za-z0-9_-]{8,64}$/.test(tb.pid || "")) {
-      keepSeatId(tb.room, tb.pid);
-      localStorage.setItem(LAST_KEY, JSON.stringify({ room: tb.room, at: Date.now(), playing: !!tb.playing }));
-    } else localStorage.removeItem(LAST_KEY);
+    if (!takeTable(data && data.table)) localStorage.removeItem(LAST_KEY);
+    stats.mergeIn(data && data.games);
+    if (account && stats.pack() !== (data && data.games)) account.changed(); // this device had games the account didn't
     if (!room) home(); // on the start screen: show the game just brought over
   },
   fresh: (data) => !data.table, // nothing here yet: take the account's game as it is
 }) : null;
+// A table from the account, kept as this device's last one (if it's sound).
+function takeTable(tb) {
+  if (!tb || !roomCode(tb.room) || !/^[A-Za-z0-9_-]{8,64}$/.test(tb.pid || "")) return false;
+  keepSeatId(tb.room, tb.pid);
+  localStorage.setItem(LAST_KEY, JSON.stringify({ room: tb.room, at: Date.now(), playing: !!tb.playing }));
+  return true;
+}
+// Both this device and the account moved on: the statistics are simply put together. Only
+// two different tables are worth asking about (accountCard); otherwise settle it quietly.
+let settled = null;
+if (account) account.on((st) => {
+  if (st.user) stats.useOwner(st.user.uid);
+  const c = st.conflict;
+  if (!c || c === settled) return;
+  settled = c; // (once each, so a failed save doesn't try for ever)
+  stats.mergeIn(c.account && c.account.games);
+  const here = c.device.table, there = c.account && c.account.table;
+  if (here && there && here.room !== there.room) return;
+  if (!here && there && !room) takeTable(there);
+  setTimeout(() => account.keep("device"));
+});
 let snap = null; // last snapshot from the server
 let errorMsg = "";
 let table = null; // the game table, once a game is running
@@ -318,7 +339,42 @@ function charPopup() {
       }),
       h("button", { class: "primary", onclick: close }, t("char.done"))));
 }
-addEventListener("keydown", (e) => { if (e.key === "Escape" && charOpen && homeShown) { charOpen = false; home(); } });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && (charOpen || statsOpen) && homeShown) { charOpen = statsOpen = false; home(); } });
+
+// ---------- your statistics ----------
+let statsOpen = false;
+const statTile = (value, label, big = false) => h("div", { class: "stat" + (big ? " big" : "") }, h("dd", {}, String(value)), h("dt", {}, label));
+// In the "you" card: the three that matter most, and a way to the rest.
+function statsRow() {
+  const s = stats.summary();
+  return h("div", { class: "stats-row" },
+    h("dl", { class: "stat-grid" }, statTile(s.played, t("stats.played")), statTile(s.won, t("stats.won")), statTile(s.rate + "%", t("stats.rate"))),
+    h("button", { class: "small", onclick: () => { statsOpen = true; home(); } }, t("stats.all")));
+}
+function statsPopup() {
+  const s = stats.summary();
+  const close = () => { statsOpen = false; home(); };
+  const n = (x) => x.toLocaleString("en");
+  const kinds = Object.entries(s.kinds).filter(([, k]) => k.played);
+  const counts = [...Object.entries(s.counts), ["drove", s.drove]].filter(([k, v]) => v || ["roads", "crofts", "towers", "trades", "cards"].includes(k));
+  return h("div", { class: "char-pop", role: "dialog", "aria-modal": "true", "aria-label": t("stats.title"),
+    onclick: (e) => { if (e.target === e.currentTarget) close(); } },
+    h("section", { class: "card stack char-pop-card stats-card" },
+      h("div", { class: "cp-head" }, h("h2", {}, t("stats.title")),
+        h("button", { class: "icon-btn", "aria-label": t("stats.close"), onclick: close }, "✕")),
+      h("dl", { class: "stat-grid" },
+        statTile(n(s.played), t("stats.played"), true), statTile(n(s.won), t("stats.won"), true), statTile(s.rate + "%", t("stats.rate"), true),
+        statTile(s.streak, t("stats.streak")), statTile(s.bestStreak, t("stats.bestStreak")), statTile(s.quickest ?? "–", t("stats.quickest")),
+        statTile(s.bestScore, t("stats.bestScore")), statTile(s.average, t("stats.average"))),
+      s.played ? [
+        h("h3", {}, t("stats.done")),
+        h("dl", { class: "stat-lines" }, counts.map(([k, v]) => h("div", {}, h("dt", {}, t("stats." + k)), h("dd", {}, n(v))))),
+        h("h3", {}, t("stats.kinds")),
+        h("dl", { class: "stat-lines" }, kinds.map(([k, v]) => h("div", {}, h("dt", {}, t("stats.kind." + k)), h("dd", {}, t("stats.wonOf", { won: n(v.won), played: n(v.played) }))))),
+      ] : "",
+      h("p", { class: "hint" }, t("stats.hint")),
+      h("button", { class: "primary", onclick: close }, t("stats.close"))));
+}
 // Two arrows chasing round a circle: "change".
 function swapIcon() {
   const el = h("span", { class: "swap-icon", "aria-hidden": "true" });
@@ -399,9 +455,10 @@ function home() {
   );
   // The character picker floats over the page (which holds still beneath it).
   if (charOpen) app.append(charPopup());
-  document.body.classList.toggle("modal-open", charOpen);
+  else if (statsOpen) app.append(statsPopup());
+  document.body.classList.toggle("modal-open", charOpen || statsOpen);
   stickyWatch();
-  if (!name.value && !charOpen) name.focus();
+  if (!name.value && !charOpen && !statsOpen) name.focus();
 }
 
 // Sign in with Google, so your game follows you to your other devices.
@@ -437,7 +494,7 @@ function accountCard(inner = false) {
 function youCard(nameInput) {
   const field = h("div", { class: "stack name-field" }, h("label", { for: "name" }, t("yourName")), nameInput);
   const c = account && account.state.conflict ? accountCard() : null;
-  return [c || "", h("section", { class: "card stack you-card" }, field, c ? "" : accountCard(true) || "")];
+  return [c || "", h("section", { class: "card stack you-card" }, field, statsRow(), c ? "" : accountCard(true) || "")];
 }
 function errorFlash(msg) {
   const n = document.getElementById("codeNote");
@@ -668,6 +725,7 @@ else {
         history.replaceState(null, "", u);
       }
       snap = msg;
+      if (role === "player" && stats.record(msg) && account) account.changed();
       rememberTable(msg);
       render();
     },

@@ -41,6 +41,27 @@ export class RoomCore {
     };
   }
 
+  // What each seat has done this game, for the players' statistics (stats.js): counted here
+  // from the events, so nobody misses any by being away. d.gameId names the game.
+  tally(events) {
+    const d = this.d;
+    if (!d.gameId) d.gameId = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); // (a game begun before this was counted)
+    if (!d.tally) d.tally = [];
+    const add = (p, what) => {
+      if (!Number.isInteger(p)) return;
+      const c = d.tally[p] || (d.tally[p] = {});
+      c[what] = (c[what] || 0) + 1;
+    };
+    const BUILT = { road: "roads", ship: "roads", croft: "crofts", tower: "towers", knight: "wards" };
+    for (const e of events) {
+      if (e.t === "build" && BUILT[e.what]) add(e.p, BUILT[e.what]);
+      else if (e.t === "trade") { add(e.p, "trades"); add(e.with, "trades"); }
+      else if (e.t === "playDev" || e.t === "playProgress") add(e.p, "cards");
+      else if (e.t === "discover") add(e.p, "lands");
+      else if (e.t === "attack" && e.defense >= e.strength) e.contrib.forEach((x, i) => { if (x > 0) add(i, "tempest"); });
+    }
+  }
+
   seatOf(pid) {
     return this.d.seats.findIndex((s) => !s.bot && s.pid === pid);
   }
@@ -146,6 +167,9 @@ export class RoomCore {
         d.game = createGame({ players: d.seats.map((s) => ({ name: s.name })), seed, ...d.rules });
         d.botTurn = 0;
         d.botTurnSteps = 0;
+        d.gameId = null;
+        d.tally = [];
+        this.tally([]);
         return { events: [{ t: "start" }] };
       }
       case "act": {
@@ -154,6 +178,7 @@ export class RoomCore {
         need(msg.action && typeof msg.action === "object", "Bad action");
         const r = apply(d.game, seat, msg.action);
         d.game = r.state;
+        this.tally(r.events);
         return { events: r.events };
       }
       // Leaving: in the lobby the seat is simply freed; in a game a bot takes over the seat
@@ -184,6 +209,7 @@ export class RoomCore {
         const name = cleanName(msg.name, "Player " + (i + 1));
         d.seats[i] = { pid: conn.pid, name, bot: false, avatar: d.seats[i].avatar, highland: d.seats[i].highland, ready: true };
         if (d.game.players[i]) d.game.players[i].name = name;
+        if (d.tally) d.tally[i] = {}; // what the last player did isn't theirs
         this.fixHost();
         return { events: [] };
       }
@@ -256,6 +282,7 @@ export class RoomCore {
         if (a) {
           const r = apply(g, i, a);
           d.game = r.state;
+          this.tally(r.events);
           return r.events;
         }
       }
@@ -270,6 +297,7 @@ export class RoomCore {
     const r = botStep(g, who, rnd, d.botTurnSteps++, null, this.botLevel());
     if (!r) return null;
     d.game = r.state;
+    this.tally(r.events);
     this.noteOffer(); // a new offer starts its clock now
     return r.events;
   }
@@ -286,6 +314,9 @@ export class RoomCore {
     }));
     const base = { seats, host: this.seatOf(d.host), you: seat, rules: d.rules };
     if (!d.game) return { t: "lobby", ...base };
-    return { t: "game", ...base, view: viewFor(d.game, seat), events: eventsFor(events || [], seat) };
+    const out = { t: "game", ...base, view: viewFor(d.game, seat), events: eventsFor(events || [], seat) };
+    // The game's over: what this player did in it, for their statistics.
+    if (d.game.winner !== null && seat >= 0 && d.gameId) out.result = { id: d.gameId, tally: (d.tally && d.tally[seat]) || {} };
+    return out;
   }
 }
